@@ -106,7 +106,8 @@ class TestLargestShareIsTheResidual:
         """Yalnızca başlık metni değişir; mekanizma listesi ve etkiler aynı kalır."""
         out, _ = analyze_stewart(_case_input("dka"), "quick")
         assert out.residual_effect == pytest.approx(-11.8)
-        assert {m.identifier for m in out.mechanism_analysis.all_mechanisms} == {"sid", "lactate"}
+        # Klinik denetim Adım 4 (K3): laktat ≥ 2 olsa da ölçülmemiş bileşen listede kalır
+        assert {m.identifier for m in out.mechanism_analysis.all_mechanisms} == {"sid", "lactate", "unmeasured"}
 
 
 class TestClassicComparisonClosing:

@@ -410,30 +410,48 @@ def calculate_sig(sid_apparent: float, sid_effective: float) -> float:
     return round(sid_apparent - sid_effective, 1)
 
 
-def assess_sig_reliability(lactate: Optional[float], ca: Optional[float], 
-                          mg: Optional[float], albumin_gl: Optional[float]) -> Tuple[str, List[str]]:
-    warnings = []
-    if lactate is None:
-        warnings.append(VALIDATION_MESSAGES["sig_no_lactate"])
-        return "underestimated", warnings
-    if albumin_gl is None:
-        return "unreliable", [VALIDATION_MESSAGES["sig_unreliable"]]
-    if ca is None or mg is None:
-        warnings.append(VALIDATION_MESSAGES["sig_approximate"])
-        return "approximate", warnings
-    return "reliable", []
+def assess_sig_reliability(lactate: Optional[float], ca: Optional[float],
+                          mg: Optional[float], albumin_gl: Optional[float],
+                          k: Optional[float], po4: Optional[float]) -> Tuple[str, List[str], List[str]]:
+    """
+    SIG'in güvenilirliği: SIDa (K, Ca, Mg, laktat) ve SIDe (albümin, fosfat) bileşenlerinin hepsi girildi mi.
+
+    Eksik bileşenin SIG'i kaydırdığı yön (Kellum JA. Crit Care 2005, Eqn 8):
+    - laktat girilmezse SIDa'dan çıkarılmaz → SIG laktat kadar yüksek çıkar
+    - albümin ya da fosfat girilmezse SIDe eksik kalır → SIG yüksek çıkar
+    - K, Ca ya da Mg girilmezse SIDa eksik kalır → SIG düşük çıkar
+
+    Döner: (durum, uyarılar, yön işaretleri). durum: "reliable" | "approximate" | "unreliable" (albümin yok).
+    """
+    yuksek = [ad for ad, deger in (("laktat", lactate), ("albümin", albumin_gl), ("fosfat", po4)) if deger is None]
+    dusuk = [ad for ad, deger in (("K⁺", k), ("Ca²⁺", ca), ("Mg²⁺", mg)) if deger is None]
+    if not yuksek and not dusuk:
+        return "reliable", [], []
+
+    parcalar = []
+    isaretler = []
+    if yuksek:
+        parcalar.append(f"{_ve_ile_birlestir(yuksek)} girilmediği için SIG olduğundan yüksek çıkabilir")
+        isaretler.append("SIG_MAY_BE_HIGH")
+    if dusuk:
+        parcalar.append(f"{_ve_ile_birlestir(dusuk)} girilmediği için SIG olduğundan düşük çıkabilir")
+        isaretler.append("SIG_MAY_BE_LOW")
+    mesaj = "; ".join(parcalar) + ". SIG kategorik olarak yorumlanmadı."
+    mesaj = mesaj[0].upper() + mesaj[1:]  # ilk sözcükler: laktat, albümin, fosfat, K⁺, Ca²⁺, Mg²⁺
+    durum = "unreliable" if albumin_gl is None else "approximate"
+    return durum, [mesaj], isaretler
 
 
 def interpret_sig_categorical(sig: Optional[float]) -> str:
-    """SIG kategorik yorum"""
+    """SIG kategorik yorum (yalnız tam panel ve metabolik asidoz bağlamında çağrılmalı)."""
     if sig is None:
         return "Hesaplanamadı"
     if sig > SIG_HIGH:
-        return "Ölçülmemiş anyonlar mevcut (unmeasured anions likely)"
+        return "Ölçülmemiş anyon birikimi ile uyumlu olabilir"
     elif sig < SIG_LOW:
-        return "Ölçülmemiş katyonlar / artefakt (nadir)"
+        return "Ölçülmemiş katyon ya da ölçüm artefaktı olabilir (nadir)"
     else:
-        return "Normal / klinik olarak önemsiz"
+        return "Normal aralıkta"
 
 
 # === BİLEŞEN ETKİLERİ ===
@@ -715,8 +733,8 @@ def interpret_lactate(lactate: float) -> Tuple[str, str]:
 
 
 def interpret_sig(sig: float) -> Tuple[str, str]:
-    if sig > SIG_THRESHOLD: return "Ölçülmemiş anyonlar (HAGMA)", "warning"
-    elif sig < -SIG_THRESHOLD: return "Ölçülmemiş katyonlar", "info"
+    if sig > SIG_THRESHOLD: return "Ölçülmemiş anyon birikimi ile uyumlu olabilir", "warning"
+    elif sig < -SIG_THRESHOLD: return "Ölçülmemiş katyon ya da ölçüm artefaktı olabilir", "info"
     return "Normal", "normal"
 
 
@@ -984,10 +1002,8 @@ def analyze_mechanisms(
     Contribution-based mechanism analysis.
     Determines dominant mechanism based on absolute mEq/L contribution, not presence.
 
-    KRİTİK: SIG SADECE şu koşullarda yorumlanır:
-    - BE ≤ -3 VEYA AG (albümine düzeltilmiş) ↑
-    - Laktat normal veya açıklayıcı değil
-    - Primer bozukluk metabolik asidoz
+    KRİTİK: Ölçülmemiş bileşen (kalan) yalnız metabolik asidoz bağlamında (BE < −2) yorumlanır.
+    Laktat yüksek olsa da gösterilir; laktat ve kalan büyüklük sırasıyla listelenir.
     """
 
     mechanisms: List[Dict[str, Any]] = []
@@ -1025,16 +1041,11 @@ def analyze_mechanisms(
         })
 
     # ÖLÇÜLMEMİŞ ANYON/KATYON - KOŞULLU YORUMLAMA
-    # SIG yorumlaması için kritik kontroller:
+    # Kalan (BE − Na-Cl − albümin − laktat) laktattan zaten arındırılmıştır; laktatın yüksek olması
+    # kalanı "açıklanmış" yapmaz. Yorum yalnız metabolik asidoz bağlamında (BE < −2) yapılır.
     should_interpret_sig = False
     if residual_effect is not None and abs(residual_effect) > CLINICAL_SIGNIFICANCE_THRESHOLD:
-        # Koşul 1: BE ≤ -3 (metabolik asidoz mevcut)
-        # Koşul 2: Laktat normal veya yüksek değilse
-        # Koşul 3: Primer bozukluk metabolik asidoz (be < -2 ile proxy)
-        is_metabolic_acidosis = be <= -3
-        lactate_not_dominant = lactate_effect is None or abs(lactate_effect) < 2.0
-
-        if is_metabolic_acidosis and lactate_not_dominant:
+        if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
             should_interpret_sig = True
 
     if should_interpret_sig:
@@ -1322,8 +1333,9 @@ def generate_cds_notes(
     is_resp_acidosis = pco2 > PCO2_NORMAL_HIGH
     is_resp_alkalosis = pco2 < PCO2_NORMAL_LOW
     is_be_normal = abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
-    is_met_acidosis = be <= -3
+    is_met_acidosis = be < -CLINICAL_SIGNIFICANCE_THRESHOLD
 
+    # sig: yalnız yorumlanabilir SIG verilir (tam panel); değilse None (analyze_stewart)
     # Primer respiratuvar bozukluk varsa, SIG yorumlama! (tek kaynak: assess_compensation)
     _, _, comp_code, _, _ = assess_compensation(ph, pco2, hco3, be)
     is_primary_respiratory = comp_code in _RESP_ASIDOZ_PRIMER or comp_code in _RESP_ALKALOZ_PRIMER
@@ -1340,25 +1352,14 @@ def generate_cds_notes(
         cds = CDS_NOTES["sid_high"]
         notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
 
-    # SIG pozitif - KOŞULLU YORUMLAMA
-    # SADECE metabolik asidoz bağlamında yorumla
-    if sig is not None and sig > SIG_HIGH:
-        lactate_normal = lactate is None or lactate <= LACTATE_THRESHOLD
-        if is_met_acidosis and lactate_normal and not is_primary_respiratory:
-            cds = CDS_NOTES["sig_positive"]
-            notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
-        elif not is_met_acidosis and not is_primary_respiratory:
-            # Hafif SIG artışı ama metabolik asidoz yok - nötr bilgi
-            notes.append(CDSNote(
-                "A",
-                "SIG hafif yüksek ama metabolik asidoz yok",
-                "SIG hesaplandı ancak bu klinik bağlamda baskın bir asidoz mekanizması göstermemektedir.",
-                [],
-                []
-            ))
+    # SIG pozitif - YALNIZ metabolik asidoz bağlamında. SIG laktattan arındırılmıştır;
+    # laktat yüksek olsa da yorumlanır (Kellum 2005: "we do not consider lactate as unmeasured")
+    if sig is not None and sig > SIG_HIGH and is_met_acidosis and not is_primary_respiratory:
+        cds = CDS_NOTES["sig_positive"]
+        notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
 
     # SIG negatif
-    if sig is not None and sig < SIG_LOW:
+    if sig is not None and sig < SIG_LOW and is_met_acidosis:
         cds = CDS_NOTES["sig_negative"]
         notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
 
@@ -1401,8 +1402,8 @@ def generate_cds_notes(
             cds = CDS_NOTES["pattern_hyperchloremic"]
             notes.append(CDSNote("C", cds["condition"], cds["note"], cds.get("mechanisms", []), cds["refs"]))
 
-    # Ölçülmemiş anyon paternı - KOŞULLU
-    if lactate is not None and lactate <= LACTATE_THRESHOLD and sig is not None and sig > SIG_HIGH:
+    # Ölçülmemiş anyon paternı - KOŞULLU (laktat yüksekliği bu paterni dışlamaz)
+    if sig is not None and sig > SIG_HIGH:
         if is_met_acidosis and not is_primary_respiratory:
             cds = CDS_NOTES["pattern_unmeasured_anion"]
             notes.append(CDSNote("C", cds["condition"], cds["note"], cds.get("mechanisms", []), cds["refs"]))
@@ -1693,6 +1694,9 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     # Advanced mod
     sid_effective, sig, sig_reliability, sig_interpretation = None, None, "unknown", ""
     sig_warnings = []
+    # Yorum yapan fonksiyonlara giden SIG: yalnız tam panelde ve metabolik asidoz bağlamında, değilse None.
+    # SIG sayısı (sig) her durumda çıktıda kalır.
+    sig_yorum = None
     
     if mode == "advanced":
         sid_effective, sid_effective_missing = calculate_sid_effective(inp.ph, hco3_used, inp.albumin_gl, inp.po4)
@@ -1706,12 +1710,19 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
             )
         if sid_values.sid_full is not None:
             sig = calculate_sig(sid_values.sid_full, sid_effective)
-            sig_reliability, sig_warnings = assess_sig_reliability(inp.lactate, inp.ca, inp.mg, inp.albumin_gl)
-            sig_interpretation = interpret_sig_categorical(sig)
+            sig_reliability, sig_warnings, sig_yon_isaretleri = assess_sig_reliability(
+                inp.lactate, inp.ca, inp.mg, inp.albumin_gl, inp.k, inp.po4)
             warnings.extend(sig_warnings)
             if sig_reliability == "approximate": flags.append("SIG_APPROXIMATE")
-            elif sig_reliability == "underestimated": flags.append("SIG_UNDERESTIMATED")
             elif sig_reliability == "unreliable": flags.append("SIG_UNRELIABLE")
+            flags.extend(sig_yon_isaretleri)
+            if sig_reliability != "reliable":
+                sig_interpretation = "Yorumlanmadı: SIG eksik parametrelerle yaklaşık hesaplandı"
+            elif be_used >= -CLINICAL_SIGNIFICANCE_THRESHOLD:
+                sig_interpretation = "Yorumlanmadı: metabolik asidoz yok (SIG yalnız metabolik asidozda yorumlanır)"
+            else:
+                sig_interpretation = interpret_sig_categorical(sig)
+                sig_yorum = sig
     
     # Kompanzasyon
     expected_pco2, expected_hco3, comp_code, comp_details, obs_exp_diff = assess_compensation(
@@ -1734,7 +1745,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     # Mechanism Analysis (contribution-based)
     mechanism_analysis = analyze_mechanisms(
         be_used, sid_effect, albumin_effect, lactate_effect,
-        residual_effect, sig, inp.pco2, comp_code,
+        residual_effect, sig_yorum, inp.pco2, comp_code,
         ph=inp.ph, anion_gap_corrected=ag_corrected)
     
     # === LOGGING: Mekanizma analizi sonucu ===
@@ -1757,11 +1768,11 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     
     # Classic Comparison
     classic_comparison = generate_classic_comparison(
-        hco3_used, be_used, sid_effect, inp.albumin_gl, albumin_effect, ag, ag_corrected, sig)
-    
+        hco3_used, be_used, sid_effect, inp.albumin_gl, albumin_effect, ag, ag_corrected, sig_yorum)
+
     # CDS Notes
     cds_notes = generate_cds_notes(
-        sid_values.sid_simple, sid_effect, sig, inp.albumin_gl, inp.lactate,
+        sid_values.sid_simple, sid_effect, sig_yorum, inp.albumin_gl, inp.lactate,
         inp.ph, be_used, hco3_used, inp.na, inp.cl, pco2=inp.pco2)
     
     # Yorumlar
@@ -1792,9 +1803,9 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
             res_interp, _ = interpret_residual(residual_effect)
             if res_interp != "Normal": interpretations.append(f"{abs(residual_effect):.1f} mEq/L {res_interp}")
     else:
-        if sig is not None:
-            sig_interp, _ = interpret_sig(sig)
-            if sig_interp != "Normal": interpretations.append(f"SIG: {sig:.1f} - {sig_interp}")
+        if sig_yorum is not None:
+            sig_interp, _ = interpret_sig(sig_yorum)
+            if sig_interp != "Normal": interpretations.append(f"SIG: {sig_yorum:.1f} mEq/L – {sig_interp}")
     
     # Eksik parametreler (yumuşak dil)
     missing_params = []
@@ -1815,7 +1826,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     
     # Dominant disorder
     dominant, disorder_components = determine_dominant_disorder(
-        inp.ph, inp.pco2, be_used, sid_effect, albumin_effect, inp.lactate, residual_effect, sig,
+        inp.ph, inp.pco2, be_used, sid_effect, albumin_effect, inp.lactate, residual_effect, sig_yorum,
         hco3=hco3_used)
     
     # === LOGGING: Analiz tamamlandı ===

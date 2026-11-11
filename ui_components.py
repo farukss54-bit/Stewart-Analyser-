@@ -410,7 +410,9 @@ def render_stewart_params(out, interpret_sig_func):
     
     with c3:
         if out.sig is not None:
-            if out.sig > 2:
+            if out.sig_interpretation.startswith("Yorumlanmadı"):
+                sig_icon = "⚪"  # SIG yalnız tam panelde ve metabolik asidozda yorumlanır
+            elif out.sig > 2:
                 sig_icon = "🔴⬆"
             elif out.sig < -2:
                 sig_icon = "🔵⬇"

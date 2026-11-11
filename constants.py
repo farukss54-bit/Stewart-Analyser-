@@ -340,10 +340,8 @@ VALIDATION_MESSAGES = {
     "po4_out_of_range": "Fosfat değeri kabul edilebilir sınırlar dışında (0.3-4 mmol/L)",
     "be_mismatch": "BE mismatch: girilen BE ile hesaplanan BE arasında >2 mEq/L fark var.",
     "hco3_mismatch": "HCO3 mismatch: girilen HCO3 ile hesaplanan arasında >2 mEq/L fark var.",
-    "sig_no_lactate": "Laktat olmadan SIG muhtemelen düşük hesaplanmıştır.",
-    "sig_approximate": "Ca/Mg eksik olduğundan SIG yaklaşık değerdir.",
-    "sig_unreliable": "Kritik parametreler eksik, SIG güvenilir değil.",
 }
+# SIG eksik veri uyarıları core.assess_sig_reliability içinde, eksik parametreye ve kayma yönüne göre üretilir.
 
 # =============================================================================
 # 🚦 SEVERITY / CRITICAL MESSAGE MAPS (validation.py uyumu)
@@ -474,8 +472,9 @@ FLAGS = {
     "BE_MISMATCH": "BE tutarsızlığı",
     "HCO3_MISMATCH": "HCO3 tutarsızlığı",
     "SIG_APPROXIMATE": "SIG yaklaşık",
-    "SIG_UNDERESTIMATED": "SIG düşük hesaplanmış olabilir",
-    "SIG_UNRELIABLE": "SIG güvenilir değil",
+    "SIG_MAY_BE_HIGH": "Eksik laktat/albümin/fosfat nedeniyle SIG olduğundan yüksek çıkabilir",
+    "SIG_MAY_BE_LOW": "Eksik K/Ca/Mg nedeniyle SIG olduğundan düşük çıkabilir",
+    "SIG_UNRELIABLE": "Albümin girilmediği için SIG güvenilir değil",
     "SID_FULL_APPROXIMATE": "SID_full yaklaşık",
     "SID_EFFECTIVE_APPROXIMATE": "SID_effective yaklaşık",
     "BE_CALCULATED": "BE otomatik hesaplandı",
@@ -500,8 +499,8 @@ CDS_NOTES = {
         "refs": ["Fencl & Leith, 1993"]
     },
     "sig_positive": {
-        "condition": "SIG > 2 mmol/L",
-        "note": "Ölçülmemiş anyon birikimi mevcut; gizli asidoz yönlü etki ile uyumlu olabilir.",
+        "condition": "SIG > 2 mmol/L (metabolik asidoz, tam panel)",
+        "note": "Ölçülmemiş anyon birikimi ile uyumlu olabilir; asidoz yönlü etki.",
         "refs": ["Szrama & Smuszkiewicz, 2016", "Maria et al., 2017"]
     },
     "sig_negative": {
@@ -550,7 +549,7 @@ CDS_NOTES = {
         "refs": ["Kilic et al., 2020"]
     },
     "pattern_unmeasured_anion": {
-        "condition": "Normal laktat + SIG↑",
+        "condition": "Metabolik asidoz + SIG↑",
         "note": "Bu patern ölçülmemiş anyon birikimi mekanizmalarıyla uyumlu olabilir.",
         "mechanisms": ["Ketoasidoz", "Üremik asidoz", "Toksin (metanol, etilen glikol)", "Sülfat birikimi"],
         "refs": ["Franconieri et al., 2025"]

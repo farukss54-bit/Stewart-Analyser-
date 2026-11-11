@@ -26,7 +26,8 @@ export function sonucDosyaAdi(an: Date): string {
 const ISARET_METNI: Record<string, string> = {
   BE_MISMATCH: "Girilen BE, pH ve pCO₂’den hesaplanandan 2 mEq/L’den fazla farklı.",
   HCO3_MISMATCH: "Girilen HCO₃⁻, pH ve pCO₂’den hesaplanandan 2 mEq/L’den fazla farklı.",
-  SIG_UNDERESTIMATED: "Laktat girilmediği için SIG düşük hesaplanmış olabilir.",
+  SIG_MAY_BE_HIGH: "Laktat, albümin ya da fosfat girilmediği için SIG olduğundan yüksek çıkabilir.",
+  SIG_MAY_BE_LOW: "K⁺, Ca²⁺ ya da Mg²⁺ girilmediği için SIG olduğundan düşük çıkabilir.",
   SIG_UNRELIABLE: "Albümin girilmediği için SIG güvenilir değil.",
 };
 

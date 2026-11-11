@@ -196,7 +196,7 @@ class TestSIGYorumlamaKurallari:
         out, val = analyze_stewart(
             StewartInput(
                 ph=7.20, pco2=30.0, na=140.0, cl=105.0,
-                k=4.0, ca=2.3, mg=0.9,
+                k=4.0, ca=2.3, mg=0.9, po4=1.0,  # tam panel: SIG yalnız tam veriyle yorumlanır
                 lactate=1.0, albumin_gl=40.0
             ),
             'advanced'
