@@ -73,7 +73,8 @@ class TestBatchSwapWarning:
 
     def test_swap_suspicion_reaches_the_result_row(self):
         results, _ = process_batch(pd.DataFrame([self.SWAPPED]), "quick")
-        assert results[0]["status"] == "OK"
+        # Klinik denetim Adım 7 (K10): şüpheli satır analiz edilir ama "OK" değil "CHECK" döner
+        assert results[0]["status"] == "CHECK"
         assert "KOLON HATASI ŞÜPHESİ" in results[0]["warnings"]
 
     def test_original_values_are_kept_not_corrected(self):

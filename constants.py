@@ -348,6 +348,7 @@ VALIDATION_MESSAGES = {
     "po4_out_of_range": "Fosfat değeri kabul edilebilir sınırlar dışında (0.3-4 mmol/L)",
     "be_mismatch": "BE mismatch: girilen BE ile hesaplanan BE arasında >2 mEq/L fark var.",
     "hco3_mismatch": "HCO3 mismatch: girilen HCO3 ile hesaplanan arasında >2 mEq/L fark var.",
+    "bd_negative": "BD (baz açığı) işaretliyken değeri eksi işaretsiz girin (ör. BD 5); eksi değer iki kez çevrilip BE'yi pozitif yapar.",
 }
 # SIG eksik veri uyarıları core.assess_sig_reliability içinde, eksik parametreye ve kayma yönüne göre üretilir.
 

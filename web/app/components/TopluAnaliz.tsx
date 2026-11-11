@@ -172,12 +172,16 @@ function Sonuc({ yanit }: { yanit: TopluYanit }) {
             {yanit.rows.map((satir) => {
               const notlar = satirNotlari(satir);
               const hatali = satir.status === "ERROR";
+              // CHECK: analiz edildi ama Na/Cl kolonları yer değiştirmiş olabilir
+              const kontrol = satir.status === "CHECK";
               return (
                 <tr key={satir.row}>
                   <th scope="row" className={styles.hSatir} data-etiket="Satır">
                     {satir.row}
                   </th>
-                  <td className={`${styles.hDurum} ${hatali ? styles.hataDurumu : ""}`}>{hatali ? "Hata" : "Tamam"}</td>
+                  <td className={`${styles.hDurum} ${hatali || kontrol ? styles.hataDurumu : ""}`}>
+                    {hatali ? "Hata" : kontrol ? "Kontrol gerekli" : "Tamam"}
+                  </td>
                   <td className={`${styles.sayi} ${styles.hPh}`} data-etiket="pH">
                     {satir.ph == null ? "–" : satir.ph.toFixed(2)}
                   </td>

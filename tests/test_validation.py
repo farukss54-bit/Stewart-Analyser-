@@ -338,11 +338,11 @@ class TestCSVRowValidation:
         assert any("Satır 6" in e for e in result.errors)
     
     def test_impossible_ph_pco2_combination(self):
-        """Physiologically suspicious combination"""
+        """Klinik denetim Adım 7 (K22): pH < 7.0 ile pCO2 < 20, ağır metabolik asidozda beklenen
+        kompanzasyondur (Winter: HCO3 ≈ 3 → beklenen pCO2 ≈ 12–14); "olağandışı" denmez."""
         data = {"ph": 6.9, "pco2": 15, "na": 140, "cl": 102}
         result = validate_csv_row(data, 0)
-        # Should warn about unusual combination
-        assert any("olağandışı" in w for w in result.warnings)
+        assert not any("olağandışı" in w for w in result.warnings)
 
 
 class TestBatchValidation:

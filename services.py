@@ -7,7 +7,7 @@ tarafından kullanılabilsin diye buraya taşındı. Gövdeleri değiştirilmede
 
 from core import analyze_stewart, output_to_dict, stewart_input_from_normalized
 from validation import validate_csv_row
-from constants import PH_NORMAL_LOW, PH_NORMAL_HIGH
+from constants import PH_NORMAL_LOW, PH_NORMAL_HIGH, SOFT_MESSAGES
 from logger import log_analysis_error, log_batch_progress
 
 
@@ -43,6 +43,16 @@ def process_batch(df, mode):
                     "status": "OK",
                     "warnings": "|".join(validation.warnings + val.warnings),
                 })
+                # Na/Cl kolon yer değiştirme şüphesi (yüksek/orta güven): değerler düzeltilmez ama satır
+                # "OK" görünmez; aksi halde araştırma tablosunda geçerli veri gibi kullanılabilirdi
+                if validation.kontrol_gerekli:
+                    result["status"] = "CHECK"
+                    result["headline_dominant"] = f"Kontrol gerekli (Na/Cl kolon şüphesi): {result['headline_dominant']}"
+                # Aralık dışı diye atılan albümin için "girilmedi" denmez (satır uyarısı nedenini söyler)
+                if "albumin" in validation.atilan:
+                    result["soft_warnings"] = "|".join(
+                        u for u in result["soft_warnings"].split("|") if u and u != SOFT_MESSAGES["missing_albumin"]
+                    )
                 results.append(result)
             else:
                 error_text = "; ".join(val.errors)

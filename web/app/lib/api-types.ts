@@ -303,7 +303,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "OK" | "ERROR";
+            status: "OK" | "CHECK" | "ERROR";
             /** Errors */
             errors?: string | null;
             /** Warnings */

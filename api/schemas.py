@@ -113,7 +113,8 @@ class BatchRow(BaseModel):
     """Tabloda gösterilen özet; tüm sütunlar `csv` alanındaki dosyadadır."""
 
     row: int
-    status: Literal["OK", "ERROR"]
+    # CHECK: analiz edildi ama Na/Cl kolonları yer değiştirmiş olabilir; değerler kontrol edilmeli
+    status: Literal["OK", "CHECK", "ERROR"]
     errors: str | None = None
     warnings: list[str]
     flags: list[str]

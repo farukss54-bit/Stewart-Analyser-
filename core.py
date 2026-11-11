@@ -313,7 +313,11 @@ def validate_input(inp: StewartInput) -> ValidationResult:
         errors.append(VALIDATION_MESSAGES["albumin_gl_out_of_range"])
     if inp.po4 is not None and not (PO4_MIN <= inp.po4 <= PO4_MAX):
         errors.append(VALIDATION_MESSAGES["po4_out_of_range"])
-    
+    # BD işaretliyken negatif değer çift işaret giriş hatasıdır (Faruk'un kararı); pH–BE işaret
+    # çelişkisi ise yalnız uyarıdır ve burada denetlenmez
+    if inp.is_be_base_deficit and inp.be is not None and inp.be < 0:
+        errors.append(VALIDATION_MESSAGES["bd_negative"])
+
     return ValidationResult(is_valid=len(errors) == 0, errors=errors, warnings=warnings)
 
 

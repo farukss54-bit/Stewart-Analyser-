@@ -104,7 +104,8 @@ class TestBatchSwapSuspicion:
     def test_swapped_na_cl_row_carries_the_warning_and_keeps_its_values(self):
         body = _post("ph,pco2,na,cl\n7.30,31,104,141").json()
         row = body["rows"][0]
-        assert row["status"] == "OK"
+        # Klinik denetim Adım 7 (K10): şüpheli satır analiz edilir ama "OK" değil "CHECK" döner
+        assert row["status"] == "CHECK"
         assert any("KOLON HATASI" in w for w in row["warnings"])
 
 

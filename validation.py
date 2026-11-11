@@ -39,6 +39,10 @@ class ValidationResult:
     warnings: List[str] = field(default_factory=list)
     normalized_values: Dict[str, Any] = field(default_factory=dict)
     assumed_defaults: Dict[str, Any] = field(default_factory=dict)
+    # Aralık dışı olduğu için kullanılmayan ölçülmüş değerler (ör. "albumin"); "girilmedi" denmemesi için
+    atilan: List[str] = field(default_factory=list)
+    # Na/Cl kolon yer değiştirme şüphesi (yüksek/orta güven): satır analiz edilir ama "kontrol gerekli"
+    kontrol_gerekli: bool = False
 
 
 # =============================================================================
@@ -350,7 +354,8 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
     if be_value is not None:
         is_valid, error = validate_range(be_value, BE_MIN, BE_MAX, "BE")
         if not is_valid:
-            result.warnings.append(error)
+            result.warnings.append(f"{error}; ölçülen değer kullanılmadı, pH ve pCO₂'den hesaplanan kullanılacak")
+            result.atilan.append("be")
         else:
             normalized["be"] = be_value
     
@@ -362,7 +367,9 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
         if 5 <= hco3_value <= 50:
             normalized["hco3"] = hco3_value
         else:
-            result.warnings.append(f"HCO₃: {hco3_value} aralık dışı (5-50)")
+            result.warnings.append(f"HCO₃: {hco3_value} aralık dışı (5-50); ölçülen değer kullanılmadı, "
+                                   f"pH ve pCO₂'den hesaplanan kullanılacak")
+            result.atilan.append("hco3")
     
     # Albumin (handle unit detection)
     albumin_raw = data.get("albumin") or data.get("albumin_gl") or data.get("albumin_gdl")
@@ -383,13 +390,19 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
         if ALBUMIN_MIN_GL <= albumin_gl <= ALBUMIN_MAX_GL:
             normalized["albumin_gl"] = albumin_gl
         else:
-            result.warnings.append(f"Albümin: {albumin_gl} g/L aralık dışı ({ALBUMIN_MIN_GL}-{ALBUMIN_MAX_GL})")
-    
+            result.warnings.append(f"Albümin: {albumin_gl} g/L aralık dışı ({ALBUMIN_MIN_GL}-{ALBUMIN_MAX_GL}); "
+                                   f"ölçülen değer kullanılmadı, albümin etkisi değerlendirilmedi")
+            result.atilan.append("albumin")
+
     # Base deficit flag
     is_bd = data.get("is_base_deficit", False)
     if isinstance(is_bd, str):
         is_bd = is_bd.lower() in ("true", "1", "yes", "evet", "bd")
     normalized["is_be_base_deficit"] = bool(is_bd)
+    # BD işaretliyken negatif değer çift işaret giriş hatasıdır (core.validate_input ile aynı kural)
+    if normalized["is_be_base_deficit"] and normalized.get("be") is not None and normalized["be"] < 0:
+        result.is_valid = False
+        result.errors.append(VALIDATION_MESSAGES["bd_negative"])
     
     result.normalized_values = normalized
     return result
@@ -573,6 +586,7 @@ def validate_csv_row(row: Dict[str, Any], row_index: int) -> ValidationResult:
     swap_suspicion = analyze_na_cl_swap_suspicion(na_val, cl_val)
     
     if swap_suspicion.is_suspicious:
+        result.kontrol_gerekli = swap_suspicion.confidence in ("high", "medium")
         if swap_suspicion.confidence == "high":
             # YÜKSEK GÜVEN: Belirgin uyarı
             result.warnings.insert(0, 
@@ -607,15 +621,8 @@ def validate_csv_row(row: Dict[str, Any], row_index: int) -> ValidationResult:
         log_analysis_error("csv_row_validation_failed", {"row": row_index, "errors": result.errors})
         return result
     
-    # Check for physiologically impossible combinations
-    normalized = result.normalized_values
-    ph = normalized.get("ph", 7.4)
-    pco2 = normalized.get("pco2", 40)
-    
-    # Very low pH with very low pCO2 suggests error
-    if ph < 7.0 and pco2 < 20:
-        result.warnings.append(f"Satır {row_index + 1}: pH ve pCO₂ kombinasyonu olağandışı")
-    
+    # Not: pH < 7.0 ile pCO₂ < 20 birlikteliği ağır metabolik asidozda beklenen kompanzasyondur
+    # (Winter); "olağandışı" uyarısı kaldırıldı. Uygunsuz kompanzasyonu çekirdekteki Winter denetimi yakalar.
     return result
 
 

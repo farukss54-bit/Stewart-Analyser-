@@ -333,6 +333,10 @@ if batch_mode:
                 
                 if results:
                     st.success(f"✅ {len(results)} başarılı analiz")
+                    kontrol = [r["row"] for r in results if r.get("status") == "CHECK"]
+                    if kontrol:
+                        st.warning(f"⚠️ {len(kontrol)} satırda Na/Cl kolonları yer değiştirmiş olabilir "
+                                   f"(satır {', '.join(map(str, kontrol))}); status sütununda CHECK. Değerleri kontrol edin.")
                     result_df = pd.DataFrame(results)
                     st.dataframe(result_df)
                     
