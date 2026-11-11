@@ -372,6 +372,24 @@
             "title": "Albumin Unit",
             "default": "g/L"
           },
+          "mg_unit": {
+            "type": "string",
+            "enum": [
+              "mmol/L",
+              "mg/dL"
+            ],
+            "title": "Mg Unit",
+            "default": "mmol/L"
+          },
+          "po4_unit": {
+            "type": "string",
+            "enum": [
+              "mmol/L",
+              "mg/dL"
+            ],
+            "title": "Po4 Unit",
+            "default": "mmol/L"
+          },
           "mode": {
             "type": "string",
             "enum": [

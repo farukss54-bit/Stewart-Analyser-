@@ -80,7 +80,8 @@ export default function TopluAnaliz({ mod }: { mod: Mod }) {
       <p className={styles.aciklama}>
         CSV dosyasındaki her satır ayrı bir analizdir. <code>ph</code>, <code>pco2</code>, <code>na</code> ve{" "}
         <code>cl</code> sütunları zorunludur. <code>k</code>, <code>lactate</code>, <code>albumin_gl</code> (g/L),{" "}
-        <code>be</code>, <code>hco3</code>, <code>ca</code>, <code>mg</code> ve <code>po4</code> isteğe bağlıdır.
+        <code>be</code>, <code>hco3</code>, <code>ca</code> (iyonize), <code>mg</code> ve <code>po4</code> (mmol/L)
+        isteğe bağlıdır. Mg ve fosfat mg/dL ise <code>mg_mgdl</code> ve <code>po4_mgdl</code> sütunlarını kullanın.
         Dosya virgülle ayrılmış ve UTF-8 olmalıdır. Analiz modu: {mod === "hizli" ? "Hızlı" : "Gelişmiş"}.
       </p>
 

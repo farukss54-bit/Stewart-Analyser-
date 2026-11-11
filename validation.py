@@ -16,6 +16,7 @@ from constants import (
     ALBUMIN_MIN_GL, ALBUMIN_MAX_GL,
     ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL,
     PO4_MIN, PO4_MAX,
+    P_MOLAR_MASS, MG_MOLAR_MASS,
     BE_MIN, BE_MAX,
     VALIDATION_MESSAGES,
     PHYSIOLOGIC_LIMITS,
@@ -131,6 +132,18 @@ def normalize_unit(value: float, from_unit: str, to_unit: str) -> float:
     if key in conversions:
         return conversions[key](value)
     return value
+
+
+def mgdl_to_mmol(value: float, molar_mass: float) -> float:
+    """mg/dL → mmol/L: değer × 10 / molar kütle (g/mol). Fosfat için P_MOLAR_MASS, Mg için MG_MOLAR_MASS."""
+    return value * 10.0 / molar_mass
+
+
+# mg/dL olarak girilebilen parametreler: (mmol/L anahtarı, mg/dL anahtarı, molar kütle, etiket)
+MGDL_PARAMETRELERI = (
+    ("po4", "po4_mgdl", P_MOLAR_MASS, "Fosfat"),
+    ("mg", "mg_mgdl", MG_MOLAR_MASS, "Mg²⁺"),
+)
 
 
 def detect_albumin_unit(value: float) -> str:
@@ -284,7 +297,24 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
     # Apply three-tier validation for required params
     for param in required:
         apply_three_tier_validation(param, normalized[param], result)
-    
+
+    # mg/dL olarak verilen fosfat ve Mg (po4_mgdl, mg_mgdl kolonları) mmol/L'ye çevrilir
+    data = dict(data)
+    for param, anahtar_mgdl, molar_kutle, ad in MGDL_PARAMETRELERI:
+        ham_mgdl = data.get(anahtar_mgdl)
+        deger_mgdl = sanitize_numeric(ham_mgdl, allow_negative=False)
+        if _okunamayani_hata_say(result, f"{ad} (mg/dL)", ham_mgdl, deger_mgdl):
+            continue
+        if deger_mgdl is None:
+            continue
+        if sanitize_numeric(data.get(param)) is not None:
+            result.is_valid = False
+            result.errors.append(f"{ad} hem mmol/L hem mg/dL olarak verilmiş; yalnız birini girin")
+            continue
+        mmol = round(mgdl_to_mmol(deger_mgdl, molar_kutle), 3)
+        data[param] = mmol
+        result.warnings.append(f"{ad} mg/dL olarak girildi ({deger_mgdl:g}), mmol/L'ye çevrildi: {mmol:.2f}")
+
     # Optional parameters with validation
     optional_params = {
         "k": (K_MIN, K_MAX, "K⁺"),
@@ -372,6 +402,7 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
 NUMERIC_FIELDS = {
     "ph", "pco2", "hco3", "na", "cl", "k", "ca", "mg",
     "lactate", "albumin", "po4", "be",
+    "po4_mgdl", "mg_mgdl",
 }
 
 

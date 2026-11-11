@@ -27,9 +27,11 @@ from constants import (
     ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, ALBUMIN_NORMAL_GL,
     ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL, ALBUMIN_NORMAL_GDL,
     PO4_MIN, PO4_MAX, PO4_NORMAL,
+    P_MOLAR_MASS, MG_MOLAR_MASS,
     BE_MIN, BE_MAX,
     UI_TEXTS, SAMPLE_CASES, REFERENCES
 )
+from validation import mgdl_to_mmol
 
 # === UI COMPONENTS ===
 from ui_components import (
@@ -106,6 +108,12 @@ for prefix in ["quick", "adv"]:
 
 st.session_state.setdefault("quick_lac_var", False)
 st.session_state.setdefault("quick_alb_var", False)
+# Gelişmiş mod: ileri parametreler isteğe bağlıdır; varsayılan "girilmedi" (normal değer varsayılmaz)
+for _anahtar in ("adv_k_var", "adv_lac_var", "adv_ca_var", "adv_mg_var", "adv_po4_var", "adv_alb_var"):
+    st.session_state.setdefault(_anahtar, False)
+st.session_state.setdefault("adv_mineral_unit", "mmol/L")
+st.session_state.setdefault("adv_mg_mgdl", round(MG_NORMAL * MG_MOLAR_MASS / 10, 2))
+st.session_state.setdefault("adv_po4_mgdl", round(PO4_NORMAL * P_MOLAR_MASS / 10, 2))
 
 st.sidebar.divider()
 
@@ -133,18 +141,25 @@ if selected_case != "-- Seçiniz --":
             val = float(values["k"])
             st.session_state["quick_k"] = val
             st.session_state["adv_k"] = val
+        st.session_state["adv_k_var"] = "k" in values
+        # Vakalarda Ca, Mg ve fosfat yok: gelişmiş modda "girilmedi" olarak yüklenir
+        for _anahtar in ("adv_ca_var", "adv_mg_var", "adv_po4_var"):
+            st.session_state[_anahtar] = False
         if "lactate" in values:
             val = float(values["lactate"])
             st.session_state["quick_lac"] = val
             st.session_state["adv_lac"] = val
             st.session_state["quick_lac_var"] = True
+            st.session_state["adv_lac_var"] = True
         else:
             st.session_state["quick_lac_var"] = False
+            st.session_state["adv_lac_var"] = False
         if "albumin_gl" in values:
             alb = float(values["albumin_gl"])
             st.session_state["quick_alb"] = alb
             st.session_state["adv_alb"] = alb
             st.session_state["quick_alb_var"] = True
+            st.session_state["adv_alb_var"] = True
             if alb > 10:
                 st.session_state["quick_alb_unit"] = "g/L"
                 st.session_state["adv_alb_unit"] = "g/L"
@@ -153,6 +168,7 @@ if selected_case != "-- Seçiniz --":
                 st.session_state["adv_alb_unit"] = "g/dL"
         else:
             st.session_state["quick_alb_var"] = False
+            st.session_state["adv_alb_var"] = False
         if "be" in values:
             st.session_state["quick_be_manual"] = float(values["be"])
             st.session_state["adv_be_manual"] = float(values["be"])
@@ -464,26 +480,46 @@ else:  # Gelişmiş mod
     
     with col2:
         st.subheader("Elektrolitler")
-        na = st.number_input("Na⁺", NA_MIN, NA_MAX, step=0.1, key="adv_na")
-        cl = st.number_input("Cl⁻", CL_MIN, CL_MAX, step=0.1, key="adv_cl")
-        k = st.number_input("K⁺", K_MIN, K_MAX, step=0.1, key="adv_k")
-        lactate = st.number_input("Laktat", LACTATE_MIN, LACTATE_MAX, step=0.1, key="adv_lac")
-    
+        na = st.number_input("Na⁺ (mmol/L)", NA_MIN, NA_MAX, step=0.1, key="adv_na")
+        cl = st.number_input("Cl⁻ (mmol/L)", CL_MIN, CL_MAX, step=0.1, key="adv_cl")
+        # İleri parametreler isteğe bağlıdır: işaretlenmeyen değer "girilmedi" sayılır (normal değer varsayılmaz)
+        k = st.number_input("K⁺ (mmol/L)", K_MIN, K_MAX, step=0.1, key="adv_k") \
+            if st.checkbox("K⁺ var", key="adv_k_var") else None
+        lactate = st.number_input("Laktat (mmol/L)", LACTATE_MIN, LACTATE_MAX, step=0.1, key="adv_lac") \
+            if st.checkbox("Laktat var", key="adv_lac_var") else None
+
     with col3:
         st.subheader("İleri Parametreler")
-        ca = st.number_input("Ca²⁺ (iyonize)", CA_MIN, CA_MAX, step=0.01, key="adv_ca",
-                            help="İyonize kalsiyum (mmol/L)")
-        mg = st.number_input("Mg²⁺", MG_MIN, MG_MAX, step=0.01, key="adv_mg")
-        
-        alb_unit = st.selectbox("Albümin birimi", ["g/L", "g/dL"], key="adv_alb_unit")
-        if alb_unit == "g/L":
-            albumin_gl = st.number_input("Albümin", ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, step=0.1, key="adv_alb")
-        else:
-            alb_gdl = st.number_input("Albümin", ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL, step=0.1, key="adv_alb_gdl")
-            albumin_gl = alb_gdl * 10
-        
-        po4 = st.number_input("Fosfat", PO4_MIN, PO4_MAX, step=0.1, key="adv_po4",
-                             help="mmol/L")
+        ca = st.number_input("İyonize Ca²⁺ (mmol/L)", CA_MIN, CA_MAX, step=0.01, key="adv_ca",
+                             help="İyonize kalsiyum; total Ca değil") \
+            if st.checkbox("İyonize Ca²⁺ var", key="adv_ca_var") else None
+
+        mineral_unit = st.selectbox("Mg²⁺ ve fosfat birimi", ["mmol/L", "mg/dL"], key="adv_mineral_unit")
+        mg = None
+        if st.checkbox("Mg²⁺ var", key="adv_mg_var"):
+            if mineral_unit == "mmol/L":
+                mg = st.number_input("Mg²⁺ (mmol/L)", MG_MIN, MG_MAX, step=0.01, key="adv_mg")
+            else:
+                mg_mgdl = st.number_input("Mg²⁺ (mg/dL)", round(MG_MIN * MG_MOLAR_MASS / 10, 2),
+                                          round(MG_MAX * MG_MOLAR_MASS / 10, 2), step=0.1, key="adv_mg_mgdl")
+                mg = round(mgdl_to_mmol(mg_mgdl, MG_MOLAR_MASS), 3)
+        po4 = None
+        if st.checkbox("Fosfat var", key="adv_po4_var"):
+            if mineral_unit == "mmol/L":
+                po4 = st.number_input("Fosfat (mmol/L)", PO4_MIN, PO4_MAX, step=0.1, key="adv_po4")
+            else:
+                po4_mgdl = st.number_input("Fosfat (mg/dL)", round(PO4_MIN * P_MOLAR_MASS / 10, 2),
+                                           round(PO4_MAX * P_MOLAR_MASS / 10, 2), step=0.1, key="adv_po4_mgdl")
+                po4 = round(mgdl_to_mmol(po4_mgdl, P_MOLAR_MASS), 3)
+
+        albumin_gl = None
+        if st.checkbox("Albümin var", key="adv_alb_var"):
+            alb_unit = st.selectbox("Albümin birimi", ["g/L", "g/dL"], key="adv_alb_unit")
+            if alb_unit == "g/L":
+                albumin_gl = st.number_input("Albümin (g/L)", ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, step=0.1, key="adv_alb")
+            else:
+                alb_gdl = st.number_input("Albümin (g/dL)", ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL, step=0.1, key="adv_alb_gdl")
+                albumin_gl = alb_gdl * 10
     
     # === ANALYZE BUTTON ===
     analyze_disabled = should_stop

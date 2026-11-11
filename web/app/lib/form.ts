@@ -6,6 +6,10 @@ export type Mod = "hizli" | "gelismis";
 /** Ekranın iki görünümü: tek vaka formu ya da toplu CSV analizi */
 export type Gorunum = "tekli" | "toplu";
 export type AlbuminBirimi = "g/L" | "g/dL";
+/** Gelişmiş moddaki Mg²⁺ ve fosfatın birimi (iyonize Ca her zaman mmol/L) */
+export type MineralBirimi = "mmol/L" | "mg/dL";
+/** mmol/L = mg/dL × 10 / molar kütle (g/mol); değerler constants.py ile aynı (Mg 24.305, P 30.974) */
+const MOLAR_KUTLE = { mg: 24.305, po4: 30.974 } as const;
 export type Degerler = Record<AlanAdi, string>;
 export type Sinirlar = Meta["limits"];
 
@@ -107,9 +111,10 @@ export const BOS_DEGERLER: Degerler = {
 };
 export const BOS_CIHAZ: Cihaz = { acik: false, hco3: "", be: "", bd: false };
 
-// Albümin birimine göre API'nin döndürdüğü sınır anahtarı
-function sinirAnahtari(ad: AlanAdi, birim: AlbuminBirimi): string {
+// Albümin ve Mg/fosfat birimine göre API'nin döndürdüğü sınır anahtarı
+function sinirAnahtari(ad: AlanAdi, birim: AlbuminBirimi, mineral: MineralBirimi): string {
   if (ad === "albumin") return birim === "g/L" ? "albumin_gl" : "albumin_gdl";
+  if ((ad === "mg" || ad === "po4") && mineral === "mg/dL") return `${ad}_mgdl`;
   return ad;
 }
 
@@ -150,12 +155,13 @@ export function hatalariBul(
   cihaz: Cihaz,
   sinirlar: Sinirlar | undefined,
   mod: Mod = "hizli",
+  mineralBirimi: MineralBirimi = "mmol/L",
 ): Hatalar {
   const hatalar: Hatalar = {};
   // Yalnızca ekrandaki alanlar denetlenir: hızlı modda gizli kalan K⁺ vb. analizi engellemez
   for (const alan of alanlar(mod)) {
     const etiket = alan.etiket;
-    const h = alanHatasi(etiket, degerler[alan.ad], sinirlar?.[sinirAnahtari(alan.ad, birim)]);
+    const h = alanHatasi(etiket, degerler[alan.ad], sinirlar?.[sinirAnahtari(alan.ad, birim, mineralBirimi)]);
     if (h) hatalar[alan.ad] = h;
   }
   if (cihaz.acik) {
@@ -219,6 +225,7 @@ export function analizIstegi(
   cihaz: Cihaz,
   sinirlar: Sinirlar | undefined,
   mod: Mod = "hizli",
+  mineralBirimi: MineralBirimi = "mmol/L",
 ): AnalyzeRequest | null {
   const ph = sayi(degerler.ph);
   const pco2 = sayi(degerler.pco2);
@@ -236,6 +243,11 @@ export function analizIstegi(
     for (const ad of ["k", "ca", "mg", "po4"] as const) {
       const d = sayi(degerler[ad]);
       if (d !== undefined) istek[ad] = d;
+    }
+    // Mg ve fosfat girildiği birimle gider; mmol/L'ye çeviri sunucuda yapılır (mmol/L sunucunun varsayılanı)
+    if (mineralBirimi === "mg/dL") {
+      istek.mg_unit = mineralBirimi;
+      istek.po4_unit = mineralBirimi;
     }
   }
 
@@ -258,6 +270,15 @@ export function albuminCevir(metin: string, kaynak: AlbuminBirimi, hedef: Albumi
   const sonuc = hedef === "g/dL" ? a.deger / 10 : a.deger * 10;
   // Kayan nokta artığı (3.2500000000000004 gibi) görünmesin
   return String(Number(sonuc.toFixed(3)));
+}
+
+/** Mg/fosfat birimi değişince girilen değer çevrilir; geçerli bir sayı değilse olduğu gibi kalır. */
+export function mineralCevir(metin: string, ad: "mg" | "po4", kaynak: MineralBirimi, hedef: MineralBirimi): string {
+  const a = ayristir(metin);
+  if (a.tur !== "sayi" || kaynak === hedef) return metin;
+  const m = MOLAR_KUTLE[ad];
+  const sonuc = hedef === "mmol/L" ? (a.deger * 10) / m : (a.deger * m) / 10;
+  return String(Number(sonuc.toFixed(2)));
 }
 
 /**

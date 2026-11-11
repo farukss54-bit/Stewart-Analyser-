@@ -10,6 +10,7 @@ import {
   eksikZorunlular,
   gruplar,
   hatalariBul,
+  mineralCevir,
   turetilmisIstegi,
   vakaDegerleri,
   type Degerler,
@@ -305,5 +306,38 @@ describe("gelişmiş mod", () => {
 
   it("boş ileri alanlar zorunlu değildir", () => {
     expect(eksikZorunlular(VAKA, "gelismis")).toEqual([]);
+  });
+});
+
+// Klinik denetim Adım 6 (K8): fosfat ve Mg mg/dL olarak da girilebilir
+describe("fosfat ve Mg birimi", () => {
+  const SINIRLAR_MGDL: Sinirlar = { ...SINIRLAR, mg_mgdl: { min: 0.73, max: 7.29 }, po4_mgdl: { min: 0.93, max: 12.39 } };
+  const GELISMIS: Degerler = { ...VAKA, ...ILERI, mg: "2.0", po4: "3.5" };
+
+  it("gelişmiş modda seçilen birim isteğe yazılır", () => {
+    const istek = analizIstegi(GELISMIS, "g/L", BOS_CIHAZ, SINIRLAR_MGDL, "gelismis", "mg/dL");
+    expect(istek?.mg_unit).toBe("mg/dL");
+    expect(istek?.po4_unit).toBe("mg/dL");
+    expect(istek?.po4).toBe(3.5);
+  });
+
+  it("varsayılan birim mmol/L: alan gönderilmez, sunucu mmol/L kabul eder", () => {
+    const istek = analizIstegi({ ...VAKA, ...ILERI }, "g/L", BOS_CIHAZ, SINIRLAR, "gelismis");
+    expect(istek?.mg_unit).toBeUndefined();
+    expect(istek?.po4_unit).toBeUndefined();
+  });
+
+  it("mg/dL seçiliyken sınırlar mg/dL karşılığından denetlenir", () => {
+    // Fosfat 3.5: mmol/L sınırı (0.3–4) içinde, mg/dL sınırı (0.93–12.39) içinde
+    expect(hatalariBul(GELISMIS, "g/L", BOS_CIHAZ, SINIRLAR_MGDL, "gelismis", "mg/dL").po4).toBeUndefined();
+    // Fosfat 0.5 mg/dL alt sınırın altında
+    const dusuk = hatalariBul({ ...GELISMIS, po4: "0.5" }, "g/L", BOS_CIHAZ, SINIRLAR_MGDL, "gelismis", "mg/dL");
+    expect(dusuk.po4).toContain("0.93");
+  });
+
+  it("birim değişince değer çevrilir", () => {
+    expect(mineralCevir("3.5", "po4", "mg/dL", "mmol/L")).toBe("1.13");
+    expect(mineralCevir("0.823", "mg", "mmol/L", "mg/dL")).toBe("2");
+    expect(mineralCevir("abc", "po4", "mg/dL", "mmol/L")).toBe("abc");
   });
 });

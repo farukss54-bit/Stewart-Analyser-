@@ -79,6 +79,8 @@ class AnalyzeRequest(BaseModel):
     po4: Sayi | None = None
     albumin: Sayi | None = None
     albumin_unit: Literal["g/L", "g/dL"] = "g/L"
+    mg_unit: Literal["mmol/L", "mg/dL"] = "mmol/L"
+    po4_unit: Literal["mmol/L", "mg/dL"] = "mmol/L"
     mode: Literal["quick", "advanced"] = "quick"
 
 

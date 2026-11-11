@@ -227,6 +227,18 @@ export interface components {
              */
             albumin_unit?: "g/L" | "g/dL";
             /**
+             * Mg Unit
+             * @default mmol/L
+             * @enum {string}
+             */
+            mg_unit?: "mmol/L" | "mg/dL";
+            /**
+             * Po4 Unit
+             * @default mmol/L
+             * @enum {string}
+             */
+            po4_unit?: "mmol/L" | "mg/dL";
+            /**
              * Mode
              * @default quick
              * @enum {string}

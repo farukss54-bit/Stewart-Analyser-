@@ -162,6 +162,11 @@ PO4_MIN = 0.3              # Ciddi hipofosfatemi
 PO4_MAX = 4.0              # Ciddi hiperfosfatemi
 PO4_NORMAL = 1.0           # Referans değer
 
+# --- mg/dL → mmol/L dönüşümü: mmol/L = mg/dL × 10 / molar kütle (g/mol) ---
+# Standart atom kütleleri. Laboratuvarlar fosfor ve Mg'yi sıklıkla mg/dL bildirir.
+P_MOLAR_MASS = 30.974      # Fosfor (fosfat P olarak raporlanır)
+MG_MOLAR_MASS = 24.305     # Magnezyum
+
 # =============================================================================
 # ⚖️ BASE EXCESS (mEq/L)
 # =============================================================================

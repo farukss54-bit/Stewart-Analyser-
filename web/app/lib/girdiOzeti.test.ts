@@ -35,4 +35,9 @@ describe("girdiOzeti", () => {
     expect(ozet).toContain("Ca²⁺ 1.2, Mg²⁺ 0.8, fosfat 1.1");
     expect(ozet).toContain("HCO₃⁻ 15");
   });
+
+  it("mg/dL girilen Mg ve fosfatın birimini yazar", () => {
+    const ozet = girdiOzeti({ ...TEMEL, mg: 2.0, po4: 3.5, mg_unit: "mg/dL", po4_unit: "mg/dL" });
+    expect(ozet).toContain("Mg²⁺ 2 mg/dL, fosfat 3.5 mg/dL");
+  });
 });

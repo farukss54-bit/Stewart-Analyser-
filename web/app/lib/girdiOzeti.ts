@@ -12,8 +12,9 @@ export function girdiOzeti(istek: AnalyzeRequest): string {
   };
   ekle("K⁺", istek.k);
   ekle("Ca²⁺", istek.ca);
-  ekle("Mg²⁺", istek.mg);
-  ekle("fosfat", istek.po4);
+  // mmol/L varsayılandır ve yazılmaz; mg/dL girildiyse aynı sayı yanıltmasın diye birim yazılır
+  ekle("Mg²⁺", istek.mg, istek.mg_unit === "mg/dL" ? " mg/dL" : "");
+  ekle("fosfat", istek.po4, istek.po4_unit === "mg/dL" ? " mg/dL" : "");
   ekle("laktat", istek.lactate);
   ekle("albümin", istek.albumin, ` ${istek.albumin_unit ?? "g/L"}`);
   ekle("HCO₃⁻", istek.hco3);

@@ -10,10 +10,12 @@ import {
   BOS_DEGERLER,
   eksikZorunlular,
   hatalariBul,
+  mineralCevir,
   turetilmisIstegi,
   vakaDegerleri,
   type AlanAdi,
   type AlbuminBirimi,
+  type MineralBirimi,
   type Cihaz,
   type Degerler,
   type Gorunum,
@@ -57,13 +59,14 @@ export default function Analiz() {
   const [gorunum, setGorunum] = useState<Gorunum>("tekli");
   const [degerler, setDegerler] = useState<Degerler>(BOS_DEGERLER);
   const [albuminBirimi, setAlbuminBirimi] = useState<AlbuminBirimi>("g/L");
+  const [mineralBirimi, setMineralBirimi] = useState<MineralBirimi>("mmol/L");
   const [cihaz, setCihaz] = useState<Cihaz>(BOS_CIHAZ);
   const [dokunulan, setDokunulan] = useState<Partial<Record<AlanAnahtari, true>>>({});
   const [analiz, setAnaliz] = useState<AnalizDurumu>({ tur: "bos" });
   const [vakaPaneliAcik, setVakaPaneliAcik] = useState(false);
   const sonIstek = useRef<AbortController | null>(null);
 
-  const tumHatalar = hatalariBul(degerler, albuminBirimi, cihaz, sinirlar, mod);
+  const tumHatalar = hatalariBul(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi);
   // Yazarken uyarı çıkmasın: bir alanın hatası, alandan ayrıldıktan sonra gösterilir
   const gorunenHatalar = Object.fromEntries(
     Object.entries(tumHatalar).filter(([ad]) => dokunulan[ad as AlanAnahtari]),
@@ -116,6 +119,7 @@ export default function Analiz() {
     const yuklenen = vakaDegerleri(vaka.values);
     setDegerler(yuklenen.degerler);
     setAlbuminBirimi("g/L");
+    setMineralBirimi("mmol/L");
     setCihaz(yuklenen.cihaz);
     setDokunulan({});
     setGorunum("tekli");
@@ -152,8 +156,20 @@ export default function Analiz() {
     setAlbuminBirimi(yeni);
   }
 
+  function mineralBirimiDegisti(yeni: MineralBirimi) {
+    if (yeni === mineralBirimi) return;
+    sonucuGizle();
+    // Girilen Mg ve fosfat yeni birime çevrilir; yoksa 3.5 mg/dL, mmol/L olarak 3.5 sayılırdı
+    setDegerler((onceki) => ({
+      ...onceki,
+      mg: mineralCevir(onceki.mg, "mg", mineralBirimi, yeni),
+      po4: mineralCevir(onceki.po4, "po4", mineralBirimi, yeni),
+    }));
+    setMineralBirimi(yeni);
+  }
+
   async function gonder() {
-    const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod);
+    const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi);
     if (istek === null) return;
 
     sonIstek.current?.abort();
@@ -182,7 +198,7 @@ export default function Analiz() {
     }
     if (mod === "gelismis") {
       // Girilmeyen isteğe bağlı değerler SIG'in kesinliğini azaltır
-      const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod);
+      const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi);
       const girilmeyen = istek && girilmeyenCumlesi(istek);
       if (girilmeyen) return `${girilmeyen}; SIG yaklaşık hesaplanacak.`;
       return "Fizyolojik mekanizmaları tanımlar; tanı veya tedavi önerisi değildir.";
@@ -212,6 +228,7 @@ export default function Analiz() {
           mod={mod}
           degerler={degerler}
           albuminBirimi={albuminBirimi}
+          mineralBirimi={mineralBirimi}
           cihaz={cihaz}
           hatalar={gorunenHatalar}
           hesaplanabilir={turetilmisIstek !== null}
@@ -223,6 +240,7 @@ export default function Analiz() {
           onDeger={degerDegisti}
           onAlanAyrildi={alanAyrildi}
           onBirim={birimDegisti}
+          onMineralBirim={mineralBirimiDegisti}
           onCihaz={cihazDegisti}
           onGonder={gonder}
         />

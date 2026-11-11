@@ -47,6 +47,8 @@ from constants import (
     HCO3_MIN,
     MG_MAX,
     MG_MIN,
+    MG_MOLAR_MASS,
+    P_MOLAR_MASS,
     PHYSIOLOGIC_LIMITS,
     PO4_MAX,
     PO4_MIN,
@@ -68,6 +70,7 @@ from core import (
     output_to_dict,
 )
 from api.batch import CSV_BOM, run_batch
+from validation import mgdl_to_mmol
 from services import check_be_sign_error
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -124,6 +127,9 @@ def meta() -> MetaResponse:
     limits["ca"] = Limit(min=CA_MIN, max=CA_MAX)
     limits["mg"] = Limit(min=MG_MIN, max=MG_MAX)
     limits["po4"] = Limit(min=PO4_MIN, max=PO4_MAX)
+    # mg/dL girişi için aynı sınırlar mg/dL karşılığıyla (mmol/L × molar kütle / 10)
+    limits["mg_mgdl"] = Limit(min=round(MG_MIN * MG_MOLAR_MASS / 10, 2), max=round(MG_MAX * MG_MOLAR_MASS / 10, 2))
+    limits["po4_mgdl"] = Limit(min=round(PO4_MIN * P_MOLAR_MASS / 10, 2), max=round(PO4_MAX * P_MOLAR_MASS / 10, 2))
 
     ranges = {
         **REFERENCE_RANGES,
@@ -173,6 +179,12 @@ def _run_analysis(req: AnalyzeRequest):
     albumin_gl = req.albumin
     if albumin_gl is not None and req.albumin_unit == "g/dL":
         albumin_gl = albumin_gl * ALBUMIN_GDL_TO_GL
+    mg = req.mg
+    if mg is not None and req.mg_unit == "mg/dL":
+        mg = round(mgdl_to_mmol(mg, MG_MOLAR_MASS), 3)
+    po4 = req.po4
+    if po4 is not None and req.po4_unit == "mg/dL":
+        po4 = round(mgdl_to_mmol(po4, P_MOLAR_MASS), 3)
 
     inp = StewartInput(
         ph=req.ph,
@@ -183,10 +195,10 @@ def _run_analysis(req: AnalyzeRequest):
         be=req.be,
         k=req.k,
         ca=req.ca,
-        mg=req.mg,
+        mg=mg,
         lactate=req.lactate,
         albumin_gl=albumin_gl,
-        po4=req.po4,
+        po4=po4,
         is_be_base_deficit=req.is_be_base_deficit,
     )
     out, validation = analyze_stewart(inp, req.mode)

@@ -5,6 +5,7 @@ import {
   type AlanAdi,
   type AlbuminBirimi,
   type Cihaz,
+  type MineralBirimi,
   type Degerler,
   type Hatalar,
   type Mod,
@@ -18,6 +19,8 @@ interface Props {
   mod: Mod;
   degerler: Degerler;
   albuminBirimi: AlbuminBirimi;
+  /** Gelişmiş moddaki Mg²⁺ ve fosfatın birimi */
+  mineralBirimi: MineralBirimi;
   cihaz: Cihaz;
   /** Yalnızca kullanıcının dokunduğu alanların hataları (yazarken uyarı çıkmasın) */
   hatalar: Hatalar;
@@ -30,11 +33,19 @@ interface Props {
   onDeger: (ad: AlanAdi, deger: string) => void;
   onAlanAyrildi: (ad: AlanAdi | "cihazHco3" | "cihazBe") => void;
   onBirim: (birim: AlbuminBirimi) => void;
+  onMineralBirim: (birim: MineralBirimi) => void;
   onCihaz: (cihaz: Cihaz) => void;
   onGonder: () => void;
 }
 
 const BIRIMLER: AlbuminBirimi[] = ["g/L", "g/dL"];
+const MINERAL_BIRIMLERI: MineralBirimi[] = ["mmol/L", "mg/dL"];
+
+function alanBirimi(ad: AlanAdi, varsayilan: string, albumin: AlbuminBirimi, mineral: MineralBirimi): string {
+  if (ad === "albumin") return albumin;
+  if (ad === "mg" || ad === "po4") return mineral;
+  return varsayilan;
+}
 
 export default function GirisPaneli(p: Props) {
   function gonder(e: FormEvent) {
@@ -46,6 +57,7 @@ export default function GirisPaneli(p: Props) {
     <form className={`${styles.panel} ${p.analizYapildi ? styles.sonucVar : ""}`} aria-label="Girilen değerler" noValidate onSubmit={gonder}>
       {gruplar(p.mod).map((grup) => {
         const albuminGrubu = grup.alanlar.some((a) => a.ad === "albumin");
+        const mineralGrubu = grup.alanlar.some((a) => a.ad === "mg" || a.ad === "po4");
         return (
           <section key={grup.baslik} className={styles.grup}>
             <div className={styles.grupBasligi}>
@@ -65,6 +77,21 @@ export default function GirisPaneli(p: Props) {
                   ))}
                 </div>
               )}
+              {mineralGrubu && (
+                <div className={styles.birimSecici} role="group" aria-label="Mg²⁺ ve fosfat birimi">
+                  {MINERAL_BIRIMLERI.map((birim) => (
+                    <button
+                      key={birim}
+                      type="button"
+                      className={birim === p.mineralBirimi ? styles.secili : ""}
+                      aria-pressed={birim === p.mineralBirimi}
+                      onClick={() => p.onMineralBirim(birim)}
+                    >
+                      {birim}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {grup.not && <p className={styles.grupNotu}>{grup.not}</p>}
             <div className={styles.alanlar}>
@@ -74,7 +101,7 @@ export default function GirisPaneli(p: Props) {
                   alanAdi={alan.ad}
                   ileri={alan.ileri}
                   etiket={alan.etiket}
-                  birim={alan.ad === "albumin" ? p.albuminBirimi : alan.birim}
+                  birim={alanBirimi(alan.ad, alan.birim, p.albuminBirimi, p.mineralBirimi)}
                   deger={p.degerler[alan.ad]}
                   hata={p.hatalar[alan.ad]}
                   tamGenislik={alan.tam}
