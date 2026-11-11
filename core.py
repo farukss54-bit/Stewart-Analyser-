@@ -436,8 +436,7 @@ def assess_sig_reliability(lactate: Optional[float], ca: Optional[float],
     if dusuk:
         parcalar.append(f"{_ve_ile_birlestir(dusuk)} girilmediği için SIG olduğundan düşük çıkabilir")
         isaretler.append("SIG_MAY_BE_LOW")
-    mesaj = "; ".join(parcalar) + ". SIG kategorik olarak yorumlanmadı."
-    mesaj = mesaj[0].upper() + mesaj[1:]  # ilk sözcükler: laktat, albümin, fosfat, K⁺, Ca²⁺, Mg²⁺
+    mesaj = "SIG kategorik olarak yorumlanmadı: " + "; ".join(parcalar) + "."
     durum = "unreliable" if albumin_gl is None else "approximate"
     return durum, [mesaj], isaretler
 
