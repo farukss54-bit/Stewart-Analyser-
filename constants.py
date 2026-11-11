@@ -145,11 +145,11 @@ LACTATE_THRESHOLD = 2.0    # [KELLUM-2009] Klinik anlamlılık eşiği
 
 ALBUMIN_MIN_GL = 5.0       # Şiddetli hipoalbüminemi
 ALBUMIN_MAX_GL = 60.0      # Nadir görülen üst değerler
-ALBUMIN_NORMAL_GL = 40.0   # [FIGGE-1991] Normal değer (4 g/dL)
+ALBUMIN_NORMAL_GL = 42.0   # Albümin etkisi formülündeki referansla aynı (Story 2004: 0.25 × (42 − Alb))
 ALBUMIN_LOW_GL = 35.0      # CDS eşiği - bu altı "düşük" kabul edilir
 ALBUMIN_MIN_GDL = 0.5      # g/dL cinsinden alt sınır
 ALBUMIN_MAX_GDL = 6.0      # g/dL cinsinden üst sınır
-ALBUMIN_NORMAL_GDL = 4.0   # [FIGGE-1991] Normal değer
+ALBUMIN_NORMAL_GDL = 4.2   # ALBUMIN_NORMAL_GL ile aynı değer (g/dL)
 
 # =============================================================================
 # 🧫 FOSFAT (mmol/L)
@@ -313,11 +313,10 @@ HH_SOLUBILITY = 0.0307     # CO2 çözünürlük katsayısı (mmol/L per mmHg, 3
                            # Ref: Rocktaeschel J ve ark. Crit Care 2003;7:R60 (PMID 12930557):
                            # "The carbon dioxide solubility coefficient was 0.0307."
 
-# --- Siggaard-Andersen BE Hesaplama ---
+# --- Standard base excess (SBE) hesaplama (Kellum 2005, PMID 16277739, Eqn 4) ---
 # BE = 0.9287 × (HCO3 - 24.4 + 14.83 × (pH - 7.4))
-# Referans: Siggaard-Andersen equation (klinik standart)
-# Eski Van Slyke: BE ≈ 1.1 × (HCO3 - 24) + 32 × (pH - 7.40) [deprecated]
-BE_COEFFICIENT = 0.9287        # Siggaard-Andersen ana katsayısı
+# Eski yaklaşık formül: BE ≈ 1.1 × (HCO3 - 24) + 32 × (pH - 7.40) [deprecated]
+BE_COEFFICIENT = 0.9287        # SBE ana katsayısı
 BE_HCO3_NORMAL = 24.4          # Referans HCO3 değeri
 BE_PH_COEFFICIENT = 14.83      # pH katkı katsayısı
 BE_PH_NORMAL = 7.4             # Referans pH değeri
@@ -336,16 +335,17 @@ PO4_CONSTANT = 0.469            # [FIGGE-1991]
 
 # === VALIDASYON MESAJLARI ===
 VALIDATION_MESSAGES = {
-    "ph_out_of_range": "pH değeri fizyolojik sınırlar dışında (6.80-7.80)",
-    "pco2_out_of_range": "pCO2 değeri kabul edilebilir sınırlar dışında (10-120 mmHg)",
-    "na_out_of_range": "Na+ değeri kabul edilebilir sınırlar dışında (110-180 mmol/L)",
-    "cl_out_of_range": "Cl- değeri kabul edilebilir sınırlar dışında (70-140 mmol/L)",
-    "k_out_of_range": "K+ değeri kabul edilebilir sınırlar dışında (2-8 mmol/L)",
-    "ca_out_of_range": "Ca2+ değeri kabul edilebilir sınırlar dışında (0.5-2.5 mmol/L)",
-    "mg_out_of_range": "Mg2+ değeri kabul edilebilir sınırlar dışında (0.3-3 mmol/L)",
-    "lactate_out_of_range": "Laktat değeri kabul edilebilir sınırlar dışında (0-25 mmol/L)",
-    "albumin_gl_out_of_range": "Albümin (g/L) değeri kabul edilebilir sınırlar dışında (5-60 g/L)",
-    "po4_out_of_range": "Fosfat değeri kabul edilebilir sınırlar dışında (0.3-4 mmol/L)",
+    # Aralıklar uygulanan sınır sabitlerinden okunur; mesaj ile denetim ayrışmaz (K17)
+    "ph_out_of_range": f"pH değeri fizyolojik sınırlar dışında ({PH_MIN:.2f}-{PH_MAX:.2f})",
+    "pco2_out_of_range": f"pCO2 değeri kabul edilebilir sınırlar dışında ({PCO2_MIN:g}-{PCO2_MAX:g} mmHg)",
+    "na_out_of_range": f"Na+ değeri kabul edilebilir sınırlar dışında ({NA_MIN:g}-{NA_MAX:g} mmol/L)",
+    "cl_out_of_range": f"Cl- değeri kabul edilebilir sınırlar dışında ({CL_MIN:g}-{CL_MAX:g} mmol/L)",
+    "k_out_of_range": f"K+ değeri kabul edilebilir sınırlar dışında ({K_MIN:g}-{K_MAX:g} mmol/L)",
+    "ca_out_of_range": f"Ca2+ değeri kabul edilebilir sınırlar dışında ({CA_MIN:g}-{CA_MAX:g} mmol/L)",
+    "mg_out_of_range": f"Mg2+ değeri kabul edilebilir sınırlar dışında ({MG_MIN:g}-{MG_MAX:g} mmol/L)",
+    "lactate_out_of_range": f"Laktat değeri kabul edilebilir sınırlar dışında ({LACTATE_MIN:g}-{LACTATE_MAX:g} mmol/L)",
+    "albumin_gl_out_of_range": f"Albümin (g/L) değeri kabul edilebilir sınırlar dışında ({ALBUMIN_MIN_GL:g}-{ALBUMIN_MAX_GL:g} g/L)",
+    "po4_out_of_range": f"Fosfat değeri kabul edilebilir sınırlar dışında ({PO4_MIN:g}-{PO4_MAX:g} mmol/L)",
     "be_mismatch": "BE mismatch: girilen BE ile hesaplanan BE arasında >2 mEq/L fark var.",
     "hco3_mismatch": "HCO3 mismatch: girilen HCO3 ile hesaplanan arasında >2 mEq/L fark var.",
     "bd_negative": "BD (baz açığı) işaretliyken değeri eksi işaretsiz girin (ör. BD 5); eksi değer iki kez çevrilip BE'yi pozitif yapar.",
@@ -466,7 +466,7 @@ REFERENCE_RANGES = {
 # === YUMUŞAK MESAJLAR (Yargılamayan dil) ===
 SOFT_MESSAGES = {
     "missing_albumin": "Albümin değeri girilmediği için hipoalbüminemi etkisi değerlendirilemedi.",
-    "missing_lactate": "Laktat değeri girilmediği için laktik asidoz değerlendirmesi yapılamadı.",
+    "missing_lactate": "Laktat değeri girilmediği için laktat etkisi değerlendirilemedi.",
     "missing_ca": "Ca2+ girilmediği için ileri SID analizi kısıtlı.",
     "missing_mg": "Mg2+ girilmediği için SIDapparent yaklaşık hesaplandı.",
     "missing_po4": "Fosfat girilmediği için SIDeffective yaklaşık hesaplandı.",
@@ -529,7 +529,7 @@ CDS_NOTES = {
     },
     "cl_na_high": {
         "condition": "Cl⁻/Na⁺ > 0.79",
-        "note": "Yüksek klorür yükü mevcut; hiperkloremik asidoz yönlü etki ile uyumlu patern.",
+        "note": "Sodyuma göre göreceli klorür fazlalığı; hiperkloremik asidoz yönlü etki ile uyumlu patern.",
         "refs": ["Szrama & Smuszkiewicz, 2016", "Kilic et al., 2020"]
     },
     
@@ -580,11 +580,11 @@ CDS_NOTES = {
 # === KLASİK YAKLAŞIM KARŞILAŞTIRMA MESAJLARI ===
 CLASSIC_COMPARISON = {
     "hco3_normal_sid_low": "HCO3- normal görünmesine rağmen SID düşük → klasik analizde metabolik asidoz gözden kaçabilirdi.",
-    "normal_be_low_sid": "BE/HCO3 normal görünse de SID düşük → klasik yaklaşım güçlü iyon asidozunu maskelerdi.",
-    "albumin_masking": "Düşük albümin mevcut asidozu maskelemiş olabilir → klasik AG düzeltmesi gerekli.",
-    "sid_primary": "SID değişikliği primer mekanizma olarak öne çıkıyor → klasik yaklaşımda bu ayrım yapılamaz.",
+    "normal_be_low_sid": "BE/HCO3 normal görünse de SID düşük → klasik yaklaşımda güçlü iyon asidozu gözden kaçabilir.",
+    "albumin_masking": "Düşük albümin eşlik eden asidozu maskelemiş olabilir → albümine göre düzeltilmiş AG ile birlikte değerlendirilebilir.",
+    "sid_primary": "SID değişikliği primer mekanizma olarak öne çıkıyor → klasik yaklaşımda bu ayrım belirgin olmayabilir.",
     "ag_vs_sig": "Anyon gap normal ama SIG yüksek olabilir → ölçülmemiş anyonlar AG'de görünmeyebilir.",
-    "mixed_hidden": "Karşıt etkiler birbirini dengelemiş → klasik tek parametre değerlendirmesi yetersiz kalabilir.",
+    "mixed_hidden": "Karşıt etkiler birbirini kısmen dengeliyor olabilir → klasik tek parametre değerlendirmesi yetersiz kalabilir.",
 }
 
 # ============================================================
@@ -778,7 +778,7 @@ Na–Cl farkına laktatın eklenmiş halidir. Laktatın asidoz yükünü SID üz
 
 **Düşükse:**
 • Laktat artışı ve/veya klor fazlalığı
-• Laktik ± hiperkloremik metabolik asidoz
+• Laktat ve/veya klorür aracılı asidoz yönünde etki
 
 **Yüksekse:**
 • Metabolik alkaloz yönlü durumlar""",
@@ -791,18 +791,18 @@ Na–Cl farkına laktatın eklenmiş halidir. Laktatın asidoz yükünü SID üz
 
 Tüm ölçülen güçlü iyonlar kullanılarak hesaplanan teorik apparent SID. Stewart yaklaşımının ana değişkenlerinden biridir.
 
-**Normal:** ≈ 40–44 mmol/L
+**Normal:** ≈ 40–42 mmol/L
 
 **Düşükse:**
 • Güçlü anyon fazlalığı veya katyon azlığı
-• Primer metabolik asidoz
+• Metabolik asidoz yönünde etki
 
 **Yüksekse:**
 • Güçlü katyon fazlalığı veya anyon azlığı
-• Primer metabolik alkaloz
+• Metabolik alkaloz yönünde etki
 
 ⚠️ Ca2+/Mg2+ eksikse yaklaşık (approximate) kabul edilir.""",
-        "normal": "≈ 40-44 mmol/L"
+        "normal": "≈ 40-42 mmol/L"
     },
     
     "sid_effective": {
@@ -820,10 +820,10 @@ Doğrudan referans aralığı yoktur; SIDapparent ile karşılaştırılarak yor
     
     # === Stewart Parametreleri ===
     "sig": {
-        "short": "Ölçülmemiş anyonların (keton, toksin, sülfat vb.) varlığını gösterir.",
+        "short": "Ölçülmemiş anyon (keton, toksin, sülfat vb.) birikimi yönünde ipucu verebilir.",
         "long": """**SIG (Strong Ion Gap)**
 
-Ölçülmemiş anyonların (ketonlar, toksinler, sülfatlar vb.) varlığını gösterir.
+Ölçülmemiş anyon (ketonlar, toksinler, sülfatlar vb.) birikimi yönünde ipucu verebilir; eksik elektrolit verisinde sapabilir.
 
 **Formül:** SIG = SIDapparent − SIDeffective
 
@@ -847,16 +847,16 @@ Doğrudan referans aralığı yoktur; SIDapparent ile karşılaştırılarak yor
 
 Klor yükünü sodyuma göre değerlendiren pratik bir orandır.
 
-**Normal:** ≈ 0.75 – 0.80
+**Normal:** ≈ 0.75 – 0.79
 
-**Yüksekse:**
+**Yüksekse (> 0.79):**
 • Göreceli klor fazlalığı
 • Hiperkloremik metabolik asidoz lehine
 
 **Düşükse:**
 • Klor kaybı
 • Metabolik alkaloz lehine""",
-        "normal": "0.75-0.80"
+        "normal": "0.75-0.79"
     },
     
     # === Anyon Gap ===
@@ -887,15 +887,15 @@ Albümin düzeyi dikkate alınarak hesaplanan AG.
 
 **Formül:** AG_düz = AG + 2.5 × (4.2 − Albümin_g/dL)
 
-**Normal:** ≈ 12–16 mmol/L
+**Normal:** ≈ 8–12 mmol/L (düzeltme albümini normale çektiği için AG ile aynı aralık)
 
 **Yüksekse:**
 • Albümin düşüklüğüne rağmen gerçek AG artışı
-• Gizli yüksek AG asidozu
+• Yüksek AG asidozu ile uyumlu olabilir
 
-**Normal görünüyorsa:**
-• Albümin düşüklüğü klasik AG'yi maskelemiş olabilir""",
-        "normal": "12-16 mmol/L"
+**Ham AG normal, düzeltilmiş AG yüksekse:**
+• Hipoalbüminemi AG artışını maskelemiş olabilir""",
+        "normal": "8-12 mmol/L"
     },
     
     # === Bileşen Etkileri ===

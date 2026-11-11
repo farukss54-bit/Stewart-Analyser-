@@ -54,12 +54,12 @@ class TestMaskelemeMesajlari:
     def test_kucuk_karsit_etkiler_maskeleme_sayilmaz(self):
         # Albümin etkisi +0.3, Na−Cl etkisi −1.0
         out = _analiz(ph=7.40, pco2=40, na=140, cl=103, lactate=1.0, albumin_gl=41.0)
-        assert "Karşıt etkiler birbirini maskelemiş" not in out.classic_comparison.missed_by_classic
+        assert "Karşıt etkiler birbirini maskelemiş olabilir" not in out.classic_comparison.missed_by_classic
 
     def test_anlamli_karsit_etkiler_maskeleme(self):
         # Na−Cl etkisi −8, albümin etkisi +5.5, BE ≈ 0
         out = _analiz(ph=7.40, pco2=40, na=140, cl=110, lactate=1.0, albumin_gl=20.0)
-        assert "Karşıt etkiler birbirini maskelemiş" in out.classic_comparison.missed_by_classic
+        assert "Karşıt etkiler birbirini maskelemiş olabilir" in out.classic_comparison.missed_by_classic
 
     def test_asidoz_yoksa_albumin_maskeleme_denmez(self):
         # Hipoalbüminemi (etki +3) var ama Na−Cl normal ve BE ≈ 0: maskelenen bir asidoz yok

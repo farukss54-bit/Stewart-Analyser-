@@ -232,7 +232,8 @@ class TestRespiratoryVerdictCompensation:
             po4=0.30,
         )
         assert out.compensation_code in _PRIMARY_RESP_HEADLINE
-        assert out.headline.respiratory_status == "Primer respiratuvar asidoz mevcut"
+        # Klinik denetim Adım 8 (K16): "mevcut" yerine "ile uyumlu"
+        assert out.headline.respiratory_status == "Primer respiratuvar asidoz ile uyumlu"
         assert "respiratuvar asidoz" in out.headline.dominant_mechanism.lower()
         assert "metabolik alkaloz" not in out.headline.dominant_mechanism.lower()
 

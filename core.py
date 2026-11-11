@@ -330,15 +330,13 @@ def calculate_hco3(ph: float, pco2: float) -> float:
 
 def calculate_be(ph: float, hco3: float) -> float:
     """
-    Siggaard-Andersen denklemi ile Base Excess hesaplama.
+    Standard base excess (SBE; ekstrasellüler sıvı BE'si) hesaplama.
 
-    Formül: BE = 0.9287 × (HCO3 - 24.4 + 14.83 × (pH - 7.4))
+    Formül: SBE = 0.9287 × (HCO3 - 24.4 + 14.83 × (pH - 7.4))
 
-    Bu formül, Van Slyke yaklaşımına göre klinik pratikte daha yaygın
-    kullanılır ve referans laboratuvar cihazlarında standart olarak
-    uygulanmaktadır.
+    Kan gazı cihazının verdiği BE türü (BE-B / BE-ecf) cihaza göre değişebilir.
 
-    Referans: Siggaard-Andersen equation (klinik standart)
+    Referans: Kellum JA. Crit Care 2005 (PMID 16277739), Eqn 4 "standard base excess"
 
     Test: pH=7.40, HCO3=24 → BE≈0
     """
@@ -730,6 +728,16 @@ def interpret_albumin_effect(alb_effect: float) -> Tuple[str, str]:
     return "Normal", "normal"
 
 
+def laktat_dili(be: float) -> str:
+    """Laktat katkısının metni (Faruk'un kuralı): laktat yüksekliği tek başına 'laktik asidoz' değildir.
+
+    BE < −2 → laktat aracılı asidoz ile uyumlu; değilse hiperlaktatemi (asidoz yönlü katkı).
+    """
+    if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+        return "Laktat aracılı asidoz ile uyumlu"
+    return "Hiperlaktatemi (asidoz yönlü katkı)"
+
+
 def interpret_lactate(lactate: float) -> Tuple[str, str]:
     if lactate > LACTATE_THRESHOLD: return "Laktik asidoz", "warning"
     return "Normal", "normal"
@@ -742,8 +750,8 @@ def interpret_sig(sig: float) -> Tuple[str, str]:
 
 
 def interpret_residual(residual: float) -> Tuple[str, str]:
-    if residual < -CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan asidoz", "warning"
-    elif residual > CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan alkaloz", "info"
+    if residual < -CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan kalan (asidoz yönlü)", "warning"
+    elif residual > CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan kalan (alkaloz yönlü)", "info"
     return "Normal", "normal"
 
 
@@ -770,7 +778,7 @@ def generate_contribution_breakdown(
     
     # Laktat etkisi
     if lactate_effect is not None and lactate_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
-        acidosis_contributors.append(("Laktat etkisi", lactate_effect, "Laktik asidoz"))
+        acidosis_contributors.append(("Laktat etkisi", lactate_effect, laktat_dili(be)))
     
     # Albümin etkisi
     if albumin_effect is not None:
@@ -781,10 +789,22 @@ def generate_contribution_breakdown(
     
     # Residual/SIG etkisi
     if residual_effect is not None:
+        # Kalan bir model artığıdır (BE − bilinen bileşenler); fizyolojik bulgu gibi adlandırılmaz (K24).
+        # Girilmeyen laktat/albümin kalanın içinde kalır; ölçülmemiş iyon yorumu yalnız tam veride ve
+        # asidoz bağlamında (BE < −2) yapılır (analyze_mechanisms ile aynı kural).
+        girilmeyen = [ad for ad, etki in (("laktat", lactate_effect), ("albümin", albumin_effect)) if etki is None]
+        if girilmeyen:
+            kalan_aciklama = f"Girilmeyen {' ve '.join(girilmeyen)} etkisini de içerir"
+        elif residual_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD and be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+            kalan_aciklama = "Ölçülmemiş anyon birikimi ile uyumlu olabilir"
+        elif residual_effect > CLINICAL_SIGNIFICANCE_THRESHOLD and be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+            kalan_aciklama = "Ölçülmemiş katyon ya da ölçüm artefaktı olabilir"
+        else:
+            kalan_aciklama = "Model artığı (bilinen bileşenlerin açıklamadığı pay)"
         if residual_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
-            acidosis_contributors.append(("Ölçülmemiş anyonlar", residual_effect, "SIG/Residual pozitif"))
+            acidosis_contributors.append(("Kalan etki", residual_effect, kalan_aciklama))
         elif residual_effect > CLINICAL_SIGNIFICANCE_THRESHOLD:
-            alkalosis_contributors.append(("Ölçülmemiş katyonlar", residual_effect, "SIG/Residual negatif"))
+            alkalosis_contributors.append(("Kalan etki", residual_effect, kalan_aciklama))
     
     # Respiratuvar etki
     respiratory_effect_val = calculate_respiratory_effect(pco2)
@@ -806,7 +826,7 @@ def generate_contribution_breakdown(
     
     # Özet
     if len(acidosis_contributors) > 0 and len(alkalosis_contributors) > 0:
-        summary = "Karşıt etkiler mevcut - bileşenler birbirini kısmen dengeliyor"
+        summary = "Karşıt yönlü etkiler - bileşenler birbirini kısmen dengeliyor"
     elif len(acidosis_contributors) > 0:
         summary = f"{len(acidosis_contributors)} asidoz yönlü etki tespit edildi"
     elif len(alkalosis_contributors) > 0:
@@ -969,12 +989,12 @@ _RESP_STATUS_MAP = {
     CompensationStatus.ADDED_RESP_ALKALOSIS: "Eklenmiş respiratuvar alkaloz bileşeni",
     CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE: "Kompanzasyon sınırında; ek respiratuvar alkaloz bileşeni olabilir",
     CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE: "Kompanzasyon sınırında; ek respiratuvar asidoz bileşeni olabilir",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz mevcut",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz mevcut",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz mevcut",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz mevcut",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz mevcut",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz mevcut",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz ile uyumlu",
     CompensationStatus.NONE: "Solunumsal bileşen normal",
 }
 
@@ -1027,7 +1047,7 @@ def analyze_mechanisms(
         mechanisms.append({
             "identifier": "lactate",
             "name": "Laktat aracılı etki",
-            "description": "Laktat aracılı metabolik asidoz mekanizması",
+            "description": laktat_dili(be),
             "effect": lactate_effect,
             "direction": "acidosis",
         })
@@ -1056,7 +1076,10 @@ def analyze_mechanisms(
         mechanisms.append({
             "identifier": "unmeasured",
             "name": "Ölçülmemiş bileşen etkisi",
-            "description": f"Ölçülmemiş {'anyon' if direction == 'acidosis' else 'katyon'} aracılı etki",
+            "description": (
+                "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)" if direction == "acidosis"
+                else "Kalan etki (ölçülmemiş katyon ya da ölçüm artefaktı olabilir)"
+            ),
             "effect": residual_effect,
             "direction": direction,
         })
@@ -1078,9 +1101,9 @@ def analyze_mechanisms(
                 "Patern: ölçülmemiş anyon birikimi ile uyumlu (örn. keton birikimi, toksik metabolitler, organik asitler)."
             )
         elif dominance_result.dominant.identifier == "sid" and dominance_result.dominant.direction == "acidosis":
-            pattern = "Patern: hiperkloremik (dilüsyonel) güçlü iyon aracılı metabolik asidoz."
+            pattern = "Patern: hiperkloremik güçlü iyon aracılı metabolik asidoz ile uyumlu."
         elif dominance_result.dominant.identifier == "lactate":
-            pattern = "Patern: laktat aracılı metabolik asidoz (fizyoloji odaklı, tanı dışı bilgilendirme)."
+            pattern = f"Patern: {laktat_dili(be).lower()}; fizyoloji odaklı, tanı dışı bilgilendirme."
 
     if "masking_present" in dominance_result.pattern_flags:
         pattern = f"{pattern} Karşıt yönlü metabolik etkiler birbirini kısmen maskeleyebilir.".strip()
@@ -1311,12 +1334,12 @@ def generate_classic_comparison(
     # HCO3 normal ama SID düşük
     if 22 <= hco3 <= 26 and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         differences.append(CLASSIC_COMPARISON["hco3_normal_sid_low"])
-        missed.append("SID düşük - güçlü iyon asidozu mevcut")
+        missed.append("SID düşük - güçlü iyon asidozu ile uyumlu")
     
     # BE normal ama SID düşük
     if -2 <= be <= 2 and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         differences.append(CLASSIC_COMPARISON["normal_be_low_sid"])
-        missed.append("Maskelenmiş asidoz")
+        missed.append("Maskelenmiş asidoz olabilir")
     
     # Albümin maskeleme — yalnız maskelenecek bir asidoz varsa (BE ya da Na−Cl etkisi anlamlı negatif)
     asidoz_var = be < -CLINICAL_SIGNIFICANCE_THRESHOLD or sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD
@@ -1337,7 +1360,7 @@ def generate_classic_comparison(
             and abs(sid_effect) >= CLINICAL_SIGNIFICANCE_THRESHOLD):
         if (albumin_effect > 0 and sid_effect < 0) or (albumin_effect < 0 and sid_effect > 0):
             differences.append(CLASSIC_COMPARISON["mixed_hidden"])
-            missed.append("Karşıt etkiler birbirini maskelemiş")
+            missed.append("Karşıt etkiler birbirini maskelemiş olabilir")
     
     # Fark varsa kapanış cümlesi yazılmaz (reklam tonlu; farklar ve "gözden kaçabilecekler" yeterli)
     if differences:
