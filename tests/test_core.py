@@ -32,6 +32,21 @@ class TestBasicCalculations:
     def test_sid_simple(self):
         assert calculate_sid_simple(140, 102) == 38
 
+    # CO2 çözünürlük katsayısı 0.0307 mmol/L/mmHg (37 °C), pK 6.1.
+    # Kaynak: Rocktaeschel J ve ark. Crit Care 2003;7:R60 (PMID 12930557):
+    # "The carbon dioxide solubility coefficient was 0.0307."
+    def test_hco3_cozunurluk_katsayisi_normal_kan_gazi(self):
+        # 0.0307 × 40 × 10^(7.40 − 6.1) = 24.50
+        assert calculate_hco3(7.40, 40) == 24.5
+
+    def test_hco3_cozunurluk_katsayisi_hiperkapni(self):
+        # 0.0307 × 60 × 10^(7.30 − 6.1) = 29.19
+        assert calculate_hco3(7.30, 60) == 29.2
+
+    def test_normal_kan_gazinda_be_sifira_yakin(self):
+        # pH 7.40 / pCO2 40'ta SBE ≈ 0 olmalı (0.03 ile −0.5 çıkıyordu)
+        assert calculate_be(7.40, calculate_hco3(7.40, 40)) == 0.1
+
 
 class TestSIDCalculations:
     def test_sid_basic_with_lactate(self):

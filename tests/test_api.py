@@ -186,11 +186,11 @@ class TestAnalyzeGolden:
         assert in_gdl["result"] == in_gl["result"]
 
     def test_example_values_used_in_the_design_mockup(self):
-        """Tasarım örneği (kurgusal vaka) çekirdekle tutarlı: BE -10.4, SID_simple 27.0."""
+        """Tasarım örneği (kurgusal vaka) çekirdekle tutarlı: BE -10.0, SID_simple 27.0."""
         r = client.post("/api/analyze", json={
             "ph": 7.30, "pco2": 31, "na": 141, "cl": 114, "lactate": 2.8, "albumin": 25,
         }).json()["result"]
-        assert r["be_used"] == pytest.approx(-10.4)
+        assert r["be_used"] == pytest.approx(-10.0)
         assert r["sid_values"]["sid_simple"] == pytest.approx(27.0)
 
 
@@ -270,7 +270,7 @@ class TestAnalyzeCsv:
         r = client.post("/api/analyze/csv", json=self.REQUEST)
         rows = list(csv.DictReader(io.StringIO(_csv_text(r))))
         assert len(rows) == 1
-        assert float(rows[0]["be_used"]) == pytest.approx(-10.4)
+        assert float(rows[0]["be_used"]) == pytest.approx(-10.0)
 
     def test_is_sent_as_a_utf8_attachment_with_bom(self):
         r = client.post("/api/analyze/csv", json=self.REQUEST)

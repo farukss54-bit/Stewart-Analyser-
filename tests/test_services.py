@@ -46,7 +46,7 @@ class TestProcessBatch:
         assert len(results) == 1
         assert results[0]["status"] == "OK"
         assert results[0]["row"] == 1
-        assert results[0]["be_used"] == pytest.approx(-10.4)
+        assert results[0]["be_used"] == pytest.approx(-10.0)
 
     def test_invalid_row_is_reported_and_does_not_stop_the_batch(self):
         df = pd.DataFrame([

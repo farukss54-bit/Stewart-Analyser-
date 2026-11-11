@@ -291,9 +291,11 @@ COMPENSATION_TOLERANCE = 2
 # Referans: [STEWART-1983], [FIGGE-1991]
 
 # --- Henderson-Hasselbalch Denklemi ---
-# pH = pK + log([HCO3] / (0.03 × pCO2))
+# pH = pK + log([HCO3] / (0.0307 × pCO2))
 HH_CONSTANT = 6.1          # pK değeri (karbondioksit/bikarbonat sistemi)
-HH_SOLUBILITY = 0.03       # CO2 çözünürlük katsayısı (mmol/L per mmHg)
+HH_SOLUBILITY = 0.0307     # CO2 çözünürlük katsayısı (mmol/L per mmHg, 37 °C)
+                           # Ref: Rocktaeschel J ve ark. Crit Care 2003;7:R60 (PMID 12930557):
+                           # "The carbon dioxide solubility coefficient was 0.0307."
 
 # --- Siggaard-Andersen BE Hesaplama ---
 # BE = 0.9287 × (HCO3 - 24.4 + 14.83 × (pH - 7.4))
