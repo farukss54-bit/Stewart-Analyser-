@@ -9,7 +9,7 @@
 **Ad:** Stewart Asit-Baz Analizi  
 **Versiyon:** v3.5.0  
 **Tür:** Streamlit tabanlı web uygulaması  
-**Amaç:** Kan gazı sonuçlarını Stewart-Fencl fizikokimyasal yaklaşımı ile analiz eden eğitim ve klinik karar destek aracı.  
+**Amaç:** Kan gazı sonuçlarını Stewart-Fencl fizikokimyasal yaklaşımı ile analiz eden, fizyolojiye dayalı eğitim ve yorum aracı; tanı koymaz, klinik karar vermez.  
 **Dil:** Türkçe (kod yorumları, docstring'ler, UI metinleri, dokümantasyon tamamen Türkçedir).  
 **Kritik Uyarı:** Bu araç tanı koymaz ve tedavi önerisi vermez. Eğitim amaçlıdır. Tüm çıktılarda "fizyolojik mekanizma tanımlar; tanı veya tedavi önerisi değildir" anlayışı hakimdir.
 
@@ -172,7 +172,7 @@ Proje yoğun şekilde `@dataclass` kullanır:
 - `SIDValues` — 3 katmanlı SID değerleri
 - `MechanismAnalysis` — mekanizma analizi
 - `Headline` — özet sonuç satırı
-- `CDSNote` — klinik karar destek notu
+- `CDSNote` — yorum notu (iç adı CDS; ekranda "Yorum Notları")
 - `ClassicComparison` — klasik yaklaşım karşılaştırması
 
 Yeni bir veri yapısı eklerken `typing` modülünden `Optional`, `List`, `Dict`, `Tuple` kullanın. Alanlar için Türkçe docstring yazın.

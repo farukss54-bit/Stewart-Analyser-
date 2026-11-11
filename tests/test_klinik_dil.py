@@ -129,7 +129,72 @@ class TestEksikLaktatMesaji:
         assert "laktik asidoz" not in C.SOFT_MESSAGES["missing_lactate"].lower()
 
 
+class TestAdim8bKararlari:
+    """Adım 8 sonrası Faruk'un kararları (plan: Adım 8b)."""
+
+    def test_primer_respiratuvar_baslik_ile_uyumlu(self):
+        # Kompanse olmayan KOAH alevlenmesi
+        out = _analiz(ph=7.28, pco2=65, na=140, cl=100, lactate=1.0, albumin_gl=42.0)
+        assert out.headline.dominant_mechanism.startswith("Primer respiratuvar asidoz ile uyumlu (")
+        assert "ile uyumlu" in out.compensation_status
+
+    def test_resp_alkalozda_laktat_kompanzasyon_sayilmaz(self):
+        # Hiperventile eden septik hasta: respiratuvar alkalozun metabolik kompanzasyonu renaldir (Na−Cl),
+        # laktat değil
+        out = _analiz(ph=7.50, pco2=28, na=140, cl=102, lactate=6.0, albumin_gl=42.0)
+        assert out.headline.dominant_mechanism.startswith("Primer respiratuvar alkaloz")
+        satirlar = out.headline.significant_mechanisms
+        # BE ≈ 0 olduğu için laktat dili "hiperlaktatemi"dir; önemli olan etiketin "Eşlik eden" olması
+        assert satirlar == ["Eşlik eden: Hiperlaktatemi (asidoz yönlü katkı)"]
+        assert not any("kompansatuar" in s for s in satirlar)
+
+    def test_resp_alkalozda_na_cl_dusmesi_kompanzasyondur(self):
+        # Kronik respiratuvar alkaloz, renal kompanzasyon: Cl tutulur, Na−Cl düşer
+        out = _analiz(ph=7.44, pco2=28, na=140, cl=108, lactate=1.0, albumin_gl=42.0)
+        satirlar = out.headline.significant_mechanisms
+        assert satirlar and satirlar[0].startswith("Sekonder/kompansatuar: Güçlü iyon")
+
+    def test_normal_laktat_mekanizma_sayilmaz(self):
+        out = _analiz(ph=7.30, pco2=31, na=140, cl=112, lactate=1.5, albumin_gl=42.0)
+        assert all(m.identifier != "lactate" for m in out.mechanism_analysis.all_mechanisms)
+
+    def test_laktat_2_ustu_mekanizma_sayilir(self):
+        out = _analiz(ph=7.30, pco2=31, na=140, cl=112, lactate=2.5, albumin_gl=42.0)
+        assert any(m.identifier == "lactate" for m in out.mechanism_analysis.all_mechanisms)
+
+    def test_hco3_normal_araligi_sabitten(self):
+        assert (C.HCO3_NORMAL_LOW, C.HCO3_NORMAL_HIGH) == (22.0, 26.0)
+
+    def test_hiponatremide_hiperkloremi_paterni_yakalanir(self):
+        # Na 128, Cl 100: Na−Cl 28 (etki −10), mutlak Cl normal
+        out = _analiz(ph=7.28, pco2=30, na=128, cl=100, lactate=1.0, albumin_gl=42.0)
+        assert "SID↓ + göreceli Cl⁻ fazlalığı" in [n.condition for n in out.cds_notes]
+
+    def test_buyuk_be_de_anlamli_bilesen_kaybolmaz(self):
+        # Ağır ölçülmemiş anyon asidozu (BE ≈ −25) + hipoalbüminemi: albümin +2.5 mEq/L, BE'nin %10'undan
+        # küçük ama anlamlı (≥ 2). Eskiden "minimal" sayılıp başlıktan düşüyordu.
+        out = _analiz(ph=7.00, pco2=15, na=140, cl=100, lactate=1.0, albumin_gl=32.0)
+        assert any(m.startswith("Albümin etkisi") for m in out.headline.contributing_mechanisms)
+        for metin in out.headline.contributing_mechanisms:
+            sayi = float(re.search(r"\(([−+-]?[\d.]+) mEq/L\)", metin).group(1).replace("−", "-"))
+            assert abs(sayi) >= 2
+
+    def test_konumlanma_tek_cumle(self):
+        for metin in (C.UI_TEXTS["landing_description"], C.UI_TEXTS["disclaimer"]):
+            assert "karar destek" not in metin.lower()
+            assert "klinik destek" not in metin.lower()
+        assert "klinik karar vermez" in C.UI_TEXTS["disclaimer"]
+
+    def test_olu_kod_silindi(self):
+        assert not hasattr(core, "interpret_lactate")
+        assert not hasattr(C, "CONTRIBUTION_LABELS")
+        assert not hasattr(C, "SID_INTERPRETATION")
+
+
 class TestTooltipVeAdlar:
+    def test_albumin_tooltipi_referans_notu(self):
+        assert "laboratuvar" in C.PARAM_DEFINITIONS["anion_gap_corrected"]["long"].lower()
+
     def test_sig_tooltipi_kesin_hukum_vermez(self):
         tanim = C.PARAM_DEFINITIONS["sig"]
         assert "varlığını gösterir" not in tanim["short"] + tanim["long"]

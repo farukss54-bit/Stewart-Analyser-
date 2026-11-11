@@ -74,6 +74,8 @@ PCO2_NORMAL = 40.0         # Hesaplamalarda kullanılan referans değer
 HCO3_MIN = 5.0             # Şiddetli metabolik asidoz (hayati tehlike)
 HCO3_MAX = 50.0            # Şiddetli metabolik alkaloz
 HCO3_NORMAL = 24.0         # [BEREND-2014] Referans değer
+HCO3_NORMAL_LOW = 22.0     # Arteriyel HCO3 referans aralığı alt sınırı (künye: Adım 9)
+HCO3_NORMAL_HIGH = 26.0    # Arteriyel HCO3 referans aralığı üst sınırı (künye: Adım 9)
 HCO3_MISMATCH_THRESHOLD = 2.0  # Manuel-hesaplanan fark toleransı
 
 # =============================================================================
@@ -145,7 +147,9 @@ LACTATE_THRESHOLD = 2.0    # [KELLUM-2009] Klinik anlamlılık eşiği
 
 ALBUMIN_MIN_GL = 5.0       # Şiddetli hipoalbüminemi
 ALBUMIN_MAX_GL = 60.0      # Nadir görülen üst değerler
-ALBUMIN_NORMAL_GL = 42.0   # Albümin etkisi formülündeki referansla aynı (Story 2004: 0.25 × (42 − Alb))
+ALBUMIN_NORMAL_GL = 42.0   # Albümin etkisi formülündeki referansla aynı (Story 2004: 0.25 × (42 − Alb)).
+                           # Figge 1998 (Crit Care Med 26:1807, PMID 9824071) düzeltilmiş AG'de laboratuvarın
+                           # kendi normal albüminini önerir; tek doğru değer yok, 42 bilinçli seçim (Faruk, Adım 8b)
 ALBUMIN_LOW_GL = 35.0      # CDS eşiği - bu altı "düşük" kabul edilir
 ALBUMIN_MIN_GDL = 0.5      # g/dL cinsinden alt sınır
 ALBUMIN_MAX_GDL = 6.0      # g/dL cinsinden üst sınır
@@ -552,7 +556,7 @@ CDS_NOTES = {
     
     # === C KATEGORİSİ: PATERN → OLASI MEKANİZMA KÜMELERİ ===
     "pattern_hyperchloremic": {
-        "condition": "SID↓ + Cl-↑",
+        "condition": "SID↓ + göreceli Cl⁻ fazlalığı",
         "note": "Bu patern hiperkloremik/dilüsyonel asidoz mekanizmalarıyla uyumlu olabilir.",
         "mechanisms": ["İzotonik salin infüzyonu", "Renal tübüler asidoz", "Diyare kaynaklı bikarbonat kaybı"],
         "refs": ["Kilic et al., 2020"]
@@ -672,59 +676,17 @@ UI_TEXTS = {
     "app_subtitle": "Fizikokimyasal yaklaşımla kan gazı değerlendirmesi",
     "landing_description": """
 Bu araç, kompleks asit-baz bozukluklarını **Stewart-Fencl sentezi** ile analiz etmek için 
-geliştirilmiş bir eğitim ve klinik destek aracıdır.
+geliştirilmiş, fizyolojiye dayalı bir eğitim ve yorum aracıdır; tanı koymaz, klinik karar vermez.
 
 **Klasik yaklaşımdan farkı:**
 - Sadece pH ve HCO3'e bakmak yerine, asit-baz dengesini etkileyen **tüm güçlü iyonları** değerlendirir
 - **Maskelenmiş bozuklukları** (örn. hipoalbüminemi + asidoz) ortaya çıkarır  
 - Her bileşenin **ayrı ayrı katkısını** gösterir
 """,
-    "disclaimer": "⚕️ Bu araç klinik karar destek sistemi değildir. Eğitim amaçlıdır. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir.",
+    "disclaimer": "⚕️ Fizyolojiye dayalı eğitim ve yorum aracıdır; tanı koymaz, klinik karar vermez. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir.",
     "disclaimer_short": "Eğitim amaçlıdır. Klinik karar için uzman değerlendirmesi gerekir.",
 }
 
-# === CONTRIBUTION-BASED LABELS (Non-diagnostic, mechanism-focused) ===
-CONTRIBUTION_LABELS = {
-    # Contribution levels
-    "dominant": "dominant",      # >50% contribution
-    "significant": "significant", # 25-50% contribution
-    "contributing": "contributing", # <25% contribution
-    
-    # Mechanism names (non-diagnostic)
-    "sid_acidosis": "Güçlü iyon (SID) aracılı metabolik asidoz",
-    "sid_alkalosis": "Güçlü iyon (SID) aracılı metabolik alkaloz",
-    "lactate_acidosis": "Laktat aracılı metabolik asidoz",
-    "albumin_alkalosis": "Zayıf asit azalmasına (hipoalbüminemi) bağlı alkaloz etkisi",
-    "albumin_acidosis": "Zayıf asit artışına bağlı asidoz etkisi",
-    "unmeasured_anion_acidosis": "Ölçülmemiş anyon aracılı metabolik asidoz",
-    "unmeasured_cation_alkalosis": "Ölçülmemiş katyon etkisi",
-    
-    # Direction labels for SID table
-    "sid_low_direction": "Güçlü iyon aracılı metabolik asidoz yönünde",
-    "sid_high_direction": "Güçlü iyon aracılı metabolik alkaloz yönünde",
-    "sid_normal_direction": "Nötr (normal SID)",
-    
-    # Summary labels
-    "dominant_mechanism": "Dominant metabolik mekanizma",
-    "significant_mechanisms": "Anlamlı katkıda bulunan mekanizmalar",
-    "contributing_mechanisms": "Katkıda bulunan mekanizmalar",
-    "respiratory_status": "Solunumsal durum",
-    
-    # Pattern descriptions (non-diagnostic)
-    "pattern_unmeasured_anion": "Bu patern, ölçülmemiş anyon aracılı metabolik asidoz ile uyumludur (örn. keton birikimi, toksinler, organik asitler).",
-    "pattern_hyperchloremic": "Bu patern, hiperkloremik (dilüsyonel) metabolik asidoz ile uyumludur.",
-    "pattern_lactic": "Bu patern, laktat birikimi aracılı metabolik asidoz ile uyumludur.",
-    "pattern_mixed_masking": "Karşıt yönlü etkiler birbirini kısmen maskelemektedir.",
-}
-
-# SID interpretation thresholds
-SID_INTERPRETATION = {
-    "low": {"threshold": 36, "direction": "acidosis", "label": "Güçlü iyon aracılı metabolik asidoz yönünde"},
-    "normal_low": {"threshold": 36, "direction": "normal", "label": "Normal aralığın alt sınırı"},
-    "normal": {"threshold": 38, "direction": "normal", "label": "Normal"},
-    "normal_high": {"threshold": 42, "direction": "normal", "label": "Normal aralığın üst sınırı"},
-    "high": {"threshold": 44, "direction": "alkalosis", "label": "Güçlü iyon aracılı metabolik alkaloz yönünde"},
-}
 # Referanslar PubMed'de tek tek sorgulanarak doğrulandı (2026-11-07); künyeler PubMed kaydından alındı.
 # Doğrulanamayan üç eski girdi listeden çıkarıldı (PubMed'de yazar/başlık/yıl eşleşmesi bulunamadı):
 #   "Maria TH, et al. Traditional vs Stewart approach comparison. 2017"
@@ -886,6 +848,8 @@ Klasik yaklaşımla ölçülen anyon–katyon farkı.
 Albümin düzeyi dikkate alınarak hesaplanan AG.
 
 **Formül:** AG_düz = AG + 2.5 × (4.2 − Albümin_g/dL)
+
+⚠️ Normal albümin 4.2 g/dL alınır; laboratuvarınızın normali farklıysa sonuç ≈ ±1 mmol/L kayabilir (Figge 1998).
 
 **Normal:** ≈ 8–12 mmol/L (düzeltme albümini normale çektiği için AG ile aynı aralık)
 

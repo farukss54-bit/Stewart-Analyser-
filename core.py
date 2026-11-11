@@ -10,7 +10,7 @@ import math
 from constants import (
     PH_MIN, PH_MAX, PH_NORMAL_LOW, PH_NORMAL_HIGH, PH_PRIMER_AYRIM,
     PCO2_MIN, PCO2_MAX, PCO2_NORMAL_LOW, PCO2_NORMAL_HIGH, PCO2_NORMAL,
-    HCO3_NORMAL, HCO3_MISMATCH_THRESHOLD,
+    HCO3_NORMAL, HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH, HCO3_MISMATCH_THRESHOLD,
     NA_MIN, NA_MAX, CL_MIN, CL_MAX, K_MIN, K_MAX,
     CA_MIN, CA_MAX, MG_MIN, MG_MAX,
     LACTATE_MIN, LACTATE_MAX, LACTATE_THRESHOLD,
@@ -206,12 +206,12 @@ COMPENSATION_STATUS_TEXT_TR = {
     CompensationStatus.ADDED_RESP_ACIDOSIS: "Ek respiratuvar asidoz",
     CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE: "Sınırda: ek respiratuvar alkaloz bileşeni olabilir",
     CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE: "Sınırda: ek respiratuvar asidoz bileşeni olabilir",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Akut respiratuvar asidoz",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Subakut respiratuvar asidoz",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Kronik respiratuvar asidoz",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Akut respiratuvar alkaloz",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Subakut respiratuvar alkaloz",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Kronik respiratuvar alkaloz",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Akut respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Subakut respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Kronik respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Akut respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Subakut respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Kronik respiratuvar alkaloz ile uyumlu",
     CompensationStatus.NONE: "Belirgin primer bozukluk yok",
 }
 
@@ -738,11 +738,6 @@ def laktat_dili(be: float) -> str:
     return "Hiperlaktatemi (asidoz yönlü katkı)"
 
 
-def interpret_lactate(lactate: float) -> Tuple[str, str]:
-    if lactate > LACTATE_THRESHOLD: return "Laktik asidoz", "warning"
-    return "Normal", "normal"
-
-
 def interpret_sig(sig: float) -> Tuple[str, str]:
     if sig > SIG_THRESHOLD: return "Ölçülmemiş anyon birikimi ile uyumlu olabilir", "warning"
     elif sig < -SIG_THRESHOLD: return "Ölçülmemiş katyon ya da ölçüm artefaktı olabilir", "info"
@@ -935,7 +930,9 @@ def determine_metabolic_dominance(contributions: Dict[str, Any], flags: List[str
             dominant = mc
         elif mc.level == "significant":
             significant.append(mc)
-        elif mc.level == "contributing":
+        elif mc.level in ("contributing", "minimal"):
+            # Buraya gelen her bileşen |etki| ≥ 2 mEq/L; BE büyükken yüzdesi küçük kalsa da anlamlıdır
+            # ve gösterilir (Adım 8b, karar 4d)
             contributing.append(mc)
 
     if dominant is None and mechanism_contributions:
@@ -1000,12 +997,12 @@ _RESP_STATUS_MAP = {
 
 # Primer respiratuvar bozukluk manşet başlıkları
 _PRIMARY_RESP_HEADLINE = {
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz (akut)",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz (subakut)",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz (kronik)",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz (akut)",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz (subakut)",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz (kronik)",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz ile uyumlu (akut)",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz ile uyumlu (subakut)",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz ile uyumlu (kronik)",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz ile uyumlu (akut)",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz ile uyumlu (subakut)",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz ile uyumlu (kronik)",
 }
 
 
@@ -1043,7 +1040,7 @@ def analyze_mechanisms(
         })
 
     # Laktat etkisi
-    if lactate_effect is not None and abs(lactate_effect) > 0.5:
+    if lactate_effect is not None and -lactate_effect > LACTATE_THRESHOLD:
         mechanisms.append({
             "identifier": "lactate",
             "name": "Laktat aracılı etki",
@@ -1246,8 +1243,10 @@ def generate_headline(
         if dm:
             # Respiratuvar asidozun kompanzasyonu alkaloz yönlü, respiratuvar alkalozunki asidoz yönlüdür.
             # Aynı yöndeki bir metabolik mekanizma kompanzasyon değil, eşlik eden bir süreçtir.
+            # Kompanzasyon renaldir (HCO3/klorür) ve Na−Cl (SID) etkisinde görünür; laktat, kalan ve
+            # albümin yönü ne olursa olsun kompanzasyon sayılmaz (Faruk'un kararı, Adım 8b).
             kompanzasyon_yonu = "alkalosis" if compensation_status in _RESP_ASIDOZ_PRIMER else "acidosis"
-            if dm.direction != kompanzasyon_yonu:
+            if dm.identifier != "sid" or dm.direction != kompanzasyon_yonu:
                 etiket = "Eşlik eden"
             elif kompanzasyonu_asiyor:
                 etiket = "Beklenen kompanzasyonu aşan; eşlik eden metabolik bozukluk olabilir"
@@ -1297,8 +1296,8 @@ def generate_headline(
     for cm in mechanism_analysis.contributing_mechanisms:
         if residual_largest and cm.identifier == "unmeasured":
             continue
-        if cm.contribution_percent >= 10:  # Only show >10%
-            contributing_list.append(f"{cm.name} ({_meq_metni(cm.effect_meq)} mEq/L)")
+        # Listeye giren her bileşen zaten |etki| ≥ 2 mEq/L (determine_metabolic_dominance); yüzde kuralı yok
+        contributing_list.append(f"{cm.name} ({_meq_metni(cm.effect_meq)} mEq/L)")
 
     # Pattern note
     pattern_note = mechanism_analysis.pattern_description
@@ -1332,7 +1331,7 @@ def generate_classic_comparison(
     advantage = ""
     
     # HCO3 normal ama SID düşük
-    if 22 <= hco3 <= 26 and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+    if HCO3_NORMAL_LOW <= hco3 <= HCO3_NORMAL_HIGH and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         differences.append(CLASSIC_COMPARISON["hco3_normal_sid_low"])
         missed.append("SID düşük - güçlü iyon asidozu ile uyumlu")
     
@@ -1454,7 +1453,8 @@ def generate_cds_notes(
     # C Kategorisi: Patern → Mekanizma
     
     # Hiperkloremik patern - sadece metabolik asidozda
-    if sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD and cl > 105:
+    # Göreceli klorür fazlalığı Na−Cl'de görünür; mutlak Cl eşiği hiponatremik tabloyu kaçırırdı (Adım 8b)
+    if sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         if is_met_acidosis and not is_primary_respiratory:
             cds = CDS_NOTES["pattern_hyperchloremic"]
             notes.append(CDSNote("C", cds["condition"], cds["note"], cds.get("mechanisms", []), cds["refs"]))

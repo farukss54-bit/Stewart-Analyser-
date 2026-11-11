@@ -210,7 +210,9 @@ class TestMechanismAnalysis:
     def test_lactate_only_contributing_when_small(self):
         """Small lactate effect should not become dominant just by presence"""
         mechanism = analyze_mechanisms(
-            be=-12, sid_effect=-8, albumin_effect=0, lactate_effect=-2,
+            # Klinik denetim Adım 8b (4a): laktat mekanizması laktat > 2 mmol/L'de sayılır; 2.0 eşik değeridir,
+            # bu yüzden "küçük ama anlamlı" laktat örneği 3.0 alındı
+            be=-12, sid_effect=-8, albumin_effect=0, lactate_effect=-3,
             residual_effect=-1, sig=4, pco2=28, compensation_status=CompensationStatus.NONE
         )
 

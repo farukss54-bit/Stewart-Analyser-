@@ -500,7 +500,7 @@ def render_classic_comparison(classic_comparison):
 def render_cds_notes(cds_notes):
     """Render Clinical Decision Support notes"""
     if cds_notes:
-        with st.expander("🧠 Klinik Karar Destek Notları", expanded=False):
+        with st.expander("🧠 Yorum Notları", expanded=False):
             cat_a = [n for n in cds_notes if n.category == "A"]
             cat_b = [n for n in cds_notes if n.category == "B"]
             cat_c = [n for n in cds_notes if n.category == "C"]

@@ -46,7 +46,7 @@ Beyond classical acid-base analysis (Henderson-Hasselbalch, anion gap), this too
 - 📈 **SID Table** — 3-tier SID (simple / basic / full)
 - 🧮 **Contribution Breakdown** — Each mechanism's mEq/L and % contribution to BE
 - 📉 **Visualizations** — Gamblegram, contribution bar chart, SID waterfall, pH gauge
-- 💡 **CDS Notes** — Categorized (A/B/C) clinical decision support tips
+- 💡 **Interpretation Notes** — Categorized (A/B/C) physiology-based interpretation notes (educational; not a diagnostic or clinical decision tool)
 - ⚖️ **Classic Comparison** — Differences between Stewart and classical approaches
 
 ---

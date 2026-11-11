@@ -31,14 +31,14 @@ class TestKompanseKronikRespiratuvar:
         # Stabil KOAH: pH 7.36, pCO2 60 → HCO3 33.5; kronik beklenen 24 + 0.4 × 20 = 32 (±2) → uyumlu
         out = _analiz(ph=7.36, pco2=60, na=140, cl=96, **TAM_PANEL)
         assert out.compensation_code == CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC
-        assert out.headline.dominant_mechanism == "Primer respiratuvar asidoz (kronik)"
+        assert out.headline.dominant_mechanism == "Primer respiratuvar asidoz ile uyumlu (kronik)"
         assert out.dominant_disorder == "respiratory_acidosis"
 
     def test_kompanse_kronik_respiratuvar_alkaloz_primer_respiratuvar(self):
         # pH 7.43, pCO2 26 → HCO3 17.1; kronik beklenen 24 − 0.5 × 14 = 17 → uyumlu
         out = _analiz(ph=7.43, pco2=26, na=140, cl=108, **TAM_PANEL)
         assert out.compensation_code == CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC
-        assert out.headline.dominant_mechanism == "Primer respiratuvar alkaloz (kronik)"
+        assert out.headline.dominant_mechanism == "Primer respiratuvar alkaloz ile uyumlu (kronik)"
         assert out.dominant_disorder == "respiratory_alkalosis"
 
     def test_kronik_katsayi_0_4(self):
