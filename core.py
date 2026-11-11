@@ -1367,11 +1367,6 @@ def generate_cds_notes(
     cl_na_ratio = cl / na if na > 0 else 0
 
     # Primer bozukluk kontrolü
-    is_acidemia = ph < PH_NORMAL_LOW
-    is_alkalemia = ph > PH_NORMAL_HIGH
-    is_resp_acidosis = pco2 > PCO2_NORMAL_HIGH
-    is_resp_alkalosis = pco2 < PCO2_NORMAL_LOW
-    is_be_normal = abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
     is_met_acidosis = be < -CLINICAL_SIGNIFICANCE_THRESHOLD
 
     # sig: yalnız yorumlanabilir SIG verilir (tam panel); değilse None (analyze_stewart)
