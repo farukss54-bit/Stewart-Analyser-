@@ -211,8 +211,9 @@ class TestConstantsUnchanged:
         assert AG_NORMAL == 12.0
 
     def test_sid_thresholds_unchanged(self):
-        assert SID_LOW_THRESHOLD == 38.0
-        assert SID_HIGH_THRESHOLD == 44.0
+        # Klinik denetim Adım 5 (Faruk'un kararı): Na−Cl için normal 38 ± 2
+        assert SID_LOW_THRESHOLD == 36.0
+        assert SID_HIGH_THRESHOLD == 40.0
 
     def test_lactate_threshold_unchanged(self):
         assert LACTATE_THRESHOLD == 2.0

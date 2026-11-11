@@ -1112,6 +1112,39 @@ def _meq_metni(deger: float) -> str:
     return f"{deger:+.1f}".replace("-", "\u2212")
 
 
+_BILESEN_ADI = {
+    ("sid", -1): "hiperkloremik (Na−Cl) etki",
+    ("sid", 1): "hipokloremik (Na−Cl) etki",
+    ("albumin", 1): "hipoalbüminemi etkisi",
+    ("albumin", -1): "hiperalbüminemi etkisi",
+    ("lactate", -1): "laktat etkisi",
+}
+
+
+def _maskelenmis_baslik(component_effects: Optional[Dict[str, Optional[float]]]) -> Optional[str]:
+    """
+    BE normalken karşıt yönde en az iki anlamlı (≥ 2 mEq/L) ölçülen bileşen varsa başlık cümlesi; yoksa None.
+    Yalnız ölçülen bileşenler (Na−Cl, albümin, laktat) kullanılır: BE normalken kalan, diğerlerinin
+    toplamının tersine kendiliğinden büyür ve dengeleyen bir süreç gibi gösterilmemelidir.
+    """
+    if not component_effects:
+        return None
+    asidoz, alkaloz = [], []
+    for ad in ("sid", "albumin", "lactate"):
+        etki = component_effects.get(ad)
+        if etki is None or abs(etki) < CLINICAL_SIGNIFICANCE_THRESHOLD:
+            continue
+        yon = -1 if etki < 0 else 1
+        adi = _BILESEN_ADI.get((ad, yon))
+        if adi is None:
+            continue
+        (asidoz if yon < 0 else alkaloz).append(f"{adi} ({_meq_metni(etki)} mEq/L)")
+    if asidoz and alkaloz:
+        return (f"BE normal görünüyor; {_ve_ile_birlestir(asidoz)} ile "
+                f"{_ve_ile_birlestir(alkaloz)} birbirini dengeliyor")
+    return None
+
+
 def _en_buyuk_pay_cumlesi(
     be: float,
     component_effects: Dict[str, Optional[float]],
@@ -1204,7 +1237,7 @@ def generate_headline(
 
     # METABOLİK BOZUKLUKLARı RAPORLA (respiratuvar primer değilse)
     if abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD and not (is_resp_acidosis or is_resp_alkalosis):
-        dominant_str = "Normal asit-baz dengesi"
+        dominant_str = _maskelenmis_baslik(component_effects) or "Normal asit-baz dengesi"
     elif component_effects is not None and _en_buyuk_pay_cumlesi(be, component_effects):
         dominant_str = _en_buyuk_pay_cumlesi(be, component_effects)
         residual_largest = True
@@ -1281,8 +1314,9 @@ def generate_classic_comparison(
         differences.append(CLASSIC_COMPARISON["normal_be_low_sid"])
         missed.append("Maskelenmiş asidoz")
     
-    # Albümin maskeleme
-    if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL and albumin_effect is not None:
+    # Albümin maskeleme — yalnız maskelenecek bir asidoz varsa (BE ya da Na−Cl etkisi anlamlı negatif)
+    asidoz_var = be < -CLINICAL_SIGNIFICANCE_THRESHOLD or sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD
+    if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL and albumin_effect is not None and asidoz_var:
         if albumin_effect > CLINICAL_SIGNIFICANCE_THRESHOLD:
             differences.append(CLASSIC_COMPARISON["albumin_masking"])
             missed.append("Hipoalbüminemi maskeleme etkisi")
@@ -1293,8 +1327,10 @@ def generate_classic_comparison(
             differences.append(CLASSIC_COMPARISON["ag_vs_sig"])
             missed.append("AG normal ama SIG yüksek")
     
-    # Karşıt etkiler
-    if albumin_effect is not None and sid_effect != 0:
+    # Karşıt etkiler — ikisi de anlamlı (≥ 2 mEq/L) olmalı
+    if (albumin_effect is not None
+            and abs(albumin_effect) >= CLINICAL_SIGNIFICANCE_THRESHOLD
+            and abs(sid_effect) >= CLINICAL_SIGNIFICANCE_THRESHOLD):
         if (albumin_effect > 0 and sid_effect < 0) or (albumin_effect < 0 and sid_effect > 0):
             differences.append(CLASSIC_COMPARISON["mixed_hidden"])
             missed.append("Karşıt etkiler birbirini maskelemiş")

@@ -191,8 +191,11 @@ SID_NORMAL_BASIC = 37.0    # Türetilmiş: SID_simple(38) − normal laktat(~1).
 SID_NORMAL_FULL = 42.0     # [STEWART-1983], [FENCL-2000]
 # SIDa = (Na + K + Ca×2 + Mg×2) − (Cl + Lactate)
 # Literatür normal aralık: 40-42 mEq/L (LITFL, Critical Care)
-SID_LOW_THRESHOLD = 38.0   # Bu altı = metabolik asidoz yönünde
-SID_HIGH_THRESHOLD = 44.0  # Bu üstü = metabolik alkaloz yönünde
+SID_LOW_THRESHOLD = 36.0   # Na−Cl bu altı = metabolik asidoz yönünde (normal 38 − 2)
+SID_HIGH_THRESHOLD = 40.0  # Na−Cl bu üstü = metabolik alkaloz yönünde (normal 38 + 2)
+# Bu iki eşik CDS'te Na−Cl'ye (SID_simple) uygulanır. Ref: Story DA ve ark. Br J Anaesth 2004
+# (PMID 14665553): "sodium-chloride effect = [Na+]-[Cl-]-38"; ±2 uygulamanın anlamlılık eşiği
+# (CLINICAL_SIGNIFICANCE_THRESHOLD). Faruk'un klinik kararı.
 SID_NORMAL_RANGE = 2.0     # Normal kabul edilen varyasyon
 SID_THRESHOLD = 2.0        # Klinik anlamlılık eşiği
 
@@ -221,7 +224,7 @@ SIG_LOW = -2.0             # Bu altı = ölçülmemiş katyon (nadir, genellikle
 # Yüksek oran (>0.79): Hiperkloremik asidoz lehine
 # Düşük oran (<0.75): Hipokloremik alkaloz lehine
 
-CL_NA_RATIO_THRESHOLD = 0.75  # Bu üstü hiperkloremik patern
+CL_NA_RATIO_THRESHOLD = 0.79  # Bu üstü hiperkloremik patern (normal aralığın üstü; Faruk'un klinik kararı)
 
 # =============================================================================
 # 🎯 ANYON GAP (mEq/L) - KLASİK YAKLAŞIM
@@ -489,12 +492,12 @@ FLAGS = {
 CDS_NOTES = {
     # === A KATEGORİSİ: FİZİKOKİMYASAL ZORUNLULUKLAR ===
     "sid_low": {
-        "condition": "SID < 38 mmol/L",
+        "condition": "Na−Cl < 36 mmol/L",
         "note": "Güçlü iyon farkı azalmış; bu patern, güçlü iyon aracılı metabolik asidoz yönlü etki ile uyumludur.",
         "refs": ["Quintard et al., 2007", "Rehm et al., 2004"]
     },
     "sid_high": {
-        "condition": "SID > 44 mmol/L",
+        "condition": "Na−Cl > 40 mmol/L",
         "note": "Güçlü iyon farkı artmış; metabolik alkaloz yönlü etki ile uyumlu patern.",
         "refs": ["Fencl & Leith, 1993"]
     },
@@ -519,7 +522,7 @@ CDS_NOTES = {
         "refs": ["Kimura et al., 2018", "Quintard et al., 2007"]
     },
     "cl_na_high": {
-        "condition": "Cl-/Na+ > 0.75",
+        "condition": "Cl⁻/Na⁺ > 0.79",
         "note": "Yüksek klorür yükü mevcut; hiperkloremik asidoz yönlü etki ile uyumlu patern.",
         "refs": ["Szrama & Smuszkiewicz, 2016", "Kilic et al., 2020"]
     },
