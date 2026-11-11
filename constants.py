@@ -40,6 +40,8 @@ PH_MIN = 6.50              # Hard limit - bunun altı fizyolojik olarak imkansı
 PH_MAX = 7.90              # Hard limit - bunun üstü fizyolojik olarak imkansız
 PH_NORMAL_LOW = 7.35       # [BEREND-2014] Normal aralık alt sınırı
 PH_NORMAL_HIGH = 7.45      # [BEREND-2014] Normal aralık üst sınırı
+PH_PRIMER_AYRIM = 7.40     # Normal pH aralığında pCO2 ve BE aynı yönde anormalse primer bozukluk
+                           # pH'ın 7.40'a göre tarafından seçilir (klasik kural; Faruk'un klinik kararı)
 
 # Klinik yorumlama eşikleri:
 # pH < 7.20: Şiddetli asidemi - acil müdahale
@@ -272,10 +274,12 @@ ALKALOSIS_TOLERANCE = 5
 
 # --- Respiratuvar Asidoz Kompanzasyonu ---
 # Akut: HCO3 = 24 + 0.1 × (pCO2 - 40)  → Her 10↑ pCO2 = 1↑ HCO3
-# Kronik: HCO3 = 24 + 0.35 × (pCO2 - 40) → Her 10↑ pCO2 = 3.5↑ HCO3
+# Kronik: HCO3 = 24 + 0.4 × (pCO2 - 40) → Her 10↑ pCO2 = 4↑ HCO3
+# Ref (kronik): Sithole N ve ark. Pan Afr Med J 2022;42:130 (PMID 36060846):
+# kronik respiratuvar asidozda HCO3 her ~10 mmHg pCO2 artışında "4-5 mmol/L" artar.
 
 RESP_ACIDOSIS_ACUTE_COEFFICIENT = 0.1
-RESP_ACIDOSIS_CHRONIC_COEFFICIENT = 0.35
+RESP_ACIDOSIS_CHRONIC_COEFFICIENT = 0.4
 
 # --- Respiratuvar Alkaloz Kompanzasyonu ---
 # Akut: HCO3 = 24 - 0.2 × (40 - pCO2)  → Her 10↓ pCO2 = 2↓ HCO3

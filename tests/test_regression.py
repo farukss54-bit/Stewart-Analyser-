@@ -64,7 +64,8 @@ class TestPrimerRespiratuvarBozukluklar:
             ),
             'quick'
         )
-        assert out.dominant_disorder == "mixed_disorder"
+        # pH < 7.40, HCO3 35 beklenen kronik kompanzasyonla (24 + 0.4 × 25 = 34) uyumlu → primer resp. asidoz
+        assert out.dominant_disorder == "respiratory_acidosis"
         assert not _has_sig_warning(out.cds_notes)
         assert "respiratory_acidosis" in out.disorder_components
 
