@@ -354,7 +354,7 @@ export interface components {
          * CompensationStatus
          * @enum {string}
          */
-        CompensationStatus: "appropriate" | "added_resp_alkalosis" | "added_resp_acidosis" | "primary_resp_acidosis_acute" | "primary_resp_acidosis_subacute" | "primary_resp_acidosis_chronic" | "primary_resp_alkalosis_acute" | "primary_resp_alkalosis_subacute" | "primary_resp_alkalosis_chronic" | "none";
+        CompensationStatus: "appropriate" | "added_resp_alkalosis" | "added_resp_acidosis" | "added_resp_alkalosis_borderline" | "added_resp_acidosis_borderline" | "primary_resp_acidosis_acute" | "primary_resp_acidosis_subacute" | "primary_resp_acidosis_chronic" | "primary_resp_alkalosis_acute" | "primary_resp_alkalosis_subacute" | "primary_resp_alkalosis_chronic" | "none";
         /** Consistency */
         Consistency: {
             /** Consistent */

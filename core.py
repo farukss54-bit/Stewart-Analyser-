@@ -27,8 +27,8 @@ from constants import (
     BE_COEFFICIENT, BE_HCO3_NORMAL, BE_PH_COEFFICIENT, BE_PH_NORMAL,
     ALBUMIN_PH_COEFFICIENT, ALBUMIN_CONSTANT,
     PO4_PH_COEFFICIENT, PO4_CONSTANT,
-    WINTERS_HCO3_COEFFICIENT, WINTERS_CONSTANT, WINTERS_TOLERANCE,
-    ALKALOSIS_PCO2_COEFFICIENT, ALKALOSIS_PCO2_CONSTANT, ALKALOSIS_TOLERANCE,
+    WINTERS_HCO3_COEFFICIENT, WINTERS_CONSTANT, WINTERS_TOLERANCE, WINTERS_SINIR,
+    ALKALOSIS_PCO2_COEFFICIENT, ALKALOSIS_HCO3_REFERENCE, ALKALOSIS_PCO2_REFERENCE, ALKALOSIS_TOLERANCE,
     RESP_ACIDOSIS_ACUTE_COEFFICIENT, RESP_ACIDOSIS_CHRONIC_COEFFICIENT,
     RESP_ALKALOSIS_ACUTE_COEFFICIENT, RESP_ALKALOSIS_CHRONIC_COEFFICIENT,
     COMPENSATION_TOLERANCE,
@@ -187,6 +187,8 @@ class CompensationStatus(str, Enum):
     APPROPRIATE = "appropriate"
     ADDED_RESP_ALKALOSIS = "added_resp_alkalosis"
     ADDED_RESP_ACIDOSIS = "added_resp_acidosis"
+    ADDED_RESP_ALKALOSIS_BORDERLINE = "added_resp_alkalosis_borderline"
+    ADDED_RESP_ACIDOSIS_BORDERLINE = "added_resp_acidosis_borderline"
     PRIMARY_RESP_ACIDOSIS_ACUTE = "primary_resp_acidosis_acute"
     PRIMARY_RESP_ACIDOSIS_SUBACUTE = "primary_resp_acidosis_subacute"
     PRIMARY_RESP_ACIDOSIS_CHRONIC = "primary_resp_acidosis_chronic"
@@ -202,6 +204,8 @@ COMPENSATION_STATUS_TEXT_TR = {
     CompensationStatus.APPROPRIATE: "Uygun respiratuvar kompanzasyon",
     CompensationStatus.ADDED_RESP_ALKALOSIS: "Ek respiratuvar alkaloz",
     CompensationStatus.ADDED_RESP_ACIDOSIS: "Ek respiratuvar asidoz",
+    CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE: "Sınırda: ek respiratuvar alkaloz bileşeni olabilir",
+    CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE: "Sınırda: ek respiratuvar asidoz bileşeni olabilir",
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Akut respiratuvar asidoz",
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Subakut respiratuvar asidoz",
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Kronik respiratuvar asidoz",
@@ -521,7 +525,8 @@ def calculate_expected_pco2_metabolic_acidosis(hco3: float) -> float:
 
 
 def calculate_expected_pco2_metabolic_alkalosis(hco3: float) -> float:
-    return round(ALKALOSIS_PCO2_COEFFICIENT * hco3 + ALKALOSIS_PCO2_CONSTANT, 0)
+    """Beklenen pCO2 = 0.7 × (HCO3 − 24) + 40 (Sithole 2022)."""
+    return round(ALKALOSIS_PCO2_COEFFICIENT * (hco3 - ALKALOSIS_HCO3_REFERENCE) + ALKALOSIS_PCO2_REFERENCE, 0)
 
 
 def calculate_expected_hco3_respiratory_acidosis(pco2: float, is_chronic: bool = False) -> float:
@@ -557,8 +562,12 @@ def _metabolik_asidoz_kompanzasyonu(pco2: float, hco3: float) -> _Kompanzasyon:
         # Metabolik asidozun kompanzasyonu pCO2'yi düşürür; normalin üstündeki pCO2 kompanzasyon olamaz
         return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, "Metabolik asidozda pCO2 normalin üstünde; ek respiratuvar asidoz ile uyumlu", round(diff, 1)
     if abs(diff) <= WINTERS_TOLERANCE:
-        return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± 2", round(diff, 1)
-    elif diff < -WINTERS_TOLERANCE:
+        return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± {WINTERS_TOLERANCE}", round(diff, 1)
+    if abs(diff) <= WINTERS_SINIR:
+        if diff < 0:
+            return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE, f"pCO2 beklenenden {abs(diff):.0f} düşük (sınırda)", round(diff, 1)
+        return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE, f"pCO2 beklenenden {diff:.0f} yüksek (sınırda)", round(diff, 1)
+    if diff < 0:
         return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, f"pCO2 beklenenden {abs(diff):.0f} düşük", round(diff, 1)
     return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, f"pCO2 beklenenden {diff:.0f} yüksek", round(diff, 1)
 
@@ -570,7 +579,7 @@ def _metabolik_alkaloz_kompanzasyonu(pco2: float, hco3: float) -> _Kompanzasyon:
         # Metabolik alkalozun kompanzasyonu pCO2'yi yükseltir; normalin altındaki pCO2 kompanzasyon olamaz
         return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, "Metabolik alkalozda pCO2 normalin altında; ek respiratuvar alkaloz ile uyumlu", round(diff, 1)
     if abs(diff) <= ALKALOSIS_TOLERANCE:
-        return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± 2", round(diff, 1)
+        return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± {ALKALOSIS_TOLERANCE}", round(diff, 1)
     elif diff < -ALKALOSIS_TOLERANCE:
         return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, f"pCO2 beklenenden düşük", round(diff, 1)
     return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, f"pCO2 beklenenden yüksek", round(diff, 1)
@@ -937,6 +946,8 @@ _RESP_STATUS_MAP = {
     CompensationStatus.APPROPRIATE: "Uygun solunumsal kompanzasyon",
     CompensationStatus.ADDED_RESP_ACIDOSIS: "Eklenmiş respiratuvar asidoz bileşeni",
     CompensationStatus.ADDED_RESP_ALKALOSIS: "Eklenmiş respiratuvar alkaloz bileşeni",
+    CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE: "Kompanzasyon sınırında; ek respiratuvar alkaloz bileşeni olabilir",
+    CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE: "Kompanzasyon sınırında; ek respiratuvar asidoz bileşeni olabilir",
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz mevcut",
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz mevcut",
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz mevcut",
@@ -1486,7 +1497,10 @@ def determine_dominant_disorder(
 
     # 2. PRİMER METABOLİK (assess_compensation kararı)
     if comp in (CompensationStatus.APPROPRIATE, CompensationStatus.ADDED_RESP_ACIDOSIS,
-                CompensationStatus.ADDED_RESP_ALKALOSIS):
+                CompensationStatus.ADDED_RESP_ALKALOSIS,
+                CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
+                CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
+        # "Sınırda" kademe "olabilir" düzeyindedir; baskın bozukluğa respiratuvar bileşen eklemez
         if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
             components = asidoz_adlari + (["hypoalbuminemic_alkalosis"] if has_alb_alkalosis else [])  # maskeleme
             varsayilan = "metabolic_acidosis"
@@ -1756,10 +1770,13 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     if ph_interp != "Normal": interpretations.append(f"pH: {ph_interp}")
     pco2_interp, _ = interpret_pco2(inp.pco2)
     if pco2_interp != "Normal":
+        yon = "düşük" if inp.pco2 < PCO2_NORMAL_LOW else "yüksek"
         if comp_code == CompensationStatus.APPROPRIATE:
             # Uygun kompanzasyonda pCO2 değişimi ayrı bir bozukluk değil, beklenen yanıttır
-            yon = "düşük" if inp.pco2 < PCO2_NORMAL_LOW else "yüksek"
             interpretations.append(f"pCO2: {yon} (beklenen kompanzasyon)")
+        elif comp_code in (CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
+                           CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
+            interpretations.append(f"pCO2: {yon} (kompanzasyon sınırında)")
         else:
             interpretations.append(f"pCO2: {pco2_interp}")
     

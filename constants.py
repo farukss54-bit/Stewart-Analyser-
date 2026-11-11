@@ -261,16 +261,20 @@ CLINICAL_SIGNIFICANCE_THRESHOLD = 2.0
 
 WINTERS_HCO3_COEFFICIENT = 1.5
 WINTERS_CONSTANT = 8
-WINTERS_TOLERANCE = 2
+WINTERS_TOLERANCE = 2         # |fark| ≤ 2: uygun kompanzasyon
+WINTERS_SINIR = 5             # 2 < |fark| ≤ 5: sınırda, ek respiratuvar bileşen olabilir; > 5: ek respiratuvar bozukluk
+# İki kademe Faruk'un klinik kararıdır; kaynaklar toleransı ±2 (Albert 1967, PMID 6016545;
+# Sithole 2022, PMID 36060846) ile ±5 (Kellum 2000, PMID 11094491) arasında verir.
 
 # --- Metabolik Alkaloz için Kompanzasyon ---
-# Beklenen pCO2 = 0.7 × HCO3 + 20 (±5)
-# Ref: NIH PMC 2022; LITFL 2025 ("0.7×HCO3 + 20 ± 5")
-# Not: Metabolik alkalozda kompanzasyon daha az öngörülebilir; tolerans geniştir
+# Beklenen pCO2 = 0.7 × (HCO3 − 24) + 40 (±2)
+# Ref: Sithole N ve ark. Pan Afr Med J 2022;42:130 (PMID 36060846):
+# "PaCO2 = {0.7 x ([HCO3] - 24) + 40 ± 2}"
 
 ALKALOSIS_PCO2_COEFFICIENT = 0.7
-ALKALOSIS_PCO2_CONSTANT = 20
-ALKALOSIS_TOLERANCE = 5
+ALKALOSIS_HCO3_REFERENCE = 24.0
+ALKALOSIS_PCO2_REFERENCE = 40.0
+ALKALOSIS_TOLERANCE = 2
 
 # --- Respiratuvar Asidoz Kompanzasyonu ---
 # Akut: HCO3 = 24 + 0.1 × (pCO2 - 40)  → Her 10↑ pCO2 = 1↑ HCO3

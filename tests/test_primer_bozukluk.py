@@ -113,8 +113,8 @@ class TestEkRespiratuvarBilesen:
         assert out.compensation_code == CompensationStatus.ADDED_RESP_ALKALOSIS
 
     def test_metabolik_asidoz_ek_resp_alkaloz_baskin_metabolik_bilesen_listede(self):
-        # pH 7.28, HCO3 18, BE −8, laktat 5.5: Winter 35, pCO2 30 → ek respiratuvar alkaloz
-        out = _analiz(mode="quick", ph=7.28, pco2=30, na=140, cl=100, hco3=18.0, be=-8.0,
+        # pH 7.28, HCO3 18, BE −8, laktat 5.5: Winter 35, pCO2 28 (fark −7, sınırın ötesinde) → ek resp. alkaloz
+        out = _analiz(mode="quick", ph=7.28, pco2=28, na=140, cl=100, hco3=18.0, be=-8.0,
                       lactate=5.5, albumin_gl=40.0)
         assert out.compensation_code == CompensationStatus.ADDED_RESP_ALKALOSIS
         assert out.dominant_disorder == "lactic_acidosis"
