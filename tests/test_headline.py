@@ -55,7 +55,7 @@ class TestLargestShareIsTheResidual:
     def test_dka_case_headline_is_the_approved_sentence(self):
         out, _ = analyze_stewart(_case_input("dka"), "quick")
         assert out.headline.dominant_mechanism == (
-            f"Baz açığının en büyük payı açıklanamayan kalan ({EKSI}11.8 mEq/L); "
+            f"Baz açığının en büyük payı açıklanamayan kalan ({EKSI}12.0 mEq/L); "
             "ölçülmemiş anyonlarla uyumlu olabilir."
         )
 
@@ -105,7 +105,7 @@ class TestLargestShareIsTheResidual:
     def test_mechanism_analysis_itself_is_unchanged(self):
         """Yalnızca başlık metni değişir; mekanizma listesi ve etkiler aynı kalır."""
         out, _ = analyze_stewart(_case_input("dka"), "quick")
-        assert out.residual_effect == pytest.approx(-11.8)
+        assert out.residual_effect == pytest.approx(-12.0)  # vaka BE −18.2 (Adım 10: hesaplanan BE)
         # Klinik denetim Adım 4 (K3): laktat ≥ 2 olsa da ölçülmemiş bileşen listede kalır
         assert {m.identifier for m in out.mechanism_analysis.all_mechanisms} == {"sid", "lactate", "unmeasured"}
 

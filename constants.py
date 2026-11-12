@@ -619,61 +619,61 @@ SAMPLE_CASES = {
         "description": "65 yaş, pnömoni kaynaklı sepsis, uzun süreli yoğun bakım",
         "values": {
             "ph": 7.38, "pco2": 32.0, "na": 138.0, "cl": 108.0,
-            "k": 4.2, "lactate": 3.5, "albumin_gl": 22.0, "be": -4.0
+            "k": 4.2, "lactate": 3.5, "albumin_gl": 22.0, "be": -5.6
         },
-        "teaching_point": "Normal pH'a rağmen maskelenmiş metabolik asidoz. Hipoalbüminemi alkaloz etkisi, laktik asidoz etkisini kısmen kompanse ediyor."
+        "teaching_point": "pH normal, BE yalnız hafif düşük. Na−Cl ve laktat kaynaklı asidoz yönlü etkiler, hipoalbümineminin alkaloz yönlü etkisiyle kısmen dengelenmiş olabilir; asidozun büyüklüğü BE'de olduğundan küçük görünür. Albümine göre düzeltilmiş AG, düzeltilmemiş AG'den belirgin yüksek. pCO2 beklenenden biraz düşük: ek respiratuvar alkaloz bileşeni olabilir."
     },
     "dka": {
         "name": "Diyabetik Ketoasidoz (DKA)",
         "description": "28 yaş, Tip 1 DM, bulantı-kusma, dehidratasyon",
         "values": {
             "ph": 7.18, "pco2": 22.0, "na": 132.0, "cl": 98.0,
-            "k": 5.8, "lactate": 2.2, "albumin_gl": 42.0, "be": -18.0
+            "k": 5.8, "lactate": 2.2, "albumin_gl": 42.0, "be": -18.2
         },
-        "teaching_point": "Yüksek anyon gap metabolik asidoz. SIG yüksek (keton anyonları). Uygun respiratuvar kompanzasyon."
+        "teaching_point": "Yüksek anyon gap'li metabolik asidoz. Baz açığının büyük kısmı açıklanamayan kalanda; ölçülmemiş anyon (keton anyonları) birikimi ile uyumlu. Uygun respiratuvar kompanzasyon."
     },
     "nacl_infusion": {
         "name": "NaCl İnfüzyonu Sonrası",
         "description": "45 yaş, cerrahi sonrası 4L %0.9 NaCl verilmiş",
         "values": {
-            "ph": 7.28, "pco2": 34.0, "na": 142.0, "cl": 116.0,
-            "k": 3.8, "lactate": 1.2, "albumin_gl": 38.0, "be": -8.0
+            "ph": 7.28, "pco2": 34.0, "na": 142.0, "cl": 114.0,
+            "k": 3.8, "lactate": 1.2, "albumin_gl": 38.0, "be": -9.6
         },
-        "teaching_point": "Hiperkloremik metabolik asidoz. SID düşük (Cl yüksek). Normal anyon gap. Dilüsyonel asidoz örneği."
+        "teaching_point": "Hiperkloremik metabolik asidoz ile uyumlu. SID düşük (Cl yüksek). Normal anyon gap. Dilüsyonel asidoz örneği."
     },
     "copd_acute": {
         "name": "KOAH Akut Alevlenme",
         "description": "72 yaş, KOAH, akut solunum sıkıntısı",
         "values": {
-            "ph": 7.28, "pco2": 68.0, "na": 140.0, "cl": 98.0,
-            "k": 4.5, "lactate": 1.0, "albumin_gl": 36.0, "be": 4.0
+            "ph": 7.21, "pco2": 68.0, "na": 140.0, "cl": 102.0,
+            "k": 4.5, "lactate": 1.0, "albumin_gl": 36.0, "be": -0.3
         },
-        "teaching_point": "Akut respiratuvar asidoz. HCO3 hafif yükselmiş ama kronik kompanzasyon düzeyinde değil."
+        "teaching_point": "Akut respiratuvar asidoz ile uyumlu. HCO3 yalnız akut kompanzasyonun beklediği kadar yükselmiş; kronik kompanzasyon (belirgin HCO3 artışı) yok."
     },
     "vomiting": {
         "name": "Uzamış Kusma",
         "description": "35 yaş, 3 gündür kusma, dehidratasyon",
         "values": {
             "ph": 7.52, "pco2": 48.0, "na": 138.0, "cl": 88.0,
-            "k": 2.8, "lactate": 1.5, "albumin_gl": 44.0, "be": 12.0
+            "k": 2.8, "lactate": 1.5, "albumin_gl": 44.0, "be": 15.0
         },
-        "teaching_point": "Hipokloremik metabolik alkaloz. SID yüksek (Cl düşük). Uygun respiratuvar kompanzasyon."
+        "teaching_point": "Hipokloremik metabolik alkaloz ile uyumlu. SID yüksek (Cl düşük). Uygun respiratuvar kompanzasyon."
     },
     "renal_failure": {
         "name": "Kronik Böbrek Yetmezliği",
         "description": "68 yaş, GFR 15, diyaliz öncesi",
         "values": {
             "ph": 7.30, "pco2": 30.0, "na": 136.0, "cl": 106.0,
-            "k": 5.6, "lactate": 1.8, "albumin_gl": 32.0, "be": -10.0
+            "k": 5.6, "lactate": 1.8, "albumin_gl": 32.0, "be": -10.5
         },
-        "teaching_point": "Karma asidoz: SID düşük + muhtemel ölçülmemiş anyonlar (sülfat, fosfat). Hipoalbüminemi kısmen maskeleme yapmış."
+        "teaching_point": "Karma metabolik asidoz ile uyumlu: SID düşük ve albümine göre düzeltilmiş AG yüksek; ölçülmemiş anyonlar (sülfat, fosfat vb.) olabilir. Fosfat girilmediği için etkisi kalan etki içinde görünür. Hipoalbüminemi asidozu kısmen maskeliyor olabilir."
     },
     "normal": {
         "name": "Normal Kan Gazı",
         "description": "Sağlıklı erişkin, rutin kontrol",
         "values": {
             "ph": 7.40, "pco2": 40.0, "na": 140.0, "cl": 102.0,
-            "k": 4.0, "lactate": 0.8, "albumin_gl": 42.0, "be": 0.0
+            "k": 4.0, "lactate": 0.8, "albumin_gl": 42.0, "be": 0.1
         },
         "teaching_point": "Normal değerler. SID ~38, tüm bileşenler dengede."
     },
@@ -682,9 +682,9 @@ SAMPLE_CASES = {
         "description": "55 yaş, septik şok, hipotansiyon",
         "values": {
             "ph": 7.22, "pco2": 24.0, "na": 140.0, "cl": 100.0,
-            "k": 4.8, "lactate": 8.5, "albumin_gl": 28.0, "be": -14.0
+            "k": 4.8, "lactate": 8.5, "albumin_gl": 28.0, "be": -16.1
         },
-        "teaching_point": "Ciddi laktik asidoz. Laktat etkisi baskın. Hipoalbüminemi kısmen maskeliyor - gerçek asidoz daha şiddetli."
+        "teaching_point": "Laktat belirgin yüksek, ancak baz açığının tamamını açıklamıyor. Yüksek düzeltilmiş AG ve açıklanamayan kalan, laktat dışı ölçülmemiş anyonlarla da uyumlu olabilir. Hipoalbüminemi asidozu kısmen maskeliyor olabilir; asidoz göründüğünden şiddetli olabilir."
     },
 }
 
