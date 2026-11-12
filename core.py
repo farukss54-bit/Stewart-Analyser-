@@ -1070,13 +1070,18 @@ def analyze_mechanisms(
 
     if should_interpret_sig:
         direction = "acidosis" if residual_effect < 0 else "alkalosis"
+        # Girilmeyen laktat/albümin kalanın içinde kalır: o durumda "ölçülmemiş iyon" denmez (B1)
+        eksik = [ad for ad, etki in (("laktat", lactate_effect), ("albümin", albumin_effect)) if etki is None]
+        if eksik:
+            aciklama = f"Kalan etki (girilmeyen {' ve '.join(eksik)} etkisini de içerir)"
+        elif direction == "acidosis":
+            aciklama = "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)"
+        else:
+            aciklama = "Kalan etki (ölçülmemiş katyon ya da ölçüm artefaktı olabilir)"
         mechanisms.append({
             "identifier": "unmeasured",
             "name": "Ölçülmemiş bileşen etkisi",
-            "description": (
-                "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)" if direction == "acidosis"
-                else "Kalan etki (ölçülmemiş katyon ya da ölçüm artefaktı olabilir)"
-            ),
+            "description": aciklama,
             "effect": residual_effect,
             "direction": direction,
         })

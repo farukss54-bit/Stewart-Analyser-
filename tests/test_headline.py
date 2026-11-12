@@ -140,3 +140,18 @@ class TestQuickModeSidWarning:
         out, _ = analyze_stewart(inp, "advanced")
         assert any(w.startswith("SID_full yaklaşık: Eksik parametreler") for w in out.warnings)
         assert not any("Gelişmiş mod gerekir" in w for w in out.warnings)
+
+
+class TestResidualLabelWithMissingInputs:
+    """Kapanış denetimi B1: girilmeyen laktat/albümin varken kalan "ölçülmemiş anyon" diye etiketlenmez."""
+
+    def test_missing_lactate_and_albumin_named_in_significant_mechanisms(self):
+        out, _ = analyze_stewart(StewartInput(ph=7.25, pco2=28, na=140, cl=110), "quick")
+        texts = out.headline.significant_mechanisms + out.headline.contributing_mechanisms
+        kalan = [t for t in texts if t.startswith("Kalan etki")]
+        assert kalan and "girilmeyen laktat ve albümin etkisini de içerir" in kalan[0]
+        assert not any("ölçülmemiş anyon" in t for t in texts)
+
+    def test_full_inputs_keep_unmeasured_anion_wording(self):
+        out, _ = analyze_stewart(_case_input("renal_failure"), "quick")
+        assert any("ölçülmemiş anyon birikimi" in t for t in out.headline.significant_mechanisms)
