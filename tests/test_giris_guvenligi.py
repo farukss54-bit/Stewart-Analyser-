@@ -100,3 +100,31 @@ class TestAgirDkaUyarisi:
     def test_ph_7_alti_pco2_20_alti_olagandisi_denmez(self):
         r = validate_csv_row({"ph": "6.95", "pco2": "14", "na": "138", "cl": "100"}, 0)
         assert not any("olağandışı" in w for w in r.warnings)
+
+
+class TestCsvTotalKalsiyumSuphesi:
+    """Kapanış denetimi B3 (Faruk'un kararı): CSV'de Ca > 1.6 mmol/L total Ca olabilir; satır CHECK olur,
+    uyarı verilir ve Ca hesaba katılmaz (iyonize Ca ×2 yerine total Ca ×2 SIG'i ~+2.4 kaydırırdı)."""
+
+    SATIR = {"ph": "7.30", "pco2": "31", "na": "140", "cl": "110", "k": "4.0", "ca": "2.4",
+             "mg": "0.85", "po4": "1.0", "lactate": "1.0", "albumin_gl": "40"}
+
+    def test_total_ca_supheli_satir_check_ve_ca_kullanilmaz(self):
+        satir = _batch([self.SATIR])[0]
+        assert satir["status"] == "CHECK"
+        assert "total Ca olabilir" in satir["warnings"]
+        assert satir["ca"] is None
+        assert satir["headline_dominant"].startswith("Kontrol gerekli (total Ca şüphesi)")
+
+    def test_ca_girilmedi_yumusak_uyarisi_cikmaz(self):
+        satir = _batch([self.SATIR])[0]
+        assert "Ca2+ girilmediği" not in satir["soft_warnings"]
+
+    def test_iyonize_ca_normal_satir_ok(self):
+        satir = _batch([{**self.SATIR, "ca": "1.20"}])[0]
+        assert satir["status"] == "OK"
+        assert satir["ca"] == 1.2
+
+    def test_esik_tam_1_6_kabul(self):
+        satir = _batch([{**self.SATIR, "ca": "1.6"}])[0]
+        assert satir["ca"] == 1.6

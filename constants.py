@@ -126,6 +126,8 @@ CL_NORMAL = 100.0          # [KELLUM-2007] Referans değer
 CA_MIN = 0.5               # Ciddi hipokalsemi
 CA_MAX = 2.5               # Ciddi hiperkalsemi
 CA_NORMAL = 1.25           # Referans değer
+CA_TOTAL_SUPHE_ESIGI = 1.6  # CSV'de Ca bu üstündeyse total Ca olabilir (total normal ~2.1–2.6; iyonize > 1.6
+                           # ciddi hiperkalsemi). Satır CHECK olur, Ca hesaba katılmaz (Faruk'un kararı, kapanış B3)
 
 # --- Magnezyum (Mg²⁺) ---
 # Normal: 0.7-1.0 mmol/L

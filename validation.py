@@ -11,7 +11,7 @@ import math
 from constants import (
     PH_MIN, PH_MAX, PCO2_MIN, PCO2_MAX,
     NA_MIN, NA_MAX, CL_MIN, CL_MAX, K_MIN, K_MAX,
-    CA_MIN, CA_MAX, MG_MIN, MG_MAX,
+    CA_MIN, CA_MAX, CA_TOTAL_SUPHE_ESIGI, MG_MIN, MG_MAX,
     LACTATE_MIN, LACTATE_MAX,
     ALBUMIN_MIN_GL, ALBUMIN_MAX_GL,
     ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL,
@@ -41,8 +41,10 @@ class ValidationResult:
     assumed_defaults: Dict[str, Any] = field(default_factory=dict)
     # Aralık dışı olduğu için kullanılmayan ölçülmüş değerler (ör. "albumin"); "girilmedi" denmemesi için
     atilan: List[str] = field(default_factory=list)
-    # Na/Cl kolon yer değiştirme şüphesi (yüksek/orta güven): satır analiz edilir ama "kontrol gerekli"
+    # Na/Cl kolon yer değiştirme şüphesi (yüksek/orta güven) ya da total Ca şüphesi: satır analiz edilir
+    # ama "kontrol gerekli"; nedenleri kontrol_nedenleri'nde
     kontrol_gerekli: bool = False
+    kontrol_nedenleri: List[str] = field(default_factory=list)
 
 
 # =============================================================================
@@ -586,7 +588,9 @@ def validate_csv_row(row: Dict[str, Any], row_index: int) -> ValidationResult:
     swap_suspicion = analyze_na_cl_swap_suspicion(na_val, cl_val)
     
     if swap_suspicion.is_suspicious:
-        result.kontrol_gerekli = swap_suspicion.confidence in ("high", "medium")
+        if swap_suspicion.confidence in ("high", "medium"):
+            result.kontrol_gerekli = True
+            result.kontrol_nedenleri.append("Na/Cl kolon şüphesi")
         if swap_suspicion.confidence == "high":
             # YÜKSEK GÜVEN: Belirgin uyarı
             result.warnings.insert(0, 
@@ -615,6 +619,18 @@ def validate_csv_row(row: Dict[str, Any], row_index: int) -> ValidationResult:
                 f"ℹ️ Satır {row_index + 1}: {swap_suspicion.reason}"
             )
     
+    # Total Ca şüphesi (kapanış B3): iyonize Ca ×2 yerine total Ca ×2 SIG'i ~+2.4 mEq/L kaydırırdı
+    ca_val = result.normalized_values.get("ca")
+    if ca_val is not None and ca_val > CA_TOTAL_SUPHE_ESIGI:
+        del result.normalized_values["ca"]
+        result.atilan.append("ca")
+        result.kontrol_gerekli = True
+        result.kontrol_nedenleri.append("total Ca şüphesi")
+        result.warnings.append(
+            f"⚠️ Satır {row_index + 1}: Ca {ca_val:g} mmol/L > {CA_TOTAL_SUPHE_ESIGI:g}: total Ca olabilir; "
+            f"iyonize Ca girin. Ca hesaba katılmadı."
+        )
+
     if not result.is_valid:
         # Add row context to errors
         result.errors = [f"Satır {row_index + 1}: {e}" for e in result.errors]
