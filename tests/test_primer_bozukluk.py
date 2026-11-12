@@ -128,3 +128,28 @@ class TestPco2YorumSatiri:
         assert out.compensation_code == CompensationStatus.APPROPRIATE
         assert "pCO2: Respiratuvar alkaloz" not in out.interpretations
         assert any("beklenen kompanzasyon" in i for i in out.interpretations)
+
+
+class TestNormalPhNormalBeAnormalPco2:
+    """Kapanış denetimi B2 (Faruk'un kararı): pH ve BE normal, pCO2 anormalse primer respiratuvar süreç.
+    Başlık, solunum satırı, baskın bozukluk ve yorum satırı aynı şeyi söyler."""
+
+    def test_hipokapni_akut_respiratuvar_alkaloz(self):
+        # pH 7.44, pCO2 33 → HCO3 22.2, BE −1.5; akut beklenen 24 − 0.2 × 7 = 22.6 → akut
+        out = _analiz(mode="quick", ph=7.44, pco2=33, na=140, cl=102)
+        assert out.compensation_code == CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE
+        assert out.headline.dominant_mechanism == "Primer respiratuvar alkaloz ile uyumlu (akut)"
+        assert out.headline.respiratory_status != "Solunumsal bileşen normal"
+        assert out.dominant_disorder == "respiratory_alkalosis"
+
+    def test_hiperkapni_akut_respiratuvar_asidoz(self):
+        # pH 7.36, pCO2 47 → HCO3 25.9, BE +1.2; akut beklenen 24 + 0.1 × 7 = 24.7 → akut (±2)
+        out = _analiz(mode="quick", ph=7.36, pco2=47, na=140, cl=102)
+        assert out.compensation_code == CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE
+        assert out.headline.dominant_mechanism == "Primer respiratuvar asidoz ile uyumlu (akut)"
+        assert out.dominant_disorder == "respiratory_acidosis"
+
+    def test_tamamen_normal_degismez(self):
+        out = _analiz(mode="quick", ph=7.40, pco2=40, na=140, cl=102)
+        assert out.compensation_code == CompensationStatus.NONE
+        assert out.dominant_disorder == "normal"

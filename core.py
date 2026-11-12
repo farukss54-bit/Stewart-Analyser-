@@ -699,6 +699,12 @@ def assess_compensation(ph: float, pco2: float, hco3: float, be: float) -> _Komp
     if is_met_alkalosis:
         return _metabolik_alkaloz_kompanzasyonu(pco2, hco3)
 
+    # pH ve BE normal, pCO2 anormal: primer respiratuvar süreç (kapanış B2, Faruk'un kararı)
+    if is_pco2_high:
+        return _respiratuvar_asidoz_kompanzasyonu(pco2, hco3)
+    if is_pco2_low:
+        return _respiratuvar_alkaloz_kompanzasyonu(pco2, hco3)
+
     return None, None, CompensationStatus.NONE, "", None
 
 
