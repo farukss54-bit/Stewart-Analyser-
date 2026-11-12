@@ -5,33 +5,47 @@
 # =============================================================================
 # 📚 LİTERATÜR REFERANSLARI
 # =============================================================================
-# Bu dosyadaki eşik değerleri aşağıdaki kaynaklara dayanmaktadır:
+# Bu dosyadaki eşik değerleri aşağıdaki kaynaklara dayanmaktadır.
+# Künyeler PubMed kaydından alındı (2026-11-12). Kimlik (yazar/başlık/dergi/PMID)
+# doğrulandı; aşağıda bir etiketle işaretlenen tek tek sayısal değerlerin makalenin
+# tam metninde geçtiği ayrıca doğrulanmadı (yalnız özet okundu), satırında
+# "Ref:" ile alıntı verilenler hariç.
 #
 # [STEWART-1983]   Stewart PA. Modern quantitative acid-base chemistry.
-#                  Can J Physiol Pharmacol. 1983;61(12):1444-61
+#                  Can J Physiol Pharmacol. 1983;61(12):1444-61. PMID 6423247
 #
-# [FIGGE-1991]     Figge J, Mydosh T, Fencl V. Serum proteins and acid-base
-#                  equilibria. J Lab Clin Med. 1991;117(6):453-67
+# [FIGGE-1991]     Figge J, Rossing TH, Fencl V. The role of serum proteins in
+#                  acid-base equilibria. J Lab Clin Med. 1991;117(6):453-67.
+#                  PMID 2045713
+#
+# [FIGGE-1992]     Figge J, Mydosh T, Fencl V. Serum proteins and acid-base
+#                  equilibria: a follow-up. J Lab Clin Med. 1992;120(5):713-9.
+#                  PMID 1431499
 #
 # [FENCL-2000]     Fencl V, Jabor A, Kazda A, Figge J. Diagnosis of metabolic
-#                  acid-base disturbances. Am J Respir Crit Care. 2000;162:2246-51
+#                  acid-base disturbances in critically ill patients.
+#                  Am J Respir Crit Care Med. 2000;162(6):2246-51. PMID 11112147
 #
-# [MORGAN-2009]    Morgan TJ. The Stewart approach. Crit Care Clin. 2009;25:261-78
+# [MORGAN-2009]    Morgan TJ. The Stewart approach--one clinician's perspective.
+#                  Clin Biochem Rev. 2009;30(2):41-54. PMID 19565024
 #
-# [KELLUM-2009]    Kellum JA. Disorders of acid-base balance.
-#                  Crit Care Med. 2009;37(1):76-86
+# [KELLUM-2007]    Kellum JA. Disorders of acid-base balance.
+#                  Crit Care Med. 2007;35(11):2630-6. PMID 17893626
+#                  (Eski etiket KELLUM-2009 / "2009;37(1):76-86" PubMed'de yoktu;
+#                  aynı başlıklı makale 2007 kaydıdır.)
 #
-# [STORY-2016]     Story DA. Stewart acid-base: A simplified bedside approach.
-#                  Anesth Analg. 2016;123(2):511-5
+# [STORY-2016]     Story DA. Stewart acid-base: a simplified bedside approach.
+#                  Anesth Analg. 2016;123(2):511-5. PMID 27140683
 #
-# [BEREND-2014]    Berend K, et al. Physiological approach to assessment of
-#                  acid-base disturbances. NEJM. 2014;371:1434-45
+# [BEREND-2014]    Berend K, de Vries AP, Gans RO. Physiological approach to
+#                  assessment of acid-base disturbances. N Engl J Med.
+#                  2014;371(15):1434-45. PMID 25295502
 # =============================================================================
 
 # =============================================================================
 # 🔬 pH ARALIKLARI
 # =============================================================================
-# Referans: [BEREND-2014], [KELLUM-2009]
+# Referans: [BEREND-2014], [KELLUM-2007]
 # Normal arteriyel kan pH'ı: 7.35-7.45
 # Yaşamla bağdaşan sınırlar: ~6.8 - ~7.8
 # pH < 6.8 veya > 7.8: Ciddi enzim disfonksiyonu, kardiyak arrest riski
@@ -52,7 +66,7 @@ PH_PRIMER_AYRIM = 7.40     # Normal pH aralığında pCO2 ve BE aynı yönde ano
 # =============================================================================
 # 🌬️ pCO2 ARALIKLARI (mmHg)
 # =============================================================================
-# Referans: [BEREND-2014], [KELLUM-2009]
+# Referans: [BEREND-2014], [KELLUM-2007]
 # Normal: 35-45 mmHg (deniz seviyesinde)
 # Fizyolojik kompanzasyon sınırları: ~10-80 mmHg
 # Kritik değerler: <20 (şiddetli hipokapni), >80 (şiddetli hiperkapni)
@@ -74,21 +88,23 @@ PCO2_NORMAL = 40.0         # Hesaplamalarda kullanılan referans değer
 HCO3_MIN = 5.0             # Şiddetli metabolik asidoz (hayati tehlike)
 HCO3_MAX = 50.0            # Şiddetli metabolik alkaloz
 HCO3_NORMAL = 24.0         # [BEREND-2014] Referans değer
-HCO3_NORMAL_LOW = 22.0     # Arteriyel HCO3 referans aralığı alt sınırı (künye: Adım 9)
-HCO3_NORMAL_HIGH = 26.0    # Arteriyel HCO3 referans aralığı üst sınırı (künye: Adım 9)
+HCO3_NORMAL_LOW = 22.0     # Arteriyel HCO3 referans aralığı alt sınırı
+HCO3_NORMAL_HIGH = 26.0    # Arteriyel HCO3 referans aralığı üst sınırı
+# 22–26 yaygın klinik referans aralığıdır; birincil künyesi PubMed retrieval ile
+# doğrulanamadı (2026-11-12, açık konu). Laboratuvarın kendi aralığı önceliklidir.
 HCO3_MISMATCH_THRESHOLD = 2.0  # Manuel-hesaplanan fark toleransı
 
 # =============================================================================
 # ⚡ ELEKTROLİT ARALIKLARI (mmol/L)
 # =============================================================================
-# Referans: [KELLUM-2009], [STORY-2016]
+# Referans: [KELLUM-2007], [STORY-2016]
 
 # --- Sodyum (Na⁺) ---
 # Normal: 135-145 mmol/L
 # SID hesaplamasının temel katyonu
 NA_MIN = 80.0              # Hard limit - <120 ciddi hiponatremi
 NA_MAX = 220.0             # Hard limit - >160 ciddi hipernatremi
-NA_NORMAL = 140.0          # [KELLUM-2009] Referans değer
+NA_NORMAL = 140.0          # [KELLUM-2007] Referans değer
 
 # --- Potasyum (K⁺) ---
 # Normal: 3.5-5.0 mmol/L
@@ -102,7 +118,7 @@ K_NORMAL = 4.0             # Referans değer
 # SID hesaplamasının temel anyonu - hiperkloremik asidoz belirleyicisi
 CL_MIN = 50.0              # Hard limit
 CL_MAX = 200.0             # Hard limit
-CL_NORMAL = 100.0          # [KELLUM-2009] Referans değer
+CL_NORMAL = 100.0          # [KELLUM-2007] Referans değer
 
 # --- Kalsiyum İyonize (Ca²⁺) ---
 # Normal: 1.1-1.4 mmol/L (iyonize)
@@ -121,7 +137,7 @@ MG_NORMAL = 0.85           # Referans değer
 # =============================================================================
 # 🔥 LAKTAT (mmol/L)
 # =============================================================================
-# Referans: [KELLUM-2009], [MORGAN-2009]
+# Referans: [KELLUM-2007], [MORGAN-2009]
 # Normal: <2 mmol/L
 # Laktat güçlü bir anyondur ve SID'i düşürür (asidoz yönünde)
 # Yüksek laktat = doku hipoperfüzyonu, sepsis, şok göstergesi
@@ -129,7 +145,7 @@ MG_NORMAL = 0.85           # Referans değer
 LACTATE_MIN = 0.0          # Alt sınır
 LACTATE_MAX = 40.0         # Hayatta kalma bildirilen en yüksek değerler
 LACTATE_NORMAL = 1.0       # Normal üst sınır ~2
-LACTATE_THRESHOLD = 2.0    # [KELLUM-2009] Klinik anlamlılık eşiği
+LACTATE_THRESHOLD = 2.0    # [KELLUM-2007] Klinik anlamlılık eşiği
 
 # Klinik yorumlama:
 # <2: Normal
@@ -158,7 +174,7 @@ ALBUMIN_NORMAL_GDL = 4.2   # ALBUMIN_NORMAL_GL ile aynı değer (g/dL)
 # =============================================================================
 # 🧫 FOSFAT (mmol/L)
 # =============================================================================
-# Referans: [FIGGE-1991]
+# Referans: [FIGGE-1992]
 # Fosfat da zayıf asit olarak Atot'a katkıda bulunur
 # Albümine göre daha az etkili
 
@@ -211,7 +227,7 @@ SID_THRESHOLD = 2.0        # Klinik anlamlılık eşiği
 # =============================================================================
 # 🔍 SIG DEĞERLERİ (mEq/L) - STRONG ION GAP
 # =============================================================================
-# Referans: [FENCL-2000], [KELLUM-2009]
+# Referans: [FENCL-2000], [KELLUM-2007]
 #
 # SIG = SIDapparent - SIDeffective
 # SIG > 0: Ölçülmemiş anyonlar mevcut (ketonlar, laktat dışı organik asitler,
@@ -308,7 +324,7 @@ COMPENSATION_TOLERANCE = 2
 # =============================================================================
 # 🧮 FORMÜL SABİTLERİ
 # =============================================================================
-# Referans: [STEWART-1983], [FIGGE-1991]
+# Referans: [STEWART-1983], [FIGGE-1992]
 
 # --- Henderson-Hasselbalch Denklemi ---
 # pH = pK + log([HCO3] / (0.0307 × pCO2))
@@ -329,13 +345,15 @@ BE_PH_NORMAL = 7.4             # Referans pH değeri
 BE_HCO3_COEFFICIENT = 1.1      # [DEPRECATED — kullanılmıyor] Eski Van Slyke katsayısı; yalnızca tarihsel referans
 
 # --- Figge-Fencl Albümin/Fosfat Katsayıları ---
-# Referans: [FIGGE-1991]
+# Referans: [FIGGE-1992] (model); [FENCL-2000] (klinik uygulama)
+# Ref (formül metni): Rehm M ve ark. Anaesthesist 2004;53:347 (PMID 15088097), özet:
+# "[A(-)]=[Alb x (0.123 x pH - 0.631)] + [Pi x (0.309 x pH - 0.469)]"
 # SIDeffective hesaplamasında kullanılır
-# Atot = (0.123 × pH - 0.631) × Albumin_g/L + (0.309 × pH - 0.469) × PO4_mmol/L
-ALBUMIN_PH_COEFFICIENT = 0.123   # [FIGGE-1991]
-ALBUMIN_CONSTANT = 0.631        # [FIGGE-1991]
-PO4_PH_COEFFICIENT = 0.309      # [FIGGE-1991]
-PO4_CONSTANT = 0.469            # [FIGGE-1991]
+# A⁻ (zayıf asit yükü) = (0.123 × pH - 0.631) × Albumin_g/L + (0.309 × pH - 0.469) × PO4_mmol/L
+ALBUMIN_PH_COEFFICIENT = 0.123   # [FIGGE-1992]
+ALBUMIN_CONSTANT = 0.631        # [FIGGE-1992]
+PO4_PH_COEFFICIENT = 0.309      # [FIGGE-1992]
+PO4_CONSTANT = 0.469            # [FIGGE-1992]
 
 # === VALIDASYON MESAJLARI ===
 VALIDATION_MESSAGES = {
@@ -437,7 +455,7 @@ PHYSIOLOGIC_LIMITS = {
 
 EXTREME_THRESHOLDS = {
     # pH: <7.0 şiddetli asidemi, >7.7 şiddetli alkalemi
-    # [KELLUM-2009]: pH <7.1 veya >7.6 acil müdahale gerektirir
+    # [KELLUM-2007]: pH <7.1 veya >7.6 acil müdahale gerektirir
     "ph": {"low": 7.0, "high": 7.7},
     
     # pCO2: >80 şiddetli hiperkapni, <20 şiddetli hipokapni
@@ -514,7 +532,7 @@ CDS_NOTES = {
     "sig_positive": {
         "condition": "SIG > 2 mmol/L (metabolik asidoz, tam panel)",
         "note": "Ölçülmemiş anyon birikimi ile uyumlu olabilir; asidoz yönlü etki.",
-        "refs": ["Szrama & Smuszkiewicz, 2016", "Maria et al., 2017"]
+        "refs": ["Szrama & Smuszkiewicz, 2016"]
     },
     "sig_negative": {
         "condition": "SIG < -2 mmol/L",
@@ -529,7 +547,7 @@ CDS_NOTES = {
     "albumin_low": {
         "condition": "Albümin < 35 g/L",
         "note": "Albümin düşük; zayıf asit azalması alkaloz yönlü maskeleme etkisi yaratabilir.",
-        "refs": ["Kimura et al., 2018", "Quintard et al., 2007"]
+        "refs": ["Quintard et al., 2007"]
     },
     "cl_na_high": {
         "condition": "Cl⁻/Na⁺ > 0.79",
@@ -577,7 +595,7 @@ CDS_NOTES = {
         "condition": "SID ve Atot değişimi zıt yönlü",
         "note": "Bu patern kompansatuvar fizyolojik denge mekanizmalarıyla uyumlu olabilir.",
         "mechanisms": ["Kronik adaptasyon", "Çoklu organ etkileşimi"],
-        "refs": ["Tsuboi et al., 2020"]
+        "refs": []
     },
 }
 
@@ -693,16 +711,30 @@ geliştirilmiş, fizyolojiye dayalı bir eğitim ve yorum aracıdır; tanı koym
 #   "Tsuboi N, et al. Clinical application modeling. 2020"
 #   "Kimura S, et al. Albumin masking effect. 2018"
 # Gerçek künyeleri sağlanırsa PMID/DOI ile doğrulanarak geri eklenebilir.
+# CDS_NOTES "refs" alanlarından da çıkarıldılar (2026-11-12, K15).
+# Formül/sabit kaynakları 2026-11-12'de eklendi (PubMed kaydından; K15).
 REFERENCES = {
+    "albert_1967": "Albert MS, Dell RB, Winters RW. Quantitative displacement of acid-base equilibrium in metabolic acidosis. Ann Intern Med. 1967;66(2):312-22. PMID 6016545. doi:10.7326/0003-4819-66-2-312",
     "stewart_1983": "Stewart PA. Modern quantitative acid-base chemistry. Can J Physiol Pharmacol. 1983;61(12):1444-61. PMID 6423247. doi:10.1139/y83-207",
+    "figge_1991": "Figge J, Rossing TH, Fencl V. The role of serum proteins in acid-base equilibria. J Lab Clin Med. 1991;117(6):453-67. PMID 2045713",
+    "figge_1992": "Figge J, Mydosh T, Fencl V. Serum proteins and acid-base equilibria: a follow-up. J Lab Clin Med. 1992;120(5):713-9. PMID 1431499",
     "fencl_1993": "Fencl V, Leith DE. Stewart's quantitative acid-base chemistry: applications in biology and medicine. Respir Physiol. 1993;91(1):1-16. PMID 8441866. doi:10.1016/0034-5687(93)90085-O",
+    "figge_1998": "Figge J, Jabor A, Kazda A, Fencl V. Anion gap and hypoalbuminemia. Crit Care Med. 1998;26(11):1807-10. PMID 9824071. doi:10.1097/00003246-199811000-00019",
+    "fencl_2000": "Fencl V, Jabor A, Kazda A, Figge J. Diagnosis of metabolic acid-base disturbances in critically ill patients. Am J Respir Crit Care Med. 2000;162(6):2246-51. PMID 11112147. doi:10.1164/ajrccm.162.6.9904099",
+    "kellum_2000": "Kellum JA. Determinants of blood pH in health and disease. Crit Care. 2000;4(1):6-14. PMID 11094491. doi:10.1186/cc644",
+    "rocktaeschel_2003": "Rocktaeschel J, Morimatsu H, Uchino S, Goldsmith D, Poustie S, Story D, Gutteridge G, Bellomo R. Acid-base status of critically ill patients with acute renal failure: analysis based on Stewart-Figge methodology. Crit Care. 2003;7(4):R60. PMID 12930557. doi:10.1186/cc2333",
     "rehm_2004": "Rehm M, Conzen PF, Peter K, Finsterer U. The Stewart model: \"modern\" approach to the interpretation of the acid-base metabolism [German]. Anaesthesist. 2004;53(4):347-57. PMID 15088097. doi:10.1007/s00101-004-0660-x",
+    "story_2004": "Story DA, Morimatsu H, Bellomo R. Strong ions, weak acids and base excess: a simplified Fencl-Stewart approach to clinical acid-base disorders. Br J Anaesth. 2004;92(1):54-60. PMID 14665553. doi:10.1093/bja/aeh018",
+    "kellum_2005": "Kellum JA. Clinical review: reunification of acid-base physiology. Crit Care. 2005;9(5):500-7. PMID 16277739. doi:10.1186/cc3789",
     "quintard_2007": "Quintard H, Hubert S, Ichai C. What is the contribution of Stewart's concept in acid-base disorders analysis? [French]. Ann Fr Anesth Reanim. 2007;26(5):423-33. PMID 17462852. doi:10.1016/j.annfar.2007.02.012",
+    "kellum_2007": "Kellum JA. Disorders of acid-base balance. Crit Care Med. 2007;35(11):2630-6. PMID 17893626. doi:10.1097/01.CCM.0000286399.21008.64",
     "morgan_2009": "Morgan TJ. The Stewart approach: one clinician's perspective. Clin Biochem Rev. 2009;30(2):41-54. PMID 19565024",
+    "berend_2014": "Berend K, de Vries AP, Gans RO. Physiological approach to assessment of acid-base disturbances. N Engl J Med. 2014;371(15):1434-45. PMID 25295502. doi:10.1056/NEJMra1003327",
     "masevicius_2015": "Masevicius FD, Dubin A. Has Stewart approach improved our ability to diagnose acid-base disorders in critically ill patients? World J Crit Care Med. 2015;4(1):62-70. PMID 25685724. doi:10.5492/wjccm.v4.i1.62",
     "szrama_2016": "Szrama J, Smuszkiewicz P. An acid-base disorders analysis with the use of the Stewart approach in patients with sepsis treated in an intensive care unit. Anaesthesiol Intensive Ther. 2016;48(3):180-4. PMID 27000203. doi:10.5603/AIT.a2016.0020",
     "story_2016": "Story DA. Stewart acid-base: a simplified bedside approach. Anesth Analg. 2016;123(2):511-5. PMID 27140683. doi:10.1213/ANE.0000000000001261",
     "kilic_2020": "Kilic O, Gultekin Y, Yazici S. The impact of intravenous fluid therapy on acid-base status of critically ill adults: a Stewart approach-based perspective. Int J Nephrol Renovasc Dis. 2020;13:219-30. PMID 33061531. doi:10.2147/IJNRD.S266864",
+    "sithole_2022": "Sithole N, Lalla U, Davids MR, Chothia MY. The frequency of acid-base disorders on admission to the intensive care and its association with in-hospital outcome, Cape Town, South Africa: a retrospective cohort study. Pan Afr Med J. 2022;42:130. PMID 36060846. doi:10.11604/pamj.2022.42.130.32570",
     "franconieri_2025": "Franconieri F, Fayolle S, Raviol P. Non-diabetic ketoacidosis in a patient with amyotrophic lateral sclerosis: the role of Stewart's approach in analyzing acid-base disorders. Cureus. 2025;17(4):e82585. PMID 40390742. doi:10.7759/cureus.82585",
 }
 
