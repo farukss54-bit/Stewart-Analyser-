@@ -155,3 +155,21 @@ class TestResidualLabelWithMissingInputs:
     def test_full_inputs_keep_unmeasured_anion_wording(self):
         out, _ = analyze_stewart(_case_input("renal_failure"), "quick")
         assert any("ölçülmemiş anyon birikimi" in t for t in out.headline.significant_mechanisms)
+
+
+class TestAnionGapTextsMatchThresholds:
+    """Kapanış denetimi B4 ve B5: öğretim notu ve yardım metni, uygulanan AG sınıflamasıyla aynı şeyi söyler."""
+
+    def test_nacl_case_anion_gap_is_normal_as_its_note_says(self):
+        from core import classify_anion_gap
+        out, _ = analyze_stewart(_case_input("nacl_infusion"), "advanced")
+        assert "Normal anyon gap" in SAMPLE_CASES["nacl_infusion"]["teaching_point"]
+        assert classify_anion_gap(out.anion_gap) == "normal"
+
+    def test_ag_help_text_uses_applied_thresholds(self):
+        from constants import PARAM_DEFINITIONS, AG_NORMAL_HIGH, AG_HIGH_THRESHOLD
+        for anahtar in ("anion_gap", "anion_gap_corrected"):
+            tanim = PARAM_DEFINITIONS[anahtar]
+            assert f"≤ {AG_NORMAL_HIGH:g}" in tanim["long"] and f"≥ {AG_HIGH_THRESHOLD:g}" in tanim["long"]
+            assert f"≤ {AG_NORMAL_HIGH:g}" in tanim["normal"]
+            assert "8–12" not in tanim["long"] and "8-12" not in tanim["normal"]

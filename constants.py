@@ -258,7 +258,7 @@ CL_NA_RATIO_THRESHOLD = 0.79  # Bu üstü hiperkloremik patern (normal aralığ�
 # =============================================================================
 # Referans: [BEREND-2014]
 # AG = Na - (Cl + HCO3)
-# Normal: 8-12 mEq/L (albüminsiz)
+# Normal: ≤ AG_NORMAL_HIGH (11), sınırda 11–15, yüksek ≥ AG_HIGH_THRESHOLD (15); yardım metinleri bu sabitlerden okunur
 # Düzeltilmiş AG = AG + 2.5 × (4.2 - Albümin_g/dL)
 
 AG_NORMAL = 12.0           # [LEGACY] UI'da kullanılmıyor; yeni eşikler AG_NORMAL_HIGH/AG_HIGH_THRESHOLD
@@ -638,7 +638,7 @@ SAMPLE_CASES = {
         "name": "NaCl İnfüzyonu Sonrası",
         "description": "45 yaş, cerrahi sonrası 4L %0.9 NaCl verilmiş",
         "values": {
-            "ph": 7.28, "pco2": 34.0, "na": 142.0, "cl": 114.0,
+            "ph": 7.28, "pco2": 34.0, "na": 142.0, "cl": 116.0,
             "k": 3.8, "lactate": 1.2, "albumin_gl": 38.0, "be": -9.6
         },
         "teaching_point": "Hiperkloremik metabolik asidoz ile uyumlu. SID düşük (Cl yüksek). Normal anyon gap. Dilüsyonel asidoz örneği."
@@ -858,13 +858,13 @@ Klor yükünü sodyuma göre değerlendiren pratik bir orandır.
     # === Anyon Gap ===
     "anion_gap": {
         "short": "Klasik yaklaşımla ölçülen anyon-katyon farkı. AG = Na − (Cl + HCO3)",
-        "long": """**Anyon Gap (AG)**
+        "long": f"""**Anyon Gap (AG)**
 
 Klasik yaklaşımla ölçülen anyon–katyon farkı.
 
 **Formül:** AG = Na − (Cl + HCO3)
 
-**Normal:** ≈ 8–12 mmol/L
+**Normal:** ≤ {AG_NORMAL_HIGH:g} mmol/L (iyon seçici elektrot; Sadjadi 2013). {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g} arası sınırda, ≥ {AG_HIGH_THRESHOLD:g} yüksek.
 
 **Yüksekse:**
 • Laktat, keton, toksin gibi asit yükleri
@@ -872,12 +872,12 @@ Klasik yaklaşımla ölçülen anyon–katyon farkı.
 
 **Normal/Düşükse:**
 • Asidoz yok veya hiperkloremik asidoz (NAGMA) olabilir""",
-        "normal": "8-12 mmol/L"
+        "normal": f"≤ {AG_NORMAL_HIGH:g} mmol/L (sınırda {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g}, yüksek ≥ {AG_HIGH_THRESHOLD:g})"
     },
     
     "anion_gap_corrected": {
         "short": "Albümin düzeyi dikkate alınarak düzeltilmiş AG.",
-        "long": """**Düzeltilmiş Anyon Gap**
+        "long": f"""**Düzeltilmiş Anyon Gap**
 
 Albümin düzeyi dikkate alınarak hesaplanan AG.
 
@@ -885,7 +885,7 @@ Albümin düzeyi dikkate alınarak hesaplanan AG.
 
 ⚠️ Normal albümin 4.2 g/dL alınır; laboratuvarınızın normali farklıysa sonuç ≈ ±1 mmol/L kayabilir (Figge 1998).
 
-**Normal:** ≈ 8–12 mmol/L (düzeltme albümini normale çektiği için AG ile aynı aralık)
+**Normal:** ≤ {AG_NORMAL_HIGH:g} mmol/L; {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g} arası sınırda, ≥ {AG_HIGH_THRESHOLD:g} yüksek (düzeltme albümini normale çektiği için AG ile aynı eşikler)
 
 **Yüksekse:**
 • Albümin düşüklüğüne rağmen gerçek AG artışı
@@ -893,7 +893,7 @@ Albümin düzeyi dikkate alınarak hesaplanan AG.
 
 **Ham AG normal, düzeltilmiş AG yüksekse:**
 • Hipoalbüminemi AG artışını maskelemiş olabilir""",
-        "normal": "8-12 mmol/L"
+        "normal": f"≤ {AG_NORMAL_HIGH:g} mmol/L (sınırda {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g}, yüksek ≥ {AG_HIGH_THRESHOLD:g})"
     },
     
     # === Bileşen Etkileri ===
