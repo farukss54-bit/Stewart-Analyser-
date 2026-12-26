@@ -55,8 +55,8 @@ class TestLargestShareIsTheResidual:
     def test_dka_case_headline_is_the_approved_sentence(self):
         out, _ = analyze_stewart(_case_input("dka"), "quick")
         assert out.headline.dominant_mechanism == (
-            f"Baz açığının en büyük payı açıklanamayan kalan ({EKSI}12.0 mEq/L); "
-            "ölçülmemiş anyonlarla uyumlu olabilir."
+            "Yüksek anyon açıklı metabolik asidoz ile uyumlu; "
+            f"ölçülmemiş anyonlar baskın ({EKSI}12.0 mEq/L)."
         )
 
     def test_headline_never_states_a_diagnosis(self):
@@ -76,7 +76,7 @@ class TestLargestShareIsTheResidual:
     def test_displaced_dominant_mechanism_moves_to_significant(self):
         """Laktik asidoz vakasında laktat (−8.5) başlıktan düşmemeli, anlamlı mekanizmalara taşınmalı."""
         out, _ = analyze_stewart(_case_input("lactic_acidosis"), "quick")
-        assert out.headline.dominant_mechanism.startswith("Baz açığının en büyük payı açıklanamayan kalan")
+        assert out.headline.dominant_mechanism.startswith("Yüksek anyon açıklı metabolik asidoz ile uyumlu")
         assert any("Laktat" in t and f"{EKSI}8.5 mEq/L" in t for t in out.headline.significant_mechanisms)
 
     def test_opposing_effect_is_not_a_share(self):
@@ -99,8 +99,18 @@ class TestLargestShareIsTheResidual:
     def test_base_excess_wording_for_alkalosis(self):
         inp = StewartInput(ph=7.52, pco2=40, na=140, cl=104, lactate=1.0, albumin_gl=40, be=10)
         out, _ = analyze_stewart(inp, "quick")
-        assert out.headline.dominant_mechanism.startswith("Baz fazlasının en büyük payı açıklanamayan kalan (+")
-        assert "katyonlarla" in out.headline.dominant_mechanism
+        assert out.headline.dominant_mechanism == "Metabolik alkaloz ile uyumlu (BE +10.0 mEq/L)."
+        assert "laboratuvar ve hesap farkından kaynaklanabilir" in out.headline.pattern_note
+
+    def test_alkalosis_note_names_known_contributors(self):
+        """Hafif diüretik alkalozu: bilinen paylar ve kalan fark başlığın altında söylenir."""
+        inp = StewartInput(ph=7.46, pco2=43, na=138, cl=97, lactate=1.0, albumin_gl=38)
+        out, _ = analyze_stewart(inp, "quick")
+        assert out.headline.dominant_mechanism == "Metabolik alkaloz ile uyumlu (BE +6.2 mEq/L)."
+        assert out.headline.pattern_note == (
+            "Klor düşüklüğü ve düşük albümin bunun bir kısmını açıklıyor. "
+            "Kalan fark (+3.2 mEq/L) laboratuvar ve hesap farkından kaynaklanabilir."
+        )
 
     def test_mechanism_analysis_itself_is_unchanged(self):
         """Yalnızca başlık metni değişir; mekanizma listesi ve etkiler aynı kalır."""

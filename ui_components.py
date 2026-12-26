@@ -492,32 +492,13 @@ def render_classic_comparison(classic_comparison):
 
 
 def render_cds_notes(cds_notes):
-    """Render Clinical Decision Support notes"""
+    """Yorum notları: her not tek blok (etiket, ana cümle, nedenler ve uyarılar)."""
     if cds_notes:
         with st.expander("🧠 Yorum Notları", expanded=False):
-            cat_a = [n for n in cds_notes if n.category == "A"]
-            cat_b = [n for n in cds_notes if n.category == "B"]
-            cat_c = [n for n in cds_notes if n.category == "C"]
-            
-            if cat_a:
-                st.markdown("**A. Fizikokimyasal Zorunluluklar:**")
-                for note in cat_a:
-                    st.markdown(f"• {note.note}")
-            
-            if cat_b:
-                st.markdown("**B. Maskelenme ve Karşıt Etkiler:**")
-                for note in cat_b:
-                    st.markdown(f"• {note.note}")
-            
-            if cat_c:
-                st.markdown("**C. Olası Mekanizmalar:**")
-                for note in cat_c:
-                    st.markdown(f"• *{note.condition}* → {note.note}")
-                    if note.mechanisms:
-                        st.markdown("  Bu patern aşağıdaki mekanizmalarla uyumlu olabilir:")
-                        for m in note.mechanisms:
-                            st.markdown(f"    - {m}")
-                        st.caption("  *Klinik korelasyon ve ek test gerektirir.*")
+            for note in cds_notes:
+                st.markdown(f"**{note.condition}: {note.note}**")
+                if note.lines:
+                    st.markdown("\n".join(f"- {satir}" for satir in note.lines))
 
 
 def render_soft_warnings(soft_warnings):

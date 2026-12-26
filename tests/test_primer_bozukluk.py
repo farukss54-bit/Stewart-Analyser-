@@ -70,9 +70,9 @@ class TestKompanseKronikRespiratuvar:
         assert out.dominant_disorder != "respiratory_acidosis"
 
     def test_primer_respiratuvarda_sid_cds_notlari_bastirilir(self):
-        # Kronik respiratuvar asidozda yüksek SID kompanzasyondur; "SID yüksek" CDS notu çıkmamalı
+        # Kronik respiratuvar asidozda yüksek SID kompanzasyondur; metabolik alkaloz notu çıkmamalı
         out = _analiz(ph=7.36, pco2=60, na=140, cl=94, **TAM_PANEL)
-        assert not any("SID >" in n.condition for n in out.cds_notes)
+        assert "metabolik_alkaloz" not in [n.category for n in out.cds_notes]
 
 
 class TestKompansatuarEtiketininYonu:

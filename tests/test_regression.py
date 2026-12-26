@@ -19,9 +19,9 @@ from constants import SAMPLE_CASES
 
 
 def _has_sig_warning(cds_notes):
-    """CDS notlari icinde SIG/ölçülmemiş anyon uyarisi var mi?"""
+    """Notlar icinde "ölçülmemiş anyon artmış" uyarisi var mi?"""
     return any(
-        n.category == "A" and "ölçülmemiş anyon" in n.note.lower()
+        n.category == "olculmemis_anyon" and "artmış" in n.note.lower()
         for n in cds_notes
     )
 
@@ -40,7 +40,9 @@ class TestPrimerRespiratuvarBozukluklar:
         assert out.dominant_disorder == "respiratory_alkalosis"
         assert "respiratory_alkalosis" in out.dominant_disorder
         assert "respiratory_alkalosis" in out.disorder_components
-        assert not _has_sig_warning(out.cds_notes)
+        # Kalan anyon açığı 16.2 (≥ 15): solunumsal alkaloza eşlik eden asidoz uyarısı çıkar (Faruk, 2026-12-26)
+        assert _has_sig_warning(out.cds_notes)
+        assert any("salisilat düzeyi" in s for n in out.cds_notes for s in n.lines)
         assert "primer respiratuvar" in out.headline.dominant_mechanism.lower()
 
     def test_akut_respiratuvar_asidoz(self):
@@ -187,7 +189,9 @@ class TestSIGYorumlamaKurallari:
             'quick'
         )
         assert out.dominant_disorder == "lactic_acidosis"
-        assert not _has_sig_warning(out.cds_notes)
+        # Laktat ile ölçülmemiş anyon notu birlikte çıkar: kalan anyon açığı ≥ 15 (Faruk, 2026-12-26)
+        assert _has_sig_warning(out.cds_notes)
+        assert "laktat" in [n.category for n in out.cds_notes]
         assert out.mechanism_analysis.dominant_mechanism is not None
         assert "laktat" in out.mechanism_analysis.dominant_mechanism.name.lower()
 

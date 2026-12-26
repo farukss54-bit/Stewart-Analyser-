@@ -518,90 +518,157 @@ FLAGS = {
 }
 
 # ============================================================
-# 🧠 KLİNİK KARAR DESTEK (CDS) NOT SETİ
-# Literatür dayanaklı, deterministik, eylemsiz ifadeler
+# 🧠 YORUM NOTLARI (CDS)
+# Sekiz not; metinleri ve kademeleri Faruk tek tek onayladı (2026-12-26).
+# Kademe sınırları tanı eşiği değildir: notun ayrıntısını ve tonunu değiştirir.
 # ============================================================
 
+# "Kalan" = albümine göre düzeltilmiş anyon açığı − laktat (mmol/L). Laktat düşülmüş anyon açığı için
+# yayımlanmış kademe bulunamadı; dayanak dolaylı: Gabow 1980 (PMID 6774247), Figge 2018 (PMID 29080515).
+CDS_UNMEASURED_MODERATE = AG_HIGH_THRESHOLD
+CDS_UNMEASURED_MARKED = 20.0
+
+# Laktat (mmol/L): > 2 LACTATE_THRESHOLD. Sınırlar mortaliteye dayanır, neden ayırt etmez:
+# Puskarich 2014 (PMID 24559577), Jung 2019 (PMID 31418093), Haas 2016 (PMID 26556617).
+CDS_LACTATE_MARKED = 4.0
+CDS_LACTATE_VERY_HIGH = 10.0
+
+# Na−Cl etkisi (mEq/L) ve K (mmol/L): yayımlanmış kademe yok, Faruk'un kararı
+CDS_CHLORIDE_MARKED = 5.0
+CDS_K_LOW = 3.5
+CDS_K_HIGH = 5.5
+CDS_NA_LOW = 135.0
+
+# Do 2022 (PMID 35525634): pH ≥ 7.55 artmış mortaliteyle ilişkili
+CDS_SEVERE_ALKALEMIA_PH = 7.55
+
+# Tekrar kullanılan cümleler
+_KETOASIDOZ_BOBREK = "ketoasidoz (diyabet, alkol, açlık), böbrek yetmezliği"
+_LAKTIK_NEDENLER = "laktik asidoz (şok/hipoperfüzyon, sepsis, nöbet, organ iskemisi)"
+
 CDS_NOTES = {
-    # === A KATEGORİSİ: FİZİKOKİMYASAL ZORUNLULUKLAR ===
-    "sid_low": {
-        "condition": "Na−Cl < 36 mmol/L",
-        "note": "Güçlü iyon farkı azalmış; bu patern, güçlü iyon aracılı metabolik asidoz yönlü etki ile uyumludur.",
-        "refs": ["Quintard et al., 2007", "Rehm et al., 2004"]
-    },
-    "sid_high": {
-        "condition": "Na−Cl > 40 mmol/L",
-        "note": "Güçlü iyon farkı artmış; metabolik alkaloz yönlü etki ile uyumlu patern.",
-        "refs": ["Fencl & Leith, 1993"]
-    },
-    "sig_positive": {
-        "condition": "SIG > 2 mmol/L (metabolik asidoz, tam panel)",
-        "note": "Ölçülmemiş anyon birikimi ile uyumlu olabilir; asidoz yönlü etki.",
-        "refs": ["Szrama & Smuszkiewicz, 2016"]
-    },
-    "sig_negative": {
-        "condition": "SIG < -2 mmol/L",
-        "note": "Ölçülmemiş katyon fazlası veya artefakt olasılığı (nadir durum).",
-        "refs": ["Fencl & Leith, 1993"]
-    },
-    "sig_normal": {
-        "condition": "|SIG| ≤ 2 mmol/L",
-        "note": "SIG normal aralıkta; klinik olarak anlamlı ölçülmemiş iyon birikimi saptanmadı.",
-        "refs": []
-    },
-    "albumin_low": {
-        "condition": "Albümin < 35 g/L",
-        "note": "Albümin düşük; zayıf asit azalması alkaloz yönlü maskeleme etkisi yaratabilir.",
-        "refs": ["Quintard et al., 2007"]
-    },
-    "cl_na_high": {
-        "condition": "Cl⁻/Na⁺ > 0.79",
-        "note": "Sodyuma göre göreceli klorür fazlalığı; hiperkloremik asidoz yönlü etki ile uyumlu patern.",
-        "refs": ["Szrama & Smuszkiewicz, 2016", "Kilic et al., 2020"]
-    },
-    
-    # === B KATEGORİSİ: MASKELENME VE KARŞIT ETKİLER ===
-    "normal_ph_low_sid": {
-        "condition": "Normal pH + düşük SID",
-        "note": "Normal pH, zıt yönlü metabolik etkilerin dengesiyle uyumlu olabilir.",
-        "refs": ["Szrama & Smuszkiewicz, 2016", "Masevicius & Dubin, 2015"]
-    },
-    "normal_be_low_sid": {
-        "condition": "Normal BE/HCO3 + düşük SID",
-        "note": "Klasik analizde normal görünebilir; maskelenmiş güçlü iyon asidozu olasılığı.",
-        "refs": ["Quintard et al., 2007"]
-    },
-    "albumin_low_lactate_high": {
-        "condition": "Düşük albümin + yüksek laktat",
-        "note": "Zayıf asit azalması (alkaloz yönlü) ve laktat artışı (asidoz yönlü) birbiriyle karşıt etkiler yaratıyor olabilir.",
-        "refs": ["Szrama & Smuszkiewicz, 2016", "Fencl & Leith, 1993"]
-    },
-    
-    # === C KATEGORİSİ: PATERN → OLASI MEKANİZMA KÜMELERİ ===
-    "pattern_hyperchloremic": {
-        "condition": "SID↓ + göreceli Cl⁻ fazlalığı",
-        "note": "Bu patern hiperkloremik/dilüsyonel asidoz mekanizmalarıyla uyumlu olabilir.",
-        "mechanisms": ["İzotonik salin infüzyonu", "Renal tübüler asidoz", "Diyare kaynaklı bikarbonat kaybı"],
-        "refs": ["Kilic et al., 2020"]
-    },
-    "pattern_unmeasured_anion": {
-        "condition": "Metabolik asidoz + SIG↑",
-        "note": "Bu patern ölçülmemiş anyon birikimi mekanizmalarıyla uyumlu olabilir.",
-        "mechanisms": ["Ketoasidoz", "Üremik asidoz", "Toksin (metanol, etilen glikol)", "Sülfat birikimi"],
-        "refs": ["Franconieri et al., 2025"]
-    },
-    "pattern_masked_mixed": {
-        "condition": "Albümin↓ + pH normal + Laktat↑",
-        "note": "Bu patern maskelenmiş karışık bozukluk mekanizmalarıyla uyumlu olabilir.",
-        "mechanisms": ["Sepsis + hipoalbüminemi", "Karaciğer yetmezliği", "Malnutrisyon + enfeksiyon"],
-        "refs": ["Szrama & Smuszkiewicz, 2016"]
-    },
-    "pattern_compensatory": {
-        "condition": "SID ve Atot değişimi zıt yönlü",
-        "note": "Bu patern kompansatuvar fizyolojik denge mekanizmalarıyla uyumlu olabilir.",
-        "mechanisms": ["Kronik adaptasyon", "Çoklu organ etkileşimi"],
-        "refs": []
-    },
+    # 1. Ölçülmemiş anyon
+    "anion_low": "Laktat dışında belirgin ölçülmemiş anyon yok.",
+    "anion_low_no_lactate": "Belirgin ölçülmemiş anyon yok.",
+    "anion_low_caveat": "Toksik alkol alımı şüphesi varsa bu değer dışlamaz.",
+    "anion_moderate": "Ölçülmemiş anyon orta düzeyde artmış.",
+    "anion_moderate_with_lactate": "Laktat dışında ölçülmemiş anyon da orta düzeyde artmış.",
+    "anion_marked": "Ölçülmemiş anyon belirgin artmış.",
+    "anion_marked_with_lactate": "Laktat tek başına açıklamıyor: ölçülmemiş anyon da belirgin artmış.",
+    "anion_causes": f"Olası nedenler: {_KETOASIDOZ_BOBREK}.",
+    "anion_causes_marked_with_lactate": "Olası nedenler: böbrek yetmezliği, ketoasidoz (diyabet, alkol, açlık).",
+    "anion_causes_no_lactate": f"Olası nedenler: {_LAKTIK_NEDENLER}, {_KETOASIDOZ_BOBREK}.",
+    "anion_toxins": "Bunlarla açıklanamıyorsa: metanol, etilen glikol, salisilat.",
+    "anion_sepsis": "Sepsiste nedeni belirlenemeyen bir miktar artış da görülebilir.",
+    "anion_tests": "Ayırt ettirir: {laktat}kan ketonu, kreatinin.",
+    "anion_tests_marked": (
+        "Ayırt ettirir: {laktat}kan ketonu, kreatinin; açıklanamıyorsa osmol açığı ve salisilat düzeyi."),
+    "anion_tests_marked_with_lactate": (
+        "Ayırt ettirir: kreatinin, kan ketonu; açıklanamıyorsa osmol açığı ve salisilat düzeyi."),
+    "anion_euglycemic": (  # Long 2021 (PMID 33626481)
+        "Glukozun < 250 mg/dL olması ketoasidozu dışlamaz: SGLT2 inhibitörü, açlık, gebelik, alkol, "
+        "karaciğer hastalığı. Kan ketonuna bakılmalı."),
+    "anion_moderate_caveat": "Toksik alkol ya da salisilat alımı şüphesi varsa bu değer dışlamaz.",
+    "anion_marked_caveat": "Normal osmol açığı toksik alkolü dışlamaz.",
+    "albumin_missing": "Albümin girilmedi; düşükse anyon açığı olduğundan küçük görünür.",
+    "lactate_missing": "Laktat girilmedi; artışın ne kadarının laktattan geldiği bilinmiyor.",
+
+    # 2. Laktat
+    "lactate_mild": [
+        "Olası nedenler: sepsis, erken hipoperfüzyon, nöbet, karaciğer yetmezliği, beta-agonist.",
+        "Enfeksiyon şüphesinde tansiyon normal olsa da önemsiz sayılmamalı; tekrarlanmalı.",
+    ],
+    "lactate_marked": [
+        "Olası nedenler: şok/hipoperfüzyon, sepsis, nöbet.",
+        "Kaçırılmaması gereken: organ iskemisi, metformin, CO ve siyanür zehirlenmesi.",
+        "Laktat tekrarı seyri gösterir.",
+    ],
+    "lactate_very_high": [
+        "Ağır hipoperfüzyonu öncelikle düşündürür.",
+        "Olası nedenler: septik ya da kardiyojenik şok, arrest sonrası dönem.",
+        "Kaçırılmaması gereken: mezenter iskemisi, metformin, siyanür zehirlenmesi.",
+        "Laktat tekrarı seyri gösterir.",
+    ],
+
+    # 3. Hiperkloremi (Berend 2017, doi 10.1159/000479279)
+    "chloride_mild": "Klor yüksekliği asidoza hafif katkıda bulunuyor.",
+    "chloride_causes": (
+        "Olası nedenler: salin yükü, diyare, renal tübüler asidoz, böbrek yetmezliğinin erken dönemi."),
+    "chloride_with_anion": "Salin yükü ya da eşlik eden bikarbonat kaybı (diyare) düşünülmeli.",
+    "chloride_tests": "Ayırt ettirir: verilen sıvı öyküsü, K, kreatinin.",
+    "chloride_dka_recovery": (
+        "Ketoasidoz tedavisi sırasında görülüyorsa, süren asidoz ketondan değil klordan kaynaklanıyor "
+        "olabilir; keton ve anyon açığıyla izlenmeli."),
+    "chloride_k_high": "K yüksek: Tip 4 renal tübüler asidoz ve böbrek yetmezliği öne çıkar.",
+    "chloride_k_low": "K düşük: diyare ve distal/proksimal renal tübüler asidoz öne çıkar.",
+    "chloride_na_low": "Klor mutlak olarak yüksek olmayabilir; sodyuma göre göreceli fazla.",
+
+    # 4. Metabolik alkaloz (Do 2022, PMID 35525634)
+    "alkalosis_chloride": [
+        "Olası nedenler: kusma/nazogastrik drenaj (mide çıkış obstrüksiyonu, gastroparezi), diüretik, "
+        "hiperkapni sonrası dönem (KOAH'ta hızlı ventilasyon).",
+        "Hipertansiyon varsa mineralokortikoid fazlalığı düşünülmeli.",
+        "Ayırt ettirir: volüm durumu ve idrar klorürü (< 20 mmol/L: kusma; > 20: etkisi süren diüretik ya da "
+        "mineralokortikoid fazlalığı).",
+    ],
+    "alkalosis_albumin": "Kusma ya da diüretik öyküsü yoksa ek neden aramak gerekmeyebilir.",
+    "alkalosis_severe": "Ağır alkalemi; bu düzey artmış mortaliteyle ilişkili.",
+    "alkalosis_k_low": (
+        "Hipokalemi alkalozu sürdürür; kusmada da görülür, tek başına mineralokortikoid fazlalığını göstermez. "
+        "Mg'ye de bakılmalı."),
+    "alkalosis_anion": (
+        "Ölçülmemiş anyon da artmış; pH ve HCO₃ normale yakın olsa da eşlik eden asidoz var."),
+    "device_gap": (  # Jaramillo 2020 (PMID 31753757)
+        "Kusan diyabetlide kan gazı cihazının anyon açığı düşük çıkabilir; merkez laboratuvar elektrolitleri "
+        "ve ketonla doğrulanmalı."),
+
+    # 5. Solunumsal asidoz (Chung 2023, PMID 36210347; oksijen: PMID 20959284, randomize)
+    "resp_acidosis_acute": [
+        "Olası nedenler: opioid/sedatif, KOAH ya da astım atağı, pnömoni, kalp yetmezliği.",
+        "Kaçırılmaması gereken: üst hava yolu tıkanıklığı, nöromusküler hastalık (Guillain-Barré, miyasteni), "
+        "santral neden.",
+        "Ayırt ettirir: bilinç durumu, solunum sayısı, pupiller, akciğer grafisi.",
+    ],
+    "resp_acidosis_chronic": [
+        "Olası nedenler: KOAH, obezite-hipoventilasyon/uyku solunum bozukluğu, nöromusküler hastalık.",
+        "Ayırt ettirir: önceki kan gazları.",
+    ],
+    "resp_acidosis_acidemia": (
+        "Akut kötüleşme olabilir: enfeksiyon, kalp yetmezliği, sedatif, yüksek akım oksijen. "
+        "KOAH'ta oksijen titre edilmeli."),
+    "resp_acidosis_normal_pco2": "Normal görünen pCO₂ yanıltıcı olabilir.",
+    "resp_acidosis_added": "Düşün: solunum kası yorgunluğu, sedasyon, akciğer hastalığı.",
+    "resp_acidosis_on_alkalosis": "Eşlik eden hipoventilasyon olabilir (KOAH, sedatif).",
+
+    # 6. Solunumsal alkaloz (Foster 2001, PMID 11262557; Sidlak 2025, PMID 41049912)
+    "resp_alkalosis": [
+        "Olası nedenler: hipoksemi (pnömoni, astım, akciğer ödemi), ağrı/ateş, sepsis, karaciğer yetmezliği, "
+        "gebelik, anksiyete.",
+        "Kaçırılmaması gereken: pulmoner emboli, sepsis, salisilat zehirlenmesi, santral sinir sistemi olayı.",
+        "Ayırt ettirir: SpO₂/PaO₂, ateş, laktat, akciğer grafisi.",
+        "Anksiyete bir dışlama tanısıdır.",
+    ],
+    "resp_alkalosis_anion": (
+        "Eşlik eden yüksek anyon açıklı asidoz {kesinlik}; salisilat zehirlenmesi ve sepsis düşünülmeli. "
+        "Normale yakın pH yanıltıcıdır. Ayırt ettirir: salisilat düzeyi, laktat, kan ketonu."),
+    "resp_alkalosis_lactate": (
+        "Hiperventilasyon laktatı hafif yükseltebilir; önce sepsis ve hipoperfüzyon dışlanmalı."),
+    "resp_alkalosis_severe": (
+        "Ağır alkalemi; iyonize kalsiyum ve potasyum düşebilir, aritmi riski artar."),
+    "resp_alkalosis_ventilator": (
+        "Mekanik ventilasyondaysa ventilatör ayarı (aşırı ventilasyon) gözden geçirilmeli."),
+    "resp_alkalosis_added": "Eşlik eden hiperventilasyon nedeni (salisilat, sepsis) düşünülmeli.",
+
+    # 7. Karma: yüksek anyon açığı + metabolik alkaloz (Cao 2023, PMID 36849308)
+    "mixed": [
+        "pH ve HCO₃ normal ya da yüksek olsa da ketoasidoz ağır olabilir.",
+        "Düşün: kusma ya da diüretikle birlikte ketoasidoz, böbrek yetmezliği.",
+    ],
+
+    # 8. Gizli asidoz ve düşük albümin (Fencl 2000, PMID 11112147; Figge 1998, PMID 9824071)
+    "hidden": "pH, BE ve HCO₃ normal, ama gizli asidoz var.",
+    "hidden_albumin": "Düşük albümin asidozu maskeliyor olabilir.",
+    "albumin_low": "Düzeltilmiş değere bakılmalı.",
 }
 
 # === KLASİK YAKLAŞIM KARŞILAŞTIRMA MESAJLARI ===
@@ -839,7 +906,7 @@ Doğrudan referans aralığı yoktur; SIDapparent ile karşılaştırılarak yor
 • Klasik AG normal olsa bile gizli asidoz olabilir
 
 **Düşükse (< −2):**
-• Ölçülmemiş katyonlar veya ölçüm artefaktı
+• Laboratuvar ve hesap farkından kaynaklanabilir
 • Klinik olarak nadir
 
 ⚠️ Eksik elektrolitlerde yaklaşık kabul edilir.""",
@@ -953,7 +1020,7 @@ BE'den bilinen bileşenlerin çıkarılmasıyla elde edilen açıklanamayan kıs
 **Formül:** Residual = BE − SID_effect − Alb_effect − Lac_effect
 
 **Negatif değer:** Ölçülmemiş anyonlar (keton, toksin vb.) olabilir
-**Pozitif değer:** Ölçülmemiş katyonlar (nadir)
+**Pozitif değer:** Laboratuvar ve hesap farkından kaynaklanabilir
 
 ⚠️ Bu tam SIG değildir, Fencl-derived yaklaşık değerdir.""",
         "normal": "0 ± 2 mEq/L"

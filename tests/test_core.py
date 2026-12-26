@@ -311,27 +311,24 @@ class TestClassicComparison:
 
 
 class TestCDSNotes:
+    @staticmethod
+    def _kategoriler(**degisen):
+        girdi = dict(ph=7.30, pco2=34, be=-6, hco3=18, na=140, k=None, lactate=1, albumin_gl=42,
+                     sid_effect=-6, albumin_effect=0, ag=14, ag_corrected=14,
+                     comp_code=CompensationStatus.APPROPRIATE)
+        return [n.category for n in generate_cds_notes(**{**girdi, **degisen})]
+
     def test_sid_low_note(self):
-        notes = generate_cds_notes(
-            sid_simple=32, sid_effect=-6, sig=None, albumin_gl=40,
-            lactate=1, ph=7.30, be=-6, hco3=18, na=140, cl=108
-        )
-        assert any(n.category == "A" for n in notes)
-    
+        assert "hiperkloremi" in self._kategoriler()
+
     def test_albumin_low_note(self):
-        notes = generate_cds_notes(
-            sid_simple=38, sid_effect=0, sig=None, albumin_gl=25,
-            lactate=1, ph=7.40, be=0, hco3=24, na=140, cl=102
-        )
-        assert any("albümin" in n.note.lower() for n in notes)
-    
+        assert "albumin" in self._kategoriler(albumin_gl=25, albumin_effect=4)
+
     def test_masking_pattern_note(self):
-        notes = generate_cds_notes(
-            sid_simple=32, sid_effect=-6, sig=None, albumin_gl=None,
-            lactate=None, ph=7.38, be=-2, hco3=22, na=140, cl=108
-        )
-        # Normal pH + düşük SID = maskelenme paterni
-        assert any(n.category == "B" for n in notes)
+        # Normal pH, BE ve HCO3 + yüksek düzeltilmiş anyon açığı = gizli asidoz
+        assert "gizli_asidoz" in self._kategoriler(
+            ph=7.39, pco2=38, be=-1.7, hco3=22.7, sid_effect=2, albumin_gl=22, albumin_effect=5,
+            ag=17.3, ag_corrected=22.3, comp_code=CompensationStatus.NONE)
 
 
 class TestSampleCases:

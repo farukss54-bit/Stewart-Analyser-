@@ -58,7 +58,8 @@ class TestKesinHukumYok:
 
     def test_cds_ve_klasik_karsilastirma_metinleri(self):
         for not_ in C.CDS_NOTES.values():
-            assert "mevcut" not in not_["note"]
+            for cumle in ([not_] if isinstance(not_, str) else not_):
+                assert "mevcut" not in cumle
         for metin in C.CLASSIC_COMPARISON.values():
             assert "mevcut" not in metin
 
@@ -183,7 +184,8 @@ class TestAdim8bKararlari:
     def test_hiponatremide_hiperkloremi_paterni_yakalanir(self):
         # Na 128, Cl 100: Na−Cl 28 (etki −10), mutlak Cl normal
         out = _analiz(ph=7.28, pco2=30, na=128, cl=100, lactate=1.0, albumin_gl=42.0)
-        assert "SID↓ + göreceli Cl⁻ fazlalığı" in [n.condition for n in out.cds_notes]
+        klor = [n for n in out.cds_notes if n.category == "hiperkloremi"]
+        assert klor and any("sodyuma göre göreceli fazla" in s for s in klor[0].lines)
 
     def test_buyuk_be_de_anlamli_bilesen_kaybolmaz(self):
         # Ağır ölçülmemiş anyon asidozu (BE ≈ −25) + hipoalbüminemi: albümin +2.5 mEq/L, BE'nin %10'undan

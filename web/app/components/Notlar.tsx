@@ -1,28 +1,20 @@
-import type { NotGrubu } from "../lib/sonuc";
+import type { NotBlogu } from "../lib/sonuc";
 import styles from "./Notlar.module.css";
 
-export default function Notlar({ gruplar }: { gruplar: NotGrubu[] }) {
+export default function Notlar({ notlar }: { notlar: NotBlogu[] }) {
   return (
     <section aria-labelledby="notlar-baslik">
       <h2 id="notlar-baslik" className={styles.h2}>
         Notlar
       </h2>
       <div className={styles.notlar}>
-        {gruplar.map((g) => (
-          <div key={g.etiket} className={styles.not}>
-            <span className={styles.etiket}>{g.etiket}</span>
+        {notlar.map((n) => (
+          <div key={n.kimlik} className={styles.not}>
+            <span className={styles.etiket}>{n.etiket}</span>
             <div className={styles.maddeler}>
-              {g.maddeler.map((m, i) => (
-                // Aynı metinli iki not olabilir; anahtar sırayı da içerir
-                <p key={`${i}-${m.metin}`}>
-                  {m.metin}
-                  {m.mekanizmalar.length > 0 && (
-                    <>
-                      {" "}
-                      <span className={styles.mekanizmalar}>Olası mekanizmalar: {m.mekanizmalar.join(", ")}.</span>
-                    </>
-                  )}
-                </p>
+              <p className={styles.ana}>{n.metin}</p>
+              {n.satirlar.map((s) => (
+                <p key={s}>{s}</p>
               ))}
             </div>
           </div>

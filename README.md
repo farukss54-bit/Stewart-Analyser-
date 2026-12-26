@@ -46,7 +46,7 @@ Beyond classical acid-base analysis (Henderson-Hasselbalch, anion gap), this too
 - 📈 **SID Table** — 3-tier SID (simple / basic / full)
 - 🧮 **Contribution Breakdown** — Each mechanism's mEq/L and % contribution to BE
 - 📉 **Visualizations** — Gamblegram, contribution bar chart, SID waterfall, pH gauge
-- 💡 **Interpretation Notes** — Categorized (A/B/C) physiology-based interpretation notes (educational; not a diagnostic or clinical decision tool)
+- 💡 **Interpretation Notes** — Severity-graded possible causes, discriminating tests and interpretation pitfalls (educational; not a diagnostic or clinical decision tool)
 - ⚖️ **Classic Comparison** — Differences between Stewart and classical approaches
 
 ---
@@ -143,11 +143,13 @@ pytest --cov=. --cov-report=html
 ├── scripts/            # dev.ps1 (start API + web), export_openapi.py
 ├── tests/
 │   ├── test_api.py, test_api_batch.py  # HTTP API tests (golden tests against core)
+│   ├── test_app_anyon_acigi.py   # Streamlit quick-mode anion gap (AppTest)
 │   ├── test_app_bd.py            # Streamlit BD-box behaviour (AppTest)
 │   ├── test_app_ileri_alanlar.py # Streamlit advanced-mode optional fields (AppTest)
 │   ├── test_birimler.py          # Phosphate/Mg mg/dL conversion
 │   ├── test_cds_differential.py  # CDS differential module tests
 │   ├── test_cds_esikleri.py      # Note thresholds and masking
+│   ├── test_cds_notlari.py       # Interpretation notes (patient examples)
 │   ├── test_core.py              # Unit tests
 │   ├── test_giris_guvenligi.py   # Input and CSV safety (BD sign, suspicious columns)
 │   ├── test_headline.py          # Headline sentence

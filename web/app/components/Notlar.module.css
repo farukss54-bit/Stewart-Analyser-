@@ -13,7 +13,7 @@
 
 .not {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-columns: 176px minmax(0, 1fr);
   align-items: baseline;
   gap: 16px;
   max-width: 78ch;
@@ -35,8 +35,8 @@
   gap: 8px;
 }
 
-.mekanizmalar {
-  color: var(--muted);
+.ana {
+  font-weight: 700;
 }
 
 @media (max-width: 900px) {

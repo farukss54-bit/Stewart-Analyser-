@@ -2,14 +2,16 @@
 # Klinik denetim Adım 5: CDS eşikleri ve maskeleme metinleri (K9, Cl/Na, K12).
 #
 # Faruk'un klinik kararları:
-# - Na−Cl notu: < 36 ve > 40 (normal 38 ± 2; Story DA ve ark. Br J Anaesth 2004, PMID 14665553:
-#   "sodium-chloride effect = [Na+]-[Cl-]-38"; ±2 uygulamanın anlamlılık eşiği).
-# - Cl/Na notu: > 0.79.
+# - Na−Cl etkisi normal 38'e göre hesaplanır (Story DA ve ark. Br J Anaesth 2004, PMID 14665553:
+#   "sodium-chloride effect = [Na+]-[Cl-]-38"); klor notu yalnız BE bozukluğu da gösteriyorsa çıkar.
+#   Eski "Na−Cl < 36 / > 40" ve "Cl/Na > 0.79" notları kaldırıldı (Faruk, 2026-12-26).
 # - "Karşıt etkiler" ve "albümin maskeleme" mesajları yalnız anlamlı (≥ 2 mEq/L) etkilerde.
-# - BE normalken karşıt yönde en az iki anlamlı ölçülen bileşen varsa başlık "Normal" demez.
+# - BE normalken karşıt yönde en az iki anlamlı ölçülen bileşen varsa başlık "Normal asit-baz dengesi" demez.
 
 import io
 import contextlib
+
+import pytest
 
 from core import StewartInput, analyze_stewart
 
@@ -21,33 +23,33 @@ def _analiz(**degerler):
 
 
 def _cds(out):
-    return [n.condition for n in out.cds_notes]
+    return [n.category for n in out.cds_notes]
 
 
 class TestNaClEsigi:
     def test_na_cl_37_not_cikarmaz(self):
         out = _analiz(ph=7.40, pco2=40, na=140, cl=103, lactate=1.0, albumin_gl=42.0)
-        assert not any(c.startswith(("Na−Cl", "SID <", "SID >")) for c in _cds(out))
+        assert _cds(out) == []
 
     def test_na_cl_35_dusuk_notu(self):
         out = _analiz(ph=7.36, pco2=38, na=140, cl=105, lactate=1.0, albumin_gl=42.0)
-        assert "Na−Cl < 36 mmol/L" in _cds(out)
+        assert "hiperkloremi" in _cds(out)
 
     def test_na_cl_42_yuksek_notu(self):
         out = _analiz(ph=7.44, pco2=42, na=140, cl=98, lactate=1.0, albumin_gl=42.0)
-        assert "Na−Cl > 40 mmol/L" in _cds(out)
+        assert "metabolik_alkaloz" in _cds(out)
 
 
 class TestClNaOrani:
     def test_normal_oran_not_cikarmaz(self):
         # 106 / 140 = 0.757
         out = _analiz(ph=7.40, pco2=40, na=140, cl=106, lactate=1.0, albumin_gl=42.0)
-        assert not any(c.startswith("Cl") for c in _cds(out))
+        assert _cds(out) == []
 
     def test_yuksek_oran_notu(self):
         # 112 / 140 = 0.80
         out = _analiz(ph=7.30, pco2=33, na=140, cl=112, lactate=1.0, albumin_gl=42.0)
-        assert "Cl⁻/Na⁺ > 0.79" in _cds(out)
+        assert "hiperkloremi" in _cds(out)
 
 
 class TestMaskelemeMesajlari:
@@ -74,9 +76,10 @@ class TestMaskelemeMesajlari:
 class TestMaskelenmisBaslik:
     def test_karsit_bilesenler_varken_baslik_normal_demez(self):
         out = _analiz(ph=7.40, pco2=40, na=140, cl=110, lactate=1.0, albumin_gl=20.0)
-        baslik = out.headline.dominant_mechanism
-        assert baslik.startswith("BE normal görünüyor")
-        assert "−8.0" in baslik and "+5.5" in baslik
+        assert out.headline.dominant_mechanism == "Belirgin asit-baz bozukluğu yok"
+        # Karşıt etkiler başlıktan indi, mekanizma listesinde görünmeye devam eder
+        assert {m.identifier: m.effect_meq for m in out.mechanism_analysis.all_mechanisms} == {
+            "sid": pytest.approx(-8.0), "albumin": pytest.approx(5.5, abs=0.05)}
 
     def test_gercekten_normalde_baslik_normal(self):
         out = _analiz(ph=7.40, pco2=40, na=140, cl=102, lactate=0.8, albumin_gl=42.0)

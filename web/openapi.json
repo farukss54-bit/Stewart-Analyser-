@@ -633,19 +633,12 @@
             "type": "string",
             "title": "Note"
           },
-          "mechanisms": {
+          "lines": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Mechanisms"
-          },
-          "references": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "References"
+            "title": "Lines"
           }
         },
         "type": "object",

@@ -46,7 +46,7 @@ Klasik asit-baz analizinin (Henderson-Hasselbalch, anyon gap) ötesinde, **güç
 - 📈 **SID Tablosu** — 3 katmanlı SID (simple / basic / full)
 - 🧮 **Katkı Ayrıştırma** — Her mekanizmanın BE'ye mEq/L ve % katkısı
 - 📉 **Grafikler** — Gamblegram, katkı bar grafiği, SID waterfall, pH gauge
-- 💡 **Yorum Notları** — Kategorili (A/B/C), fizyolojiye dayalı yorum notları (eğitim amaçlı; tanı ya da klinik karar aracı değildir)
+- 💡 **Yorum Notları** — Şiddete göre kademeli olası nedenler, ayırt ettiren tetkikler ve yorum tuzakları (eğitim amaçlı; tanı ya da klinik karar aracı değildir)
 - ⚖️ **Klasik Karşılaştırma** — Stewart vs. klasik yaklaşım farkları
 
 ---
@@ -143,11 +143,13 @@ pytest --cov=. --cov-report=html
 ├── scripts/            # dev.ps1 (API + web birlikte), export_openapi.py
 ├── tests/
 │   ├── test_api.py, test_api_batch.py  # HTTP API testleri (çekirdekle altın testler)
+│   ├── test_app_anyon_acigi.py   # Streamlit hızlı modda anyon açığı (AppTest)
 │   ├── test_app_bd.py            # Streamlit BD kutusu davranışı (AppTest)
 │   ├── test_app_ileri_alanlar.py # Streamlit gelişmiş mod isteğe bağlı alanları (AppTest)
 │   ├── test_birimler.py          # Fosfat/Mg mg/dL çevrimi
 │   ├── test_cds_differential.py  # CDS diferansiyel modül testleri
 │   ├── test_cds_esikleri.py      # Not eşikleri ve maskeleme
+│   ├── test_cds_notlari.py       # Yorum notları (hasta örnekleriyle)
 │   ├── test_core.py              # Birim testleri
 │   ├── test_giris_guvenligi.py   # Giriş ve CSV güvenliği (BD işareti, şüpheli kolonlar)
 │   ├── test_headline.py          # Başlık cümlesi

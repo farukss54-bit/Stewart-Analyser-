@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # === CORE IMPORTS ===
 from core import (
-    StewartInput, analyze_stewart, output_to_dict, dict_to_input,
+    StewartInput, analyze_stewart, classify_anion_gap, output_to_dict, dict_to_input,
     calculate_hco3, calculate_be, interpret_sid_direction,
     normalize_input
 )
@@ -449,6 +449,11 @@ elif mod == "Hızlı (Klinik)":
         st.subheader("🔍 SID Değerleri")
         render_sid_table(out, interpret_sid_direction)
         
+        # Anyon açığı hızlı modda yalnız yüksekse görünür (Faruk, 2026-12-26)
+        if any(classify_anion_gap(ag) == "high"
+               for ag in (out.anion_gap, out.anion_gap_corrected) if ag is not None):
+            render_anion_gap(out)
+
         # Compensation
         render_compensation(out)
         

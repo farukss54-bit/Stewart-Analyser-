@@ -7,7 +7,8 @@ import {
   klasikKarsilastirma,
   mekanizmaSatirlari,
   normalMetni,
-  notGruplari,
+  anyonAcigiYuksek,
+  notBloklari,
   ozetSatirlari,
   toplamEtki,
   uyarilar,
@@ -110,14 +111,14 @@ describe("mekanizmaSatirlari", () => {
         residual_effect: 4.2,
         mechanism_analysis: {
           total_metabolic_effect: -8,
-          all_mechanisms: [mekanizma("unmeasured", 4.2, "significant", "Ölçülmemiş katyon aracılı etki")],
+          all_mechanisms: [mekanizma("unmeasured", 4.2, "significant", "Kalan etki (laboratuvar ve hesap farkından kaynaklanabilir)")],
         },
       }),
       ESIK,
     );
     expect(s.find((x) => x.kimlik === "residual")).toMatchObject({
       etiket: "Anlamlı",
-      metin: "Ölçülmemiş katyon aracılı etki",
+      metin: "Kalan etki (laboratuvar ve hesap farkından kaynaklanabilir)",
     });
   });
 
@@ -233,26 +234,29 @@ describe("yuzde ve normalMetni", () => {
   });
 });
 
-describe("notGruplari", () => {
-  const notlar = [
-    { category: "C", condition: "", note: "olası", mechanisms: ["X", "Y"], references: [] },
-    { category: "A", condition: "", note: "birinci", mechanisms: [], references: [] },
-    { category: "A", condition: "", note: "ikinci", mechanisms: [], references: [] },
-    { category: "B", condition: "", note: "maske", mechanisms: [], references: [] },
-  ];
-
-  it("A/B/C'yi tasarımdaki adlarla ve bu sırayla gruplar", () => {
-    const g = notGruplari(notlar);
-    expect(g.map((x) => x.etiket)).toEqual(["Mekanizma", "Maskelenme", "Olası nedenler"]);
-    expect(g[0].maddeler.map((m) => m.metin)).toEqual(["birinci", "ikinci"]);
-    expect(g[2].maddeler[0].mekanizmalar).toEqual(["X", "Y"]);
+describe("notBloklari", () => {
+  it("çekirdeğin notlarını sırasıyla ve aynen aktarır", () => {
+    const notlar = [
+      { category: "laktat", condition: "Laktat", note: "Laktat hafif yüksek (3 mmol/L).", lines: ["a", "b"] },
+      { category: "hiperkloremi", condition: "Hiperkloremi", note: "Klor", lines: [] },
+    ];
+    expect(notBloklari(notlar)).toEqual([
+      { kimlik: "laktat", etiket: "Laktat", metin: "Laktat hafif yüksek (3 mmol/L).", satirlar: ["a", "b"] },
+      { kimlik: "hiperkloremi", etiket: "Hiperkloremi", metin: "Klor", satirlar: [] },
+    ]);
+    expect(notBloklari([])).toEqual([]);
   });
+});
 
-  it("not yoksa boş liste; bilinmeyen kategori 'Diğer' olur", () => {
-    expect(notGruplari([])).toEqual([]);
-    expect(notGruplari([{ category: "Z", condition: "", note: "n", mechanisms: [], references: [] }])[0].etiket).toBe(
-      "Diğer",
-    );
+describe("anyonAcigiYuksek (hızlı modda bölümün görünmesi)", () => {
+  it.each([
+    [14.9, null, false],
+    [15, null, true],
+    [11, 14.9, false],
+    [11.2, 17.2, true],
+    [16, 13, true],
+  ])("ölçülen %s, düzeltilmiş %s → %s", (olculen, duzeltilmis, beklenen) => {
+    expect(anyonAcigiYuksek(sonuc({ anion_gap: olculen, anion_gap_corrected: duzeltilmis }), 15)).toBe(beklenen);
   });
 });
 

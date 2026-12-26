@@ -60,7 +60,7 @@ Streamlit uygulamasının kaynak dosyaları proje kökündedir (flat yapı). Rea
 └── .devcontainer/devcontainer.json  # VS Code / Codespaces yapılandırması
 ```
 
-`tests/` altına ayrıca `test_api.py`, `test_api_batch.py` (API; çekirdekle altın testler), `test_services.py`, `test_app_bd.py` ve `test_app_ileri_alanlar.py` (Streamlit, `AppTest`) ile klinik denetim testleri eklenmiştir: `test_primer_bozukluk.py`, `test_kompanzasyon_formulleri.py`, `test_sig_yorumu.py`, `test_cds_esikleri.py`, `test_headline.py`, `test_klinik_dil.py`, `test_birimler.py`, `test_giris_guvenligi.py`.
+`tests/` altına ayrıca `test_api.py`, `test_api_batch.py` (API; çekirdekle altın testler), `test_services.py`, `test_app_bd.py` ve `test_app_ileri_alanlar.py` (Streamlit, `AppTest`) ile klinik denetim testleri eklenmiştir: `test_primer_bozukluk.py`, `test_kompanzasyon_formulleri.py`, `test_sig_yorumu.py`, `test_cds_esikleri.py`, `test_cds_notlari.py`, `test_app_anyon_acigi.py`, `test_headline.py`, `test_klinik_dil.py`, `test_birimler.py`, `test_giris_guvenligi.py`.
 
 ### Modül Sorumlulukları
 
@@ -205,14 +205,16 @@ Yeni bir veri yapısı eklerken `typing` modülünden `Optional`, `List`, `Dict`
 - Listeye yalnızca etkisi 2 mEq/L'den büyük olan mekanizmalar girer (`CLINICAL_SIGNIFICANCE_THRESHOLD`; laktat için `LACTATE_THRESHOLD`). BE büyükken yüzdesi 10'un altında kalan bir mekanizma da bu koşulu sağlıyorsa gösterilir.
 
 ### Koşullu SIG Yorumlaması (Kritik)
-`core.py`'deki `analyze_stewart()`, `analyze_mechanisms()` ve `generate_cds_notes()`'ta uygulanır.
+`core.py`'deki `analyze_stewart()` ve `analyze_mechanisms()`'ta uygulanır.
 
 SIG (Strong Ion Gap) gelişmiş modda sayı olarak her zaman gösterilir, ama **SADECE** şu koşullarda yorumlanır:
 - Panel tam: laktat, albümin, fosfat, K, iyonize Ca ve Mg girilmiş (`assess_sig_reliability()` → `reliable`)
 - BE < -2 (metabolik asidoz; `CLINICAL_SIGNIFICANCE_THRESHOLD`)
-- SIG yüksekliğine bağlı yorum notları için ayrıca: primer respiratuvar bozukluk yok
 
 Eksik panelde uyarı, eksik parametreyi ve SIG'in hangi yöne kaymış olabileceğini söyler (`SIG_MAY_BE_HIGH` / `SIG_MAY_BE_LOW`).
+
+### Yorum notları
+Metinler `constants.py` (`CDS_NOTES`), koşullar `core.py` (`generate_cds_notes()`) içindedir; her not Faruk'un onayıyla yazılmıştır. Notlar SIG'e değil "kalan" anyon açığına dayanır: albümine göre düzeltilmiş anyon açığı − laktat (< 15 az, 15–20 orta, ≥ 20 belirgin). Laktat ayrı nottur (> 2, > 4, > 10 mmol/L). Klor ve alkaloz notları yalnız aynı yönde metabolik bozukluk varken ve primer solunumsal bozukluk yokken çıkar. Girilen BE pH ve pCO₂ ile uyuşmuyorsa BE'ye dayanan notlar yazılmaz.
 
 **Laktat yüksekliği SIG yorumunu engellemez:** SIG ve kalan etki laktattan zaten arındırılmıştır.
 

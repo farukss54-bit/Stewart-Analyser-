@@ -330,10 +330,8 @@ export interface components {
             condition: string;
             /** Note */
             note: string;
-            /** Mechanisms */
-            mechanisms?: string[];
-            /** References */
-            references?: string[];
+            /** Lines */
+            lines?: string[];
         };
         /** Case */
         Case: {

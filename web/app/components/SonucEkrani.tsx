@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { AnalyzeRequest, Meta } from "../lib/api";
-import { klasikKarsilastirma, notGruplari, ozetSatirlari, uyarilar, type Sonuc } from "../lib/sonuc";
+import { anyonAcigiYuksek, klasikKarsilastirma, notBloklari, ozetSatirlari, uyarilar, type Sonuc } from "../lib/sonuc";
 import AnyonAcigi from "./AnyonAcigi";
 import ArteriyelNotu from "./ArteriyelNotu";
 import CsvIndir from "./CsvIndir";
@@ -30,7 +30,7 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
   }, []);
 
   const ozet = ozetSatirlari(sonuc);
-  const notlar = notGruplari(sonuc.cds_notes ?? []);
+  const notlar = notBloklari(sonuc.cds_notes ?? []);
   const uyari = uyarilar(sonuc);
   const klasik = klasikKarsilastirma(sonuc);
   const desenNotu = sonuc.headline?.pattern_note;
@@ -55,19 +55,19 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
       </section>
 
       <TemelDegerler istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} />
-      {/* SID katmanları, SIG ve anyon açığı yalnızca gelişmiş modda gösterilir */}
+      {/* SID katmanları ve SIG yalnızca gelişmiş modda; anyon açığı hızlı modda da, ama yalnız yüksekse */}
       {istek.mode === "advanced" && (
-        <>
-          <SidBolumu istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} onAlanaGit={onAlanaGit} />
-          <AnyonAcigi sonuc={sonuc} esik={meta.anion_gap_screening_threshold} />
-        </>
+        <SidBolumu istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} onAlanaGit={onAlanaGit} />
+      )}
+      {(istek.mode === "advanced" || anyonAcigiYuksek(sonuc, meta.anion_gap_screening_threshold)) && (
+        <AnyonAcigi sonuc={sonuc} esik={meta.anion_gap_screening_threshold} />
       )}
       <MekanizmaListesi
         sonuc={sonuc}
         esik={meta.clinical_significance_threshold}
         gelismis={istek.mode === "advanced"}
       />
-      {notlar.length > 0 && <Notlar gruplar={notlar} />}
+      {notlar.length > 0 && <Notlar notlar={notlar} />}
       <Grafikler istek={istek} sonuc={sonuc} meta={meta} />
       {klasik && <KlasikKarsilastirma karsilastirma={klasik} />}
 

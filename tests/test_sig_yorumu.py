@@ -33,13 +33,13 @@ class TestLaktatSigiSusturmaz:
         # Ketoasidoz + laktat 4: kalan −16.7, laktat −4.0
         out = _analiz(ph=7.10, pco2=22, na=138, cl=100, lactate=4.0, **TAM)
         assert _mekanizmalar(out)[:2] == ["unmeasured", "lactate"]
-        assert any(n.condition.startswith("SIG >") for n in out.cds_notes)
+        assert {"laktat", "olculmemis_anyon"} <= {n.category for n in out.cds_notes}
 
     def test_laktat_buyukse_once_laktat_sonra_olculmemis_anyon(self):
         # Laktat 10 + gizli anyon: laktat −10, kalan ≈ −6
         out = _analiz(ph=7.15, pco2=25, na=140, cl=104, lactate=10.0, **TAM)
         assert _mekanizmalar(out)[:2] == ["lactate", "unmeasured"]
-        assert any(n.condition.startswith("SIG >") for n in out.cds_notes)
+        assert {"laktat", "olculmemis_anyon"} <= {n.category for n in out.cds_notes}
 
 
 class TestSigYalnizMetabolikAsidozdaYorumlanir:
@@ -48,7 +48,7 @@ class TestSigYalnizMetabolikAsidozdaYorumlanir:
         out = _analiz(ph=7.40, pco2=40, na=140, cl=106, lactate=1.0, **TAM)
         assert out.sig is not None and out.sig > 2
         assert "anyon" not in out.sig_interpretation.lower()
-        assert not any("SIG" in n.condition for n in out.cds_notes)
+        assert out.cds_notes == []
         assert "AG normal ama SIG yüksek" not in out.classic_comparison.missed_by_classic
         assert "hagma" not in out.disorder_components
         assert not any(i.startswith("SIG") for i in out.interpretations)
@@ -86,10 +86,11 @@ class TestEksikVeri:
         assert any("fosfat" in w and "yüksek çıkabilir" in w for w in out.warnings)
 
     def test_eksik_veride_metabolik_asidozda_bile_sig_notu_cikmaz(self):
-        # BE belirgin negatif ama Ca/Mg girilmedi: SIG sayısı var, kategorik yorum ve CDS notu yok
+        # BE belirgin negatif ama Ca/Mg girilmedi: SIG sayısı var, kategorik yorum yok. Ölçülmemiş anyon
+        # notu SIG'e değil anyon açığına dayandığı için çıkabilir ama SIG'den söz etmez
         out = _analiz(ph=7.20, pco2=30, na=140, cl=105, lactate=1.0, k=4.0, po4=1.0, albumin_gl=42.0)
         assert out.sig is not None
-        assert not any(n.condition.startswith("SIG >") for n in out.cds_notes)
+        assert not any("SIG" in s for n in out.cds_notes for s in (n.condition, n.note, *n.lines))
 
 
 class TestSigKategorikMetinleri:

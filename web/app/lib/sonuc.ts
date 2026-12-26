@@ -203,34 +203,18 @@ export function normalMetni(aralik: { low: number; high: number }): string {
 // Notlar
 // ---------------------------------------------------------------------------
 
-export interface NotMaddesi {
-  metin: string;
-  /** Yalnızca "Olası nedenler" notlarında: çekirdeğin saydığı olası mekanizmalar */
-  mekanizmalar: string[];
-}
-
-export interface NotGrubu {
+export interface NotBlogu {
+  kimlik: string;
   etiket: string;
-  maddeler: NotMaddesi[];
+  /** Ana cümle */
+  metin: string;
+  /** Olası nedenler, ayırt ettiren tetkikler ve uyarılar */
+  satirlar: string[];
 }
 
-// Çekirdekteki A/B/C kategorilerinin arayüzdeki adları
-const NOT_ADLARI: Record<string, string> = {
-  A: "Mekanizma",
-  B: "Maskelenme",
-  C: "Olası nedenler",
-};
-
-export function notGruplari(notlar: KlinikNot[]): NotGrubu[] {
-  const gruplar = new Map<string, NotMaddesi[]>();
-  for (const n of notlar) {
-    const etiket = NOT_ADLARI[n.category] ?? "Diğer";
-    const liste = gruplar.get(etiket) ?? [];
-    liste.push({ metin: n.note, mekanizmalar: n.mechanisms ?? [] });
-    gruplar.set(etiket, liste);
-  }
-  const sira = [...Object.values(NOT_ADLARI), "Diğer"];
-  return sira.filter((e) => gruplar.has(e)).map((e) => ({ etiket: e, maddeler: gruplar.get(e)! }));
+/** Yorum notları çekirdekten hazır metin ve sırayla gelir; arayüz klinik cümle kurmaz. */
+export function notBloklari(notlar: KlinikNot[]): NotBlogu[] {
+  return notlar.map((n) => ({ kimlik: n.category, etiket: n.condition, metin: n.note, satirlar: n.lines ?? [] }));
 }
 
 // ---------------------------------------------------------------------------
@@ -460,6 +444,12 @@ export function anyonAcigi(
     olcek: { min: 0, max: Math.max(30, Math.ceil((Math.max(...noktalar) + 3) / 5) * 5) },
     metin: anyonAcigiMetni(olculen, duzeltilmis, esik),
   };
+}
+
+/** Ölçülen ya da düzeltilmiş anyon açığı yüksek mi? Hızlı modda bölüm yalnızca o zaman gösterilir. */
+export function anyonAcigiYuksek(sonuc: Sonuc, esik: number): boolean {
+  const { olculen, duzeltilmis } = anyonAcigi(sonuc, esik);
+  return olculen >= esik || (duzeltilmis !== null && duzeltilmis >= esik);
 }
 
 /** Eşik değeri de yüksek sayılır: core.classify_anion_gap ve kaynağı (PMID 38478728) "≥ 15" der */
