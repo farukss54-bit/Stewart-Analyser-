@@ -164,12 +164,23 @@ class TestAnionGapTextsMatchThresholds:
         from core import classify_anion_gap
         out, _ = analyze_stewart(_case_input("nacl_infusion"), "advanced")
         assert "Normal anyon gap" in SAMPLE_CASES["nacl_infusion"]["teaching_point"]
-        assert classify_anion_gap(out.anion_gap) == "normal"
+        assert classify_anion_gap(out.anion_gap) == "not_high"
+
+    def test_healthy_person_is_not_flagged(self):
+        """Na-Cl 38 normaliyle beklenen AG ~13.5; sağlıklı kişide AG için uyarı simgesi çıkmaz."""
+        from ui_components import _get_anion_gap_status
+        out, _ = analyze_stewart(_case_input("normal"), "advanced")
+        assert out.anion_gap == 13.5
+        simge, metin = _get_anion_gap_status(out.anion_gap)
+        assert simge == "🟢" and "Yüksek değil" in metin
+        assert _get_anion_gap_status(15.0)[1].startswith("Yüksek (")
 
     def test_ag_help_text_uses_applied_thresholds(self):
-        from constants import PARAM_DEFINITIONS, AG_NORMAL_HIGH, AG_HIGH_THRESHOLD
+        from constants import PARAM_DEFINITIONS, AG_HIGH_THRESHOLD
         for anahtar in ("anion_gap", "anion_gap_corrected"):
             tanim = PARAM_DEFINITIONS[anahtar]
-            assert f"≤ {AG_NORMAL_HIGH:g}" in tanim["long"] and f"≥ {AG_HIGH_THRESHOLD:g}" in tanim["long"]
-            assert f"≤ {AG_NORMAL_HIGH:g}" in tanim["normal"]
+            assert f"≥ {AG_HIGH_THRESHOLD:g}" in tanim["long"]
+            assert f"< {AG_HIGH_THRESHOLD:g}" in tanim["normal"]
+            assert "laboratuvara" in tanim["long"]
+            assert "sınırda" not in tanim["long"] and "sınırda" not in tanim["normal"]
             assert "8–12" not in tanim["long"] and "8-12" not in tanim["normal"]

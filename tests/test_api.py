@@ -99,7 +99,8 @@ class TestHealthAndMeta:
         ranges = body["reference_ranges"]
         for ad, normal in (("sid_simple", SID_NORMAL_SIMPLE), ("sid_basic", SID_NORMAL_BASIC), ("sid_full", SID_NORMAL_FULL)):
             assert ranges[ad] == {"low": normal - SID_NORMAL_RANGE, "high": normal + SID_NORMAL_RANGE}
-        assert ranges["anion_gap"] == {"low": 3.0, "high": 11.0}
+        # Anyon açığı için normal bant yok: tek eşik kullanılır, normal aralık laboratuvara göre değişir
+        assert "anion_gap" not in ranges
 
     def test_openapi_schema_is_typed(self):
         """Tip üretimi için şema alan tiplerini taşımalı (düz dict olmamalı)."""

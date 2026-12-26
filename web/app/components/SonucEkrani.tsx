@@ -57,11 +57,7 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
       {istek.mode === "advanced" && (
         <>
           <SidBolumu istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} onAlanaGit={onAlanaGit} />
-          <AnyonAcigi
-            sonuc={sonuc}
-            normal={meta.reference_ranges.anion_gap}
-            esik={meta.anion_gap_screening_threshold}
-          />
+          <AnyonAcigi sonuc={sonuc} esik={meta.anion_gap_screening_threshold} />
         </>
       )}
       <MekanizmaListesi

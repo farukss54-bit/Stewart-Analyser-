@@ -33,7 +33,6 @@ from api.schemas import (
 )
 from constants import (
     AG_HIGH_THRESHOLD,
-    AG_NORMAL_HIGH,
     ALBUMIN_MAX_GDL,
     ALBUMIN_MAX_GL,
     ALBUMIN_MIN_GDL,
@@ -85,14 +84,13 @@ HCO3_REFERENCE_RANGE = (22.0, 26.0)
 BE_REFERENCE_RANGE = (-CLINICAL_SIGNIFICANCE_THRESHOLD, CLINICAL_SIGNIFICANCE_THRESHOLD)
 
 # Gelişmiş modun SID merdiveninde her katmanın normal değeri çizilir (constants.py'deki normal
-# değer ± SID_NORMAL_RANGE). Anyon açığının alt normal sınırı constants.py'de yoktur; AG_NORMAL_HIGH
-# yorumundaki "3-11" aralığının alt ucu burada tutulur.
+# değer ± SID_NORMAL_RANGE). Anyon açığı için normal bant verilmez: tek eşik (AG_HIGH_THRESHOLD)
+# kullanılır, normal aralık laboratuvara göre değişir.
 SID_REFERENCE_RANGES = {
     "sid_simple": SID_NORMAL_SIMPLE,
     "sid_basic": SID_NORMAL_BASIC,
     "sid_full": SID_NORMAL_FULL,
 }
-ANION_GAP_REFERENCE_RANGE = (3.0, AG_NORMAL_HIGH)
 
 
 def _read_version() -> str:
@@ -135,7 +133,6 @@ def meta() -> MetaResponse:
         **REFERENCE_RANGES,
         "hco3": HCO3_REFERENCE_RANGE,
         "be": BE_REFERENCE_RANGE,
-        "anion_gap": ANION_GAP_REFERENCE_RANGE,
         **{ad: (normal - SID_NORMAL_RANGE, normal + SID_NORMAL_RANGE) for ad, normal in SID_REFERENCE_RANGES.items()},
     }
     reference_ranges = {name: ReferenceRange(low=lo, high=hi) for name, (lo, hi) in ranges.items()}

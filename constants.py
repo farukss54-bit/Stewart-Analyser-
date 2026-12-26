@@ -258,19 +258,18 @@ CL_NA_RATIO_THRESHOLD = 0.79  # Bu üstü hiperkloremik patern (normal aralığ�
 # =============================================================================
 # Referans: [BEREND-2014]
 # AG = Na - (Cl + HCO3)
-# Normal: ≤ AG_NORMAL_HIGH (11), sınırda 11–15, yüksek ≥ AG_HIGH_THRESHOLD (15); yardım metinleri bu sabitlerden okunur
+# Tek eşik: ≥ AG_HIGH_THRESHOLD (15) yüksek, altı "yüksek değil"; yardım metinleri bu sabitten okunur
 # Düzeltilmiş AG = AG + 2.5 × (4.2 - Albümin_g/dL)
 
-AG_NORMAL = 12.0           # [LEGACY] UI'da kullanılmıyor; yeni eşikler AG_NORMAL_HIGH/AG_HIGH_THRESHOLD
+AG_NORMAL = 12.0           # [LEGACY] UI'da kullanılmıyor; uygulanan eşik AG_HIGH_THRESHOLD
 AG_THRESHOLD = 2.0         # Klinik anlamlılık toleransı
 
-# Citable AG eşikleri
-# Modern ISE üst normal sınırı ~11; HAGMA tarama eşiği ≥15
-AG_NORMAL_HIGH = 11.0      # Modern ISE üst normal sınır (aralık 3-11/5-12)
-                           # Ref: Sadjadi 2013 (PMID 23776389)
+# Tek AG eşiği (Faruk'un klinik kararı, 2026-12-26). Eski "normal ≤ 11, 11–15 sınırda" kademesi kaldırıldı:
+# Na−Cl normali 38 iken beklenen AG ≈ 13.5 (38 − HCO3 24.5) olduğundan sağlıklı kişi "sınırda" görünüyordu.
+# AG'nin normal aralığı laboratuvara ve cihaza göre değişir (Sadjadi 2013, PMID 23776389: tek merkezde 3–11);
+# bu yüzden sabit bir normal üst sınır yazılmaz.
 AG_HIGH_THRESHOLD = 15.0   # HAGMA tarama eşiği (yüksek duyarlılık)
                            # Ref: Singapore Med J 2026 (PMID 38478728)
-# 11 < AG < 15 = klinik sınır/gri bölge; albümin düzeltmesi + bağlam gerekir
 
 # =============================================================================
 # ⚖️ KLİNİK ANLAMLILIK EŞİĞİ
@@ -864,7 +863,7 @@ Klasik yaklaşımla ölçülen anyon–katyon farkı.
 
 **Formül:** AG = Na − (Cl + HCO3)
 
-**Normal:** ≤ {AG_NORMAL_HIGH:g} mmol/L (iyon seçici elektrot; Sadjadi 2013). {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g} arası sınırda, ≥ {AG_HIGH_THRESHOLD:g} yüksek.
+**Yüksek:** ≥ {AG_HIGH_THRESHOLD:g} mmol/L (tarama eşiği). Normal aralık laboratuvara ve cihaza göre değişir; kendi laboratuvarınızın aralığına bakın.
 
 **Yüksekse:**
 • Laktat, keton, toksin gibi asit yükleri
@@ -872,7 +871,7 @@ Klasik yaklaşımla ölçülen anyon–katyon farkı.
 
 **Normal/Düşükse:**
 • Asidoz yok veya hiperkloremik asidoz (NAGMA) olabilir""",
-        "normal": f"≤ {AG_NORMAL_HIGH:g} mmol/L (sınırda {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g}, yüksek ≥ {AG_HIGH_THRESHOLD:g})"
+        "normal": f"< {AG_HIGH_THRESHOLD:g} mmol/L yüksek değil (normal aralık laboratuvara göre değişir)"
     },
     
     "anion_gap_corrected": {
@@ -885,7 +884,7 @@ Albümin düzeyi dikkate alınarak hesaplanan AG.
 
 ⚠️ Normal albümin 4.2 g/dL alınır; laboratuvarınızın normali farklıysa sonuç ≈ ±1 mmol/L kayabilir (Figge 1998).
 
-**Normal:** ≤ {AG_NORMAL_HIGH:g} mmol/L; {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g} arası sınırda, ≥ {AG_HIGH_THRESHOLD:g} yüksek (düzeltme albümini normale çektiği için AG ile aynı eşikler)
+**Yüksek:** ≥ {AG_HIGH_THRESHOLD:g} mmol/L (düzeltme albümini normale çektiği için AG ile aynı eşik). Normal aralık laboratuvara ve cihaza göre değişir.
 
 **Yüksekse:**
 • Albümin düşüklüğüne rağmen gerçek AG artışı
@@ -893,7 +892,7 @@ Albümin düzeyi dikkate alınarak hesaplanan AG.
 
 **Ham AG normal, düzeltilmiş AG yüksekse:**
 • Hipoalbüminemi AG artışını maskelemiş olabilir""",
-        "normal": f"≤ {AG_NORMAL_HIGH:g} mmol/L (sınırda {AG_NORMAL_HIGH:g}–{AG_HIGH_THRESHOLD:g}, yüksek ≥ {AG_HIGH_THRESHOLD:g})"
+        "normal": f"< {AG_HIGH_THRESHOLD:g} mmol/L yüksek değil (normal aralık laboratuvara göre değişir)"
     },
     
     # === Bileşen Etkileri ===

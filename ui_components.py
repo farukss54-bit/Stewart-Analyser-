@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from constants import (
     SID_NORMAL_SIMPLE, SID_NORMAL_BASIC, SID_NORMAL_FULL,
-    PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES
+    PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES, AG_HIGH_THRESHOLD
 )
 from core import classify_anion_gap, CompensationStatus
 
@@ -434,17 +434,10 @@ def render_stewart_params(out, interpret_sig_func):
 
 
 def _get_anion_gap_status(value: float) -> Tuple[str, str]:
-    """Three-tier AG classification using citable thresholds.
-
-    Returns (icon, text).
-    """
-    level = classify_anion_gap(value)
-    if level == "normal":
-        return "🟢", "Normal"
-    elif level == "borderline":
-        return "🟡", "Sınırda — albümin düzeltmesi ve klinik bağlam önerilir"
-    else:
+    """AG durumu, tek eşikle (core.classify_anion_gap). Döner: (simge, metin)."""
+    if classify_anion_gap(value) == "high":
         return "🔴⬆", "Yüksek (HAGMA olası)"
+    return "🟢", f"Yüksek değil (< {AG_HIGH_THRESHOLD:g})"
 
 
 def render_anion_gap(out):
@@ -470,7 +463,7 @@ def render_anion_gap(out):
         with col_ag2:
             st.markdown(PARAM_DEFINITIONS["anion_gap_corrected"]["long"])
     
-    st.caption("Hipoalbüminemide düzeltilmiş AG daha güvenilirdir.")
+    st.caption("Hipoalbüminemide düzeltilmiş AG daha güvenilirdir. Normal aralık laboratuvara göre değişir.")
 
 
 def render_compensation(out):

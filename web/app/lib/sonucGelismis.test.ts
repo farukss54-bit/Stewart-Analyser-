@@ -164,10 +164,8 @@ describe("sidMerdiveni", () => {
 });
 
 describe("anyonAcigi", () => {
-  const NORMAL = { low: 3, high: 11 };
-
   it("ikisi de eşiğin üstündeyse düzeltmenin yönünü söyler", () => {
-    const a = anyonAcigi(TAM_VERI, NORMAL, 15);
+    const a = anyonAcigi(TAM_VERI, 15);
     expect([a.olculen, a.duzeltilmis]).toEqual([15.7, 18.2]);
     expect(a.metin).toBe(
       "İkisi de tarama eşiğinin (15) üstünde. Albümin düşük olduğu için düzeltilmiş değer ölçülenden büyük.",
@@ -176,24 +174,24 @@ describe("anyonAcigi", () => {
   });
 
   it("ölçülen eşiğin altında, düzeltilmiş üstündeyse bunu söyler", () => {
-    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 11.7, anion_gap_corrected: 16.7 } as Sonuc, NORMAL, 15);
+    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 11.7, anion_gap_corrected: 16.7 } as Sonuc, 15);
     expect(a.metin).toBe("Ölçülen değer tarama eşiğinin (15) altında; albümine göre düzeltilince eşiğin üstüne çıkıyor.");
   });
 
   it("ölçülen eşiğin üstünde, düzeltilmiş altındaysa bunu söyler", () => {
-    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 16, anion_gap_corrected: 13 } as Sonuc, NORMAL, 15);
+    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 16, anion_gap_corrected: 13 } as Sonuc, 15);
     expect(a.metin).toBe("Ölçülen değer tarama eşiğinin (15) üstünde; albümine göre düzeltilince eşiğin altına iniyor.");
   });
 
   it("ikisi de altındaysa ve albümin yüksekse düzeltmenin küçülttüğünü söyler", () => {
-    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 12, anion_gap_corrected: 10 } as Sonuc, NORMAL, 15);
+    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 12, anion_gap_corrected: 10 } as Sonuc, 15);
     expect(a.metin).toBe(
       "İkisi de tarama eşiğinin (15) altında. Albümin yüksek olduğu için düzeltilmiş değer ölçülenden küçük.",
     );
   });
 
   it("albümin girilmediyse düzeltilmiş değer yoktur ve nedeni yazılır", () => {
-    const a = anyonAcigi(BOS_VERI, NORMAL, 15);
+    const a = anyonAcigi(BOS_VERI, 15);
     expect(a.duzeltilmis).toBeNull();
     expect(a.metin).toBe(
       "Ölçülen değer tarama eşiğinin (15) üstünde. Albümin girilmediği için düzeltilmiş değer hesaplanamadı.",
@@ -201,12 +199,12 @@ describe("anyonAcigi", () => {
   });
 
   it("karşılaştırma ekranda yazılan değerle yapılır: 15.04 → 15.0 eşiğin üstünde sayılmaz", () => {
-    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 15.04, anion_gap_corrected: 15.04 } as Sonuc, NORMAL, 15);
+    const a = anyonAcigi({ ...TAM_VERI, anion_gap: 15.04, anion_gap_corrected: 15.04 } as Sonuc, 15);
     expect(a.metin).toContain("altında");
   });
 
   it("çok yüksek değerde ölçek genişler", () => {
-    expect(anyonAcigi({ ...TAM_VERI, anion_gap: 34, anion_gap_corrected: 40 } as Sonuc, NORMAL, 15).olcek.max).toBe(45);
+    expect(anyonAcigi({ ...TAM_VERI, anion_gap: 34, anion_gap_corrected: 40 } as Sonuc, 15).olcek.max).toBe(45);
   });
 });
 

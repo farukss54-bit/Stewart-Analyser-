@@ -94,11 +94,10 @@ class TestSIGInterpretation:
 
 class TestAnionGapClassification:
     def test_classify_anion_gap_tiers(self):
-        assert classify_anion_gap(8.0) == "normal"
-        assert classify_anion_gap(11.0) == "normal"      # ≤11 sınırı
-        assert classify_anion_gap(11.1) == "borderline"
-        assert classify_anion_gap(12.1) == "borderline"  # eski şikayet değeri
-        assert classify_anion_gap(14.9) == "borderline"
+        """Tek eşik (Faruk'un kararı, 2026-12-26): 15'in altı "yüksek değil", ≥ 15 yüksek; "sınırda" kademesi yok"""
+        assert classify_anion_gap(8.0) == "not_high"
+        assert classify_anion_gap(11.1) == "not_high"
+        assert classify_anion_gap(14.9) == "not_high"
         assert classify_anion_gap(15.0) == "high"        # ≥15 sınırı
         assert classify_anion_gap(20.0) == "high"
 

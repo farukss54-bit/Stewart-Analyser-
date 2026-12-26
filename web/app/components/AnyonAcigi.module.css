@@ -55,14 +55,6 @@
   background: var(--raised);
 }
 
-.bant {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 4px;
-  background: var(--band);
-}
-
 .kayma {
   position: absolute;
   top: 1px;

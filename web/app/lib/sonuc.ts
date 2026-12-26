@@ -433,7 +433,6 @@ export interface AnyonAcigiDegerleri {
   olculen: number;
   /** Albümin girilmediyse null */
   duzeltilmis: number | null;
-  normal: { low: number; high: number };
   esik: number;
   /** Çubuk ölçeği: en az 0–30 */
   olcek: { min: number; max: number };
@@ -446,7 +445,6 @@ export interface AnyonAcigiDegerleri {
  */
 export function anyonAcigi(
   sonuc: Sonuc,
-  normal: { low: number; high: number },
   esik: number,
 ): AnyonAcigiDegerleri {
   const olculen = Number((sonuc.anion_gap ?? 0).toFixed(1));
@@ -458,7 +456,6 @@ export function anyonAcigi(
   return {
     olculen,
     duzeltilmis,
-    normal,
     esik,
     olcek: { min: 0, max: Math.max(30, Math.ceil((Math.max(...noktalar) + 3) / 5) * 5) },
     metin: anyonAcigiMetni(olculen, duzeltilmis, esik),

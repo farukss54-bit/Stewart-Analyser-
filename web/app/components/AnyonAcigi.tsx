@@ -4,8 +4,6 @@ import styles from "./AnyonAcigi.module.css";
 
 interface Props {
   sonuc: Sonuc;
-  /** Normal bant (API'den); bilinmiyorsa bant çizilmez */
-  normal: { low: number; high: number } | undefined;
   /** Tarama eşiği (API'den) */
   esik: number;
 }
@@ -14,8 +12,8 @@ interface Props {
 const YAKINLIK_YUZDESI = 12;
 
 /** Ölçülen ve albümine göre düzeltilmiş anyon açığı, tarama eşiğiyle birlikte */
-export default function AnyonAcigi({ sonuc, normal, esik }: Props) {
-  const ag = anyonAcigi(sonuc, normal ?? { low: 0, high: 0 }, esik);
+export default function AnyonAcigi({ sonuc, esik }: Props) {
+  const ag = anyonAcigi(sonuc, esik);
   const konum = (deger: number) => yuzde(deger, ag.olcek);
   const { olculen, duzeltilmis } = ag;
   // İşaretler çubuğun %12'sinden yakınsa etiketler ayrı yönlere yaslanır
@@ -47,12 +45,6 @@ export default function AnyonAcigi({ sonuc, normal, esik }: Props) {
         </dl>
 
         <div className={styles.cubuk} aria-hidden="true">
-          {normal && (
-            <span
-              className={styles.bant}
-              style={{ left: `${konum(normal.low)}%`, width: `${konum(normal.high) - konum(normal.low)}%` }}
-            />
-          )}
           {duzeltilmis !== null && (
             <span
               className={styles.kayma}
@@ -83,7 +75,7 @@ export default function AnyonAcigi({ sonuc, normal, esik }: Props) {
           )}
         </div>
 
-        <p className={styles.metin}>{ag.metin}</p>
+        <p className={styles.metin}>{ag.metin} Normal aralık laboratuvara göre değişir.</p>
       </div>
     </section>
   );
