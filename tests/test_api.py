@@ -102,6 +102,12 @@ class TestHealthAndMeta:
         # Anyon açığı için normal bant yok: tek eşik kullanılır, normal aralık laboratuvara göre değişir
         assert "anion_gap" not in ranges
 
+    def test_meta_arteriyel_kan_notu(self):
+        """Web arayüzü arteriyel kan notunu API'den alır; metin tek yerde (constants) durur."""
+        from constants import UI_TEXTS
+
+        assert client.get("/api/meta").json()["arterial_notice"] == UI_TEXTS["arterial_notice"]
+
     def test_openapi_schema_is_typed(self):
         """Tip üretimi için şema alan tiplerini taşımalı (düz dict olmamalı)."""
         schemas = client.get("/openapi.json").json()["components"]["schemas"]

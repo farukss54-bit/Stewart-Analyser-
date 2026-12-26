@@ -58,6 +58,7 @@ from constants import (
     SID_NORMAL_FULL,
     SID_NORMAL_RANGE,
     SID_NORMAL_SIMPLE,
+    UI_TEXTS,
 )
 from core import (
     StewartInput,
@@ -143,6 +144,7 @@ def meta() -> MetaResponse:
         reference_ranges=reference_ranges,
         clinical_significance_threshold=CLINICAL_SIGNIFICANCE_THRESHOLD,
         anion_gap_screening_threshold=AG_HIGH_THRESHOLD,
+        arterial_notice=UI_TEXTS["arterial_notice"],
     )
 
 

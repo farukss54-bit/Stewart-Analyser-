@@ -53,6 +53,7 @@ class MetaResponse(BaseModel):
     reference_ranges: dict[str, ReferenceRange]
     clinical_significance_threshold: float
     anion_gap_screening_threshold: float
+    arterial_notice: str
 
 
 # === /api/analyze ===

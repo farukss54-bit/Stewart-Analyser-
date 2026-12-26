@@ -1170,6 +1170,10 @@
           "anion_gap_screening_threshold": {
             "type": "number",
             "title": "Anion Gap Screening Threshold"
+          },
+          "arterial_notice": {
+            "type": "string",
+            "title": "Arterial Notice"
           }
         },
         "type": "object",
@@ -1178,7 +1182,8 @@
           "limits",
           "reference_ranges",
           "clinical_significance_threshold",
-          "anion_gap_screening_threshold"
+          "anion_gap_screening_threshold",
+          "arterial_notice"
         ],
         "title": "MetaResponse"
       },

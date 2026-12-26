@@ -10,6 +10,7 @@ import {
   type Hatalar,
   type Mod,
 } from "../lib/form";
+import ArteriyelNotu from "./ArteriyelNotu";
 import dugme from "./Button.module.css";
 import styles from "./GirisPaneli.module.css";
 import SayiAlani from "./SayiAlani";
@@ -55,6 +56,7 @@ export default function GirisPaneli(p: Props) {
 
   return (
     <form className={`${styles.panel} ${p.analizYapildi ? styles.sonucVar : ""}`} aria-label="Girilen değerler" noValidate onSubmit={gonder}>
+      <ArteriyelNotu />
       {gruplar(p.mod).map((grup) => {
         const albuminGrubu = grup.alanlar.some((a) => a.ad === "albumin");
         const mineralGrubu = grup.alanlar.some((a) => a.ad === "mg" || a.ad === "po4");

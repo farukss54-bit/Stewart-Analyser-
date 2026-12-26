@@ -6,6 +6,7 @@ import { sayiYaz, simgesizMetin } from "../lib/bicim";
 import type { Mod } from "../lib/form";
 import { dosyaIndir } from "../lib/indir";
 import { apiModu, ORNEK_CSV, ORNEK_DOSYA_ADI, ozetCumlesi, satirNotlari, sonucDosyaAdi } from "../lib/toplu";
+import ArteriyelNotu from "./ArteriyelNotu";
 import dugme from "./Button.module.css";
 import styles from "./TopluAnaliz.module.css";
 
@@ -84,6 +85,7 @@ export default function TopluAnaliz({ mod }: { mod: Mod }) {
         isteğe bağlıdır. Mg ve fosfat mg/dL ise <code>mg_mgdl</code> ve <code>po4_mgdl</code> sütunlarını kullanın.
         Dosya virgülle ayrılmış ve UTF-8 olmalıdır. Analiz modu: {mod === "hizli" ? "Hızlı" : "Gelişmiş"}.
       </p>
+      <ArteriyelNotu />
 
       <div className={styles.eylemler}>
         <button type="button" className={dugme.ghost} onClick={() => dosyaIndir(new Blob([ORNEK_CSV], { type: CSV_TURU }), ORNEK_DOSYA_ADI)}>

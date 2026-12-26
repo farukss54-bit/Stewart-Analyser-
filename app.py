@@ -76,6 +76,7 @@ with st.expander("ℹ️ Bu araç hakkında", expanded=False):
 
 # Disclaimer
 st.caption(f"⚕️ {UI_TEXTS['disclaimer_short']}")
+st.info(UI_TEXTS["arterial_notice"])
 
 
 # =============================================================================
@@ -424,6 +425,7 @@ elif mod == "Hızlı (Klinik)":
         # Headline
         if out.headline:
             render_headline(out.headline, out.mechanism_analysis)
+        st.info(UI_TEXTS["arterial_notice"])
         
         st.divider()
         
@@ -554,6 +556,7 @@ else:  # Gelişmiş mod
         # Headline
         if out.headline:
             render_headline(out.headline, out.mechanism_analysis)
+        st.info(UI_TEXTS["arterial_notice"])
         
         st.divider()
         

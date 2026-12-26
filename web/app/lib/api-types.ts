@@ -546,6 +546,8 @@ export interface components {
             clinical_significance_threshold: number;
             /** Anion Gap Screening Threshold */
             anion_gap_screening_threshold: number;
+            /** Arterial Notice */
+            arterial_notice: string;
         };
         /** Reference */
         Reference: {

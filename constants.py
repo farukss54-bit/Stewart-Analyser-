@@ -704,6 +704,9 @@ geliştirilmiş, fizyolojiye dayalı bir eğitim ve yorum aracıdır; tanı koym
 """,
     "disclaimer": "⚕️ Fizyolojiye dayalı eğitim ve yorum aracıdır; tanı koymaz, klinik karar vermez. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir.",
     "disclaimer_short": "Eğitim amaçlıdır. Klinik karar için uzman değerlendirmesi gerekir.",
+    # Kanın türü sorulmaz; pH/pCO2 aralıkları ve kompanzasyon arteriyeldir. Venöz-arteriyel pCO2 farkının
+    # uyum sınırları ±20 mmHg'ye varır (Kelly 2010, PMID 21143397). İki arayüz de bu metni kullanır.
+    "arterial_notice": "Yorumlar arteriyel kan içindir. Venöz kanda pCO₂ ve kompanzasyon yorumu güvenilir değildir.",
 }
 
 # Referanslar PubMed'de tek tek sorgulanarak doğrulandı (2026-11-07); künyeler PubMed kaydından alındı.

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { AnalyzeRequest, Meta } from "../lib/api";
 import { klasikKarsilastirma, notGruplari, ozetSatirlari, uyarilar, type Sonuc } from "../lib/sonuc";
 import AnyonAcigi from "./AnyonAcigi";
+import ArteriyelNotu from "./ArteriyelNotu";
 import CsvIndir from "./CsvIndir";
 import Grafikler from "./Grafikler";
 import KlasikKarsilastirma from "./KlasikKarsilastirma";
@@ -42,6 +43,7 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
           {sonuc.headline?.dominant_mechanism || "Sonuç özeti üretilemedi."}
         </h1>
         {desenNotu && <p className={styles.desen}>{desenNotu}</p>}
+        <ArteriyelNotu />
         <dl className={styles.ozet}>
           {ozet.map((s) => (
             <div key={s.ad} className={styles.ozetSatiri}>
