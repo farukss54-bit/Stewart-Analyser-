@@ -38,6 +38,7 @@ interface Props {
   onMineralBirim: (birim: MineralBirimi) => void;
   onCihaz: (cihaz: Cihaz) => void;
   onGonder: () => void;
+  onTemizle: () => void;
 }
 
 const BIRIMLER: AlbuminBirimi[] = ["g/L", "g/dL"];
@@ -127,17 +128,23 @@ export default function GirisPaneli(p: Props) {
         onAlanAyrildi={p.onAlanAyrildi}
       />
 
+      {/* Uzun formda ve uzun sonuçta görünür kalsın diye ekranın altına yapışır */}
       <div className={styles.eylem}>
         {/* disabled yerine aria-disabled: düğme odaklanabilir kalır, yardım metni klavye ve ekran okuyucuyla duyulur.
             Etkin değilken gönderme gonder() içinde engellenir. */}
-        <button
-          type="submit"
-          className={dugme.birincil}
-          aria-disabled={!p.analizEtkin}
-          aria-describedby="analiz-yardim"
-        >
-          {p.analizSuruyor ? "Analiz ediliyor…" : p.analizYapildi ? "Yeniden analiz et" : "Analiz et"}
-        </button>
+        <div className={styles.dugmeler}>
+          <button
+            type="submit"
+            className={dugme.birincil}
+            aria-disabled={!p.analizEtkin}
+            aria-describedby="analiz-yardim"
+          >
+            {p.analizSuruyor ? "Analiz ediliyor…" : "Analiz et"}
+          </button>
+          <button type="button" className={dugme.ghost} onClick={p.onTemizle}>
+            Temizle
+          </button>
+        </div>
         <p id="analiz-yardim" className={styles.yardim}>
           {p.yardimMetni}
         </p>

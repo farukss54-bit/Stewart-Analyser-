@@ -20,7 +20,6 @@ export interface MekanizmaSatiri {
   /** mEq/L; negatif = asit yönü, pozitif = baz yönü */
   etki: number;
   yon: Yon;
-  etiket: "Baskın" | "Anlamlı" | null;
   metin: string;
   /** Etki anlamlılık eşiğini aşmıyor: varsayılan olarak gizlenir */
   kucuk: boolean;
@@ -46,16 +45,11 @@ const CEKIRDEK_KIMLIGI: Record<string, MekanizmaKimligi> = {
   unmeasured: "residual",
 };
 
-const ETIKET: Record<string, MekanizmaSatiri["etiket"]> = {
-  dominant: "Baskın",
-  significant: "Anlamlı",
-};
-
 /**
  * Baz açığına katkı satırları. Etkiler çekirdeğin ham alanlarından alınır (SID, albümin, laktat,
  * artık), mekanizma listesinden değil: liste yalnızca eşiği aşanları (artığı ise yalnızca belirli
  * koşullarda) içerir, oysa satırların toplamı baz fazlasını tutmalıdır.
- * "Baskın/Anlamlı" etiketi çekirdeğin mechanism_badges alanından, açıklama metni listesinden gelir.
+ * Açıklama metni çekirdeğin mekanizma listesinden gelir.
  */
 export function mekanizmaSatirlari(sonuc: Sonuc, esik: number, gelismis = false): MekanizmaSatiri[] {
   const cekirdek = new Map<MekanizmaKimligi, CekirdekMekanizma>();
@@ -90,7 +84,6 @@ export function mekanizmaSatirlari(sonuc: Sonuc, esik: number, gelismis = false)
       ad: AD[kimlik],
       etki,
       yon: etki < 0 ? "asit" : "baz",
-      etiket: ETIKET[sonuc.mechanism_badges?.[kimlik] ?? ""] ?? null,
       metin,
       kucuk,
       soluk,
@@ -123,14 +116,99 @@ export function toplamEtki(sonuc: Sonuc): number {
   return sonuc.mechanism_analysis?.total_metabolic_effect ?? sonuc.be_used;
 }
 
-/** Çubuk ölçeğinin yarı genişliği (mEq/L): en büyük etkiyi sığdırır, en az 12 */
-export function cubukYariGenisligi(satirlar: MekanizmaSatiri[]): number {
-  const enBuyuk = Math.max(0, ...satirlar.map((s) => Math.abs(s.etki)));
-  return Math.max(12, Math.ceil(enBuyuk));
+export interface KatkiSatiri {
+  kimlik: MekanizmaKimligi;
+  ad: string;
+  /** Etkinin büyüklüğü (mEq/L); yönü satırın grubu söyler, eksi işareti yazılmaz */
+  buyukluk: number;
+  yon: Yon;
+  metin: string | null;
+  soluk: boolean;
+}
+
+export interface Katkilar {
+  baslik: string;
+  gruplar: { baslik: string | null; satirlar: KatkiSatiri[] }[];
+  toplam: string;
+  /** Çubukların ortak ölçeği */
+  enBuyuk: number;
+}
+
+/** Başlık değerlerin kontrolünü istiyorsa (Na/Cl takası, uyuşmayan BE) etkiler yorumlanmaz */
+function degerlerSupheli(sonuc: Sonuc): boolean {
+  return sonuc.headline?.dominant_mechanism?.endsWith("değerleri kontrol edin.") ?? false;
+}
+
+/**
+ * Katkı grafiği: bozukluğa katkıda bulunan ve onu hafif gösteren etkiler ayrı gruplarda (Faruk'un onayladığı
+ * düzen, 2026-12-26). BE normalse ya da değerler şüpheliyse asidoz/alkaloz denmez, yalnız yön söylenir.
+ */
+export function katkilar(sonuc: Sonuc, esik: number, gelismis = false): Katkilar {
+  const toplam = toplamEtki(sonuc);
+  const supheli = degerlerSupheli(sonuc);
+  const bozukluk = supheli || Math.abs(toplam) <= esik ? null : toplam < 0 ? "asit" : "baz";
+
+  const satirlar = mekanizmaSatirlari(sonuc, esik, gelismis)
+    .filter((s) => Math.abs(s.etki) >= 0.05)
+    .map((s): KatkiSatiri => {
+      const olculmemis = s.kimlik === "residual" && bozukluk === "asit" && s.yon === "asit" && !s.kucuk && !s.soluk;
+      return {
+        kimlik: s.kimlik,
+        ad: katkiAdi(s, olculmemis),
+        buyukluk: Math.abs(s.etki),
+        yon: s.yon,
+        metin: s.kimlik !== "residual" || olculmemis || supheli || (s.kucuk && !s.soluk) ? null : s.metin,
+        soluk: s.soluk,
+      };
+    })
+    .sort((a, b) => b.buyukluk - a.buyukluk);
+
+  const asit = satirlar.filter((s) => s.yon === "asit");
+  const baz = satirlar.filter((s) => s.yon === "baz");
+  const enBuyuk = Math.max(0, ...satirlar.map((s) => s.buyukluk));
+  const dolu = (gruplar: Katkilar["gruplar"]) => gruplar.filter((g) => g.satirlar.length > 0);
+
+  if (bozukluk === null) {
+    return {
+      baslik: "Hangi etki ne yönde?",
+      gruplar: dolu([
+        { baslik: "Asit yönünde", satirlar: asit },
+        { baslik: "Baz yönünde", satirlar: baz },
+      ]),
+      toplam: `Toplam baz fazlası ${sayiYaz(toplam, true)} mEq/L`,
+      enBuyuk,
+    };
+  }
+  const asidoz = bozukluk === "asit";
+  const [katki, karsi] = asidoz ? [asit, baz] : [baz, asit];
+  return {
+    baslik: asidoz ? "Asidoza ne katkıda bulunuyor?" : "Alkaloza ne katkıda bulunuyor?",
+    gruplar: dolu([
+      { baslik: null, satirlar: katki },
+      { baslik: asidoz ? "Asidozu hafif gösteren" : "Alkalozu hafif gösteren", satirlar: karsi },
+    ]),
+    toplam: `${toplamaMetni(katki, karsi, Math.abs(toplam))} mEq/L baz ${asidoz ? "açığı" : "fazlası"}`,
+    enBuyuk,
+  };
+}
+
+function katkiAdi(s: MekanizmaSatiri, olculmemis: boolean): string {
+  if (s.kimlik === "sid") return "Klor (Na−Cl)";
+  if (s.kimlik === "albumin") return s.yon === "baz" ? "Düşük albümin" : "Yüksek albümin";
+  if (s.kimlik === "lactate") return "Laktat";
+  return olculmemis ? "Ölçülmemiş anyon" : "Kalan fark";
+}
+
+/** "13.7 + 7.0 − 5.0 = 15.7"; yazılan sayılar yuvarlama yüzünden toplamı tutmuyorsa "≈" */
+function toplamaMetni(katki: KatkiSatiri[], karsi: KatkiSatiri[], toplam: number): string {
+  const onda = (n: number) => Math.round(n * 10);
+  const fark = katki.reduce((t, s) => t + onda(s.buyukluk), 0) - karsi.reduce((t, s) => t + onda(s.buyukluk), 0);
+  const islem = [katki.map((s) => sayiYaz(s.buyukluk)).join(" + "), ...karsi.map((s) => sayiYaz(s.buyukluk))].join(" − ");
+  return `${islem} ${fark === onda(toplam) ? "=" : "≈"} ${sayiYaz(toplam)}`;
 }
 
 // ---------------------------------------------------------------------------
-// Temel değerler (aralık çubukları)
+// Temel değerler
 // ---------------------------------------------------------------------------
 
 export type DegerKodu = "ph" | "pco2" | "hco3" | "be";
@@ -139,8 +217,6 @@ export interface DegerTanimi {
   kod: DegerKodu;
   ad: string;
   birim: string;
-  /** Aralık çubuğunun gösterim ölçeği (klinik eşik değil, yalnızca çizim) */
-  olcek: { min: number; max: number };
   /** true: değer düşükken baz yönünde etki yapar (pCO₂) */
   ters: boolean;
   /** Gösterimde kaç ondalık basamak yazılır (yok: girilen değer olduğu gibi) */
@@ -149,14 +225,13 @@ export interface DegerTanimi {
 }
 
 export const DEGERLER: DegerTanimi[] = [
-  { kod: "ph", ad: "pH", birim: "", olcek: { min: 7.0, max: 7.6 }, ters: false, hane: 2, yaz: (v) => v.toFixed(2) },
-  { kod: "pco2", ad: "pCO₂", birim: "mmHg", olcek: { min: 15, max: 75 }, ters: true, yaz: (v) => String(v) },
-  { kod: "hco3", ad: "HCO₃⁻", birim: "mEq/L", olcek: { min: 5, max: 40 }, ters: false, hane: 1, yaz: (v) => sayiYaz(v) },
+  { kod: "ph", ad: "pH", birim: "", ters: false, hane: 2, yaz: (v) => v.toFixed(2) },
+  { kod: "pco2", ad: "pCO₂", birim: "mmHg", ters: true, yaz: (v) => String(v) },
+  { kod: "hco3", ad: "HCO₃⁻", birim: "mEq/L", ters: false, hane: 1, yaz: (v) => sayiYaz(v) },
   {
     kod: "be",
     ad: "Baz fazlası (BE)",
     birim: "mEq/L",
-    olcek: { min: -20, max: 20 },
     ters: false,
     hane: 1,
     yaz: (v) => sayiYaz(v, true),
@@ -184,7 +259,7 @@ export function degerDurumu(deger: number, aralik: { low: number; high: number }
   return { metin: "Normal aralıkta", yon: null, simge: "" };
 }
 
-/** Değerin çubuk üzerindeki konumu, yüzde (ölçek dışındaki değerler uca yapışır) */
+/** Değerin çizim ölçeği üzerindeki konumu, yüzde (ölçek dışındaki değerler uca yapışır) */
 export function yuzde(deger: number, olcek: { min: number; max: number }): number {
   const oran = ((deger - olcek.min) / (olcek.max - olcek.min)) * 100;
   return Math.max(0, Math.min(100, oran));
@@ -209,12 +284,57 @@ export interface NotBlogu {
   /** Ana cümle */
   metin: string;
   /** Olası nedenler, ayırt ettiren tetkikler ve uyarılar */
-  satirlar: string[];
+  satirlar: NotSatiri[];
 }
+
+export interface NotSatiri {
+  metin: string;
+  /** Tehlikeli neden: renkle ayrılır, hiçbir ekranda kapatılmaz */
+  onemli: boolean;
+  /** Telefonda "Devamı" ile açılır */
+  kapaliTelefon: boolean;
+  /** Bilgisayarda da "Devamı" ile açılır */
+  kapaliHep: boolean;
+}
+
+const ONEMLI_BASLANGICLAR = ["Kaçırılmaması gereken:", "Bunlarla açıklanamıyorsa:"];
+const EK_UYARILAR = ["Glukozun < 250", "Normal osmol açığı"];
+
+/**
+ * Kapalı gelebilecek satırların başlangıcı (constants.CDS_NOTES). Listede olmayan satır açık kalır: çekirdeğe
+ * yeni bir uyarı eklenirse gözden kaçmaz, yalnızca ekran uzar.
+ */
+export const KAPALI_BASLANGICLAR = [
+  "Ayırt ettirir:",
+  ...EK_UYARILAR,
+  "Laktat tekrarı seyri gösterir.",
+  "Düzeltilmiş değere bakılmalı.",
+  "Anksiyete bir dışlama tanısıdır.",
+];
+
+// Bundan kısa metni kapatmak yer kazandırmaz: düğmenin kendisi de bir satırdır
+const KAPATMA_UZUNLUGU = 60;
 
 /** Yorum notları çekirdekten hazır metin ve sırayla gelir; arayüz klinik cümle kurmaz. */
 export function notBloklari(notlar: KlinikNot[]): NotBlogu[] {
-  return notlar.map((n) => ({ kimlik: n.category, etiket: n.condition, metin: n.note, satirlar: n.lines ?? [] }));
+  return notlar.map((n) => {
+    const metinler = n.lines ?? [];
+    const baslar = (metin: string, liste: string[]) => liste.some((b) => metin.startsWith(b));
+    const kapanabilir = metinler.filter((m) => baslar(m, KAPALI_BASLANGICLAR));
+    const telefon = kapanabilir.join(" ").length > KAPATMA_UZUNLUGU;
+    const hep = metinler.filter((m) => baslar(m, EK_UYARILAR)).length > 1;
+    return {
+      kimlik: n.category,
+      etiket: n.condition,
+      metin: n.note,
+      satirlar: metinler.map((metin) => ({
+        metin,
+        onemli: baslar(metin, ONEMLI_BASLANGICLAR),
+        kapaliTelefon: telefon && baslar(metin, KAPALI_BASLANGICLAR),
+        kapaliHep: hep && baslar(metin, EK_UYARILAR),
+      })),
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -250,27 +370,22 @@ export function ozetSatirlari(sonuc: Sonuc): OzetSatiri[] {
   const satirlar: OzetSatiri[] = [];
   const baslik = sonuc.headline;
 
-  if (baslik?.significant_mechanisms?.length) {
-    satirlar.push({ ad: "Anlamlı katkı", deger: baslik.significant_mechanisms.join("; ") });
-  }
-  if (baslik?.contributing_mechanisms?.length) {
-    satirlar.push({ ad: "Diğer katkılar", deger: baslik.contributing_mechanisms.join("; ") });
-  }
-
-  const net = sonuc.mechanism_analysis?.total_metabolic_effect ?? sonuc.be_used;
-  satirlar.push({ ad: "Net metabolik etki", deger: `${sayiYaz(net, true)} mEq/L` });
+  // Sayılı mekanizmalar ("… (−7.0 mEq/L)") katkı grafiğinde zaten görünür. Primer solunumsal bozuklukta
+  // çekirdek sayısız bir cümle verir ("Eşlik eden: …"); o yalnızca burada görünür.
+  const sayisiz = (baslik?.significant_mechanisms ?? []).filter((m) => !m.endsWith("mEq/L)"));
+  if (sayisiz.length > 0) satirlar.push({ ad: "Metabolik bileşen", deger: sayisiz.join("; ") });
 
   const solunum = baslik?.respiratory_status || sonuc.mechanism_analysis?.respiratory_status;
   if (solunum) {
     const ayrinti = sonuc.compensation_details ? ` (${sonuc.compensation_details})` : "";
     satirlar.push({ ad: "Solunumsal yanıt", deger: `${solunum}${ayrinti}` });
   }
-
-  satirlar.push({
-    ad: "Baz fazlası kaynağı",
-    deger: sonuc.be_source === "manual" ? "Cihaz değeri" : "pH ve pCO₂’den hesaplandı",
-  });
   return satirlar;
+}
+
+/** Değer tablosunun altındaki kaynak cümlesi */
+export function beKaynagi(sonuc: Sonuc): string {
+  return sonuc.be_source === "manual" ? "BE: cihaz değeri." : "BE pH ve pCO₂’den hesaplandı.";
 }
 
 /** Uyarı listesi: çekirdeğin uyarıları ve yumuşak uyarıları, tekrarsız */

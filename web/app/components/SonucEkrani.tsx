@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import type { AnalyzeRequest, Meta } from "../lib/api";
 import { anyonAcigiYuksek, klasikKarsilastirma, notBloklari, ozetSatirlari, uyarilar, type Sonuc } from "../lib/sonuc";
 import AnyonAcigi from "./AnyonAcigi";
-import ArteriyelNotu from "./ArteriyelNotu";
 import CsvIndir from "./CsvIndir";
+import GirdiOzeti from "./GirdiOzeti";
 import Grafikler from "./Grafikler";
 import KlasikKarsilastirma from "./KlasikKarsilastirma";
 import MekanizmaListesi from "./MekanizmaListesi";
@@ -29,6 +29,8 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
     baslik.current?.focus();
   }, []);
 
+  const gelismis = istek.mode === "advanced";
+  const agEsigi = meta.anion_gap_screening_threshold;
   const ozet = ozetSatirlari(sonuc);
   const notlar = notBloklari(sonuc.cds_notes ?? []);
   const uyari = uyarilar(sonuc);
@@ -43,32 +45,37 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
           {sonuc.headline?.dominant_mechanism || "Sonuç özeti üretilemedi."}
         </h1>
         {desenNotu && <p className={styles.desen}>{desenNotu}</p>}
-        <ArteriyelNotu />
-        <dl className={styles.ozet}>
-          {ozet.map((s) => (
-            <div key={s.ad} className={styles.ozetSatiri}>
-              <dt>{s.ad}</dt>
-              <dd>{s.deger}</dd>
-            </div>
-          ))}
-        </dl>
+        {ozet.length > 0 && (
+          <dl className={styles.ozet}>
+            {ozet.map((s) => (
+              <div key={s.ad} className={styles.ozetSatiri}>
+                <dt>{s.ad}</dt>
+                <dd>{s.deger}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </section>
 
-      <TemelDegerler istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} />
-      {/* SID katmanları ve SIG yalnızca gelişmiş modda; anyon açığı hızlı modda da, ama yalnız yüksekse */}
-      {istek.mode === "advanced" && (
-        <SidBolumu istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} onAlanaGit={onAlanaGit} />
-      )}
-      {(istek.mode === "advanced" || anyonAcigiYuksek(sonuc, meta.anion_gap_screening_threshold)) && (
-        <AnyonAcigi sonuc={sonuc} esik={meta.anion_gap_screening_threshold} />
-      )}
-      <MekanizmaListesi
-        sonuc={sonuc}
-        esik={meta.clinical_significance_threshold}
-        gelismis={istek.mode === "advanced"}
-      />
+      {/* Sıra: ne var (başlık), ne düşünmeli (notlar), sayılar ve katkılar, ayrıntı (Faruk'un onayı, 2026-12-26) */}
       {notlar.length > 0 && <Notlar notlar={notlar} />}
-      <Grafikler istek={istek} sonuc={sonuc} meta={meta} />
+      <div className={styles.ikili}>
+        <TemelDegerler
+          istek={istek}
+          sonuc={sonuc}
+          araliklar={meta.reference_ranges}
+          // Hızlı modda anyon açığı yalnız yüksekse; gelişmiş modda kendi bölümünde
+          anyonAcigiEsigi={!gelismis && anyonAcigiYuksek(sonuc, agEsigi) ? agEsigi : undefined}
+        />
+        <MekanizmaListesi sonuc={sonuc} esik={meta.clinical_significance_threshold} gelismis={gelismis} />
+      </div>
+      {gelismis && (
+        <>
+          <SidBolumu istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} onAlanaGit={onAlanaGit} />
+          <AnyonAcigi sonuc={sonuc} esik={agEsigi} />
+          <Grafikler istek={istek} sonuc={sonuc} meta={meta} />
+        </>
+      )}
       {klasik && <KlasikKarsilastirma karsilastirma={klasik} />}
 
       {uyari.length > 0 && (
@@ -84,6 +91,7 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
         </section>
       )}
 
+      <GirdiOzeti istek={istek} />
       <CsvIndir istek={istek} />
     </div>
   );

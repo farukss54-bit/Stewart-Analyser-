@@ -8,7 +8,6 @@ function satir(kimlik: MekanizmaSatiri["kimlik"], etki: number, soluk = false): 
     ad: kimlik,
     etki,
     yon: etki < 0 ? "asit" : "baz",
-    etiket: null,
     metin: "",
     kucuk: false,
     soluk,

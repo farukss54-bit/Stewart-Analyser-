@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cubukYariGenisligi,
+  beKaynagi,
   degerDurumu,
   DEGERLER,
   gosterilenDeger,
@@ -47,7 +47,6 @@ const ORNEK = {
     contributing_mechanisms: ["Laktat aracılı etki (−2.8 mEq/L)"],
     respiratory_status: "Uygun solunumsal kompanzasyon",
   },
-  mechanism_badges: { sid: "dominant", albumin: "significant" },
   mechanism_analysis: {
     total_metabolic_effect: -10.4,
     all_mechanisms: [
@@ -75,15 +74,8 @@ describe("mekanizmaSatirlari", () => {
     expect(satirlar.map((s) => s.yon)).toEqual(["asit", "baz", "asit", "asit"]);
   });
 
-  it("etiketi mechanism_badges'ten, açıklamayı çekirdeğin listesinden alır", () => {
-    expect(satirlar[0]).toMatchObject({ etiket: "Baskın", metin: "Güçlü iyon (SID) aracılı metabolik asidoz" });
-    expect(satirlar[1].etiket).toBe("Anlamlı");
-    expect(satirlar[2].etiket).toBeNull(); // rozet verilmedi: etiketsiz
-  });
-
-  it("rozet yoksa (başlık normal) çekirdek düzeyi 'dominant' olsa da etiket yazmaz", () => {
-    const s = mekanizmaSatirlari(sonuc({ mechanism_badges: {} }), ESIK);
-    expect(s.every((x) => x.etiket === null)).toBe(true);
+  it("açıklamayı çekirdeğin listesinden alır", () => {
+    expect(satirlar[0].metin).toBe("Güçlü iyon (SID) aracılı metabolik asidoz");
   });
 
   it("eşiği aşmayan etkiyi küçük sayar (eşiğin kendisi de küçüktür)", () => {
@@ -104,18 +96,17 @@ describe("mekanizmaSatirlari", () => {
     const s = mekanizmaSatirlari(dka, ESIK);
     expect(s.map((x) => x.kimlik)).toEqual(["sid", "lactate", "residual"]);
     const artik = s[2];
-    expect(artik).toMatchObject({ etki: -11.8, kucuk: false, etiket: null });
+    expect(artik).toMatchObject({ etki: -11.8, kucuk: false });
     // Albümin girilmediği için artık onun payını da içerir: soluk çizilir ve bu söylenir
     expect(artik.soluk).toBe(true);
     expect(artik.metin).toBe("Girilmeyen albümin etkisini de içerir; ayrı yorumlanmamalıdır.");
     expect(s.reduce((t, x) => t + x.etki, 0)).toBeCloseTo(-18, 5);
   });
 
-  it("çekirdek ölçülmemiş bileşeni yorumladıysa artık satırı onun etiketini ve metnini taşır", () => {
+  it("çekirdek ölçülmemiş bileşeni yorumladıysa artık satırı onun metnini taşır", () => {
     const s = mekanizmaSatirlari(
       sonuc({
         residual_effect: -4.2,
-        mechanism_badges: { residual: "significant" },
         mechanism_analysis: {
           total_metabolic_effect: -8,
           all_mechanisms: [mekanizma("unmeasured", -4.2, "significant", "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)")],
@@ -124,7 +115,6 @@ describe("mekanizmaSatirlari", () => {
       ESIK,
     );
     expect(s.find((x) => x.kimlik === "residual")).toMatchObject({
-      etiket: "Anlamlı",
       metin: "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)",
     });
   });
@@ -162,14 +152,12 @@ describe("artık satırı ve girilmeyen parametreler", () => {
       sonuc({
         albumin_effect: null,
         residual_effect: -4.0,
-        mechanism_badges: {}, // çekirdek, eksik değerlerin payını içeren kalana rozet vermez
         mechanism_analysis: {
           total_metabolic_effect: -10.4,
           all_mechanisms: [mekanizma("unmeasured", -4.0, "significant", "Ölçülmemiş anyon aracılı etki")],
         },
       }),
     );
-    expect(s.etiket).toBeNull();
     expect(s.metin).toBe(
       "Ölçülmemiş anyon aracılı etki. Girilmeyen albümin etkisini de içerir; ayrı yorumlanmamalıdır.",
     );
@@ -199,13 +187,6 @@ describe("gosterilenDeger (durum, yazılan değerle hesaplanır)", () => {
     // Ham değerle: 7.346 < 7.35 → "altında", ama ekranda "7.35" yazar
     expect(degerDurumu(7.346, ph, false).metin).toBe("Normalin altında");
     expect(degerDurumu(gosterilenDeger(tanim("ph"), 7.346), ph, false).metin).toBe("Normal aralıkta");
-  });
-});
-
-describe("cubukYariGenisligi", () => {
-  it("en az 12, daha büyük etkide yukarı yuvarlanmış en büyük etki", () => {
-    expect(cubukYariGenisligi(mekanizmaSatirlari(ORNEK, ESIK))).toBe(12);
-    expect(cubukYariGenisligi(mekanizmaSatirlari(sonuc({ sid_effect: -25.3 }), ESIK))).toBe(26);
   });
 });
 
@@ -248,8 +229,14 @@ describe("notBloklari", () => {
       { category: "laktat", condition: "Laktat", note: "Laktat hafif yüksek (3 mmol/L).", lines: ["a", "b"] },
       { category: "hiperkloremi", condition: "Hiperkloremi", note: "Klor", lines: [] },
     ];
+    const satir = (metin: string) => ({ metin, onemli: false, kapaliTelefon: false, kapaliHep: false });
     expect(notBloklari(notlar)).toEqual([
-      { kimlik: "laktat", etiket: "Laktat", metin: "Laktat hafif yüksek (3 mmol/L).", satirlar: ["a", "b"] },
+      {
+        kimlik: "laktat",
+        etiket: "Laktat",
+        metin: "Laktat hafif yüksek (3 mmol/L).",
+        satirlar: [satir("a"), satir("b")],
+      },
       { kimlik: "hiperkloremi", etiket: "Hiperkloremi", metin: "Klor", satirlar: [] },
     ]);
     expect(notBloklari([])).toEqual([]);
@@ -271,15 +258,12 @@ describe("anyonAcigiYuksek (hızlı modda bölümün görünmesi)", () => {
 describe("ozetSatirlari ve uyarilar", () => {
   it("özet çekirdeğin metinlerinden kurulur", () => {
     const o = Object.fromEntries(ozetSatirlari(ORNEK).map((s) => [s.ad, s.deger]));
-    expect(o["Net metabolik etki"]).toBe("−10.4 mEq/L");
     expect(o["Solunumsal yanıt"]).toBe("Uygun solunumsal kompanzasyon (Beklenen pCO2: 30 ± 2)");
-    expect(o["Anlamlı katkı"]).toBe("Zayıf asit azalması (hipoalbüminemi) etkisi (+4.2 mEq/L)");
-    expect(o["Baz fazlası kaynağı"]).toBe("pH ve pCO₂’den hesaplandı");
+    expect(beKaynagi(ORNEK)).toBe("BE pH ve pCO₂’den hesaplandı.");
   });
 
   it("cihaz BE'si kullanıldıysa bunu söyler", () => {
-    const o = Object.fromEntries(ozetSatirlari(sonuc({ be_source: "manual" })).map((s) => [s.ad, s.deger]));
-    expect(o["Baz fazlası kaynağı"]).toBe("Cihaz değeri");
+    expect(beKaynagi(sonuc({ be_source: "manual" }))).toBe("BE: cihaz değeri.");
   });
 
   it("uyarılar tekrarsız birleşir", () => {

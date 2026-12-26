@@ -1,6 +1,8 @@
+"use client";
+
 import { useState } from "react";
 import { sayiYaz } from "../lib/bicim";
-import { cubukYariGenisligi, mekanizmaSatirlari, toplamEtki, type MekanizmaSatiri, type Sonuc } from "../lib/sonuc";
+import { katkilar, type KatkiSatiri, type Sonuc } from "../lib/sonuc";
 import styles from "./MekanizmaListesi.module.css";
 
 interface Props {
@@ -11,83 +13,46 @@ interface Props {
   gelismis?: boolean;
 }
 
+/** Katkı grafiği: bozukluğa katkıda bulunan ve onu hafif gösteren etkiler ayrı gruplarda */
 export default function MekanizmaListesi({ sonuc, esik, gelismis }: Props) {
-  const [kucukAcik, setKucukAcik] = useState(false);
-
-  const satirlar = mekanizmaSatirlari(sonuc, esik, gelismis);
-  const yari = cubukYariGenisligi(satirlar);
-  const gorunen = satirlar.filter((s) => !s.kucuk);
-  const gizli = satirlar.filter((s) => s.kucuk);
-  const toplam = toplamEtki(sonuc);
-
-  const toplamEtiketi =
-    gizli.length > 0 && !kucukAcik
-      ? `Gizli ${gizli.length} mekanizma dahil toplam etki`
-      : "Toplam etki (baz fazlası)";
+  // Yalnız telefonda kapalı gelir; bilgisayarda hep açıktır (CSS)
+  const [acik, setAcik] = useState(false);
+  const k = katkilar(sonuc, esik, gelismis);
 
   return (
-    <section className={styles.liste} aria-labelledby="mekanizma-baslik">
-      <h2 id="mekanizma-baslik" className={styles.h2}>
-        Hangi mekanizma ne kadar etki ediyor?
+    <section aria-labelledby="katki-baslik">
+      <h2 id="katki-baslik" className={styles.h2}>
+        {k.baslik}
       </h2>
-      <p className={styles.altBaslik}>
-        Her çubuk, mekanizmanın baz fazlasına katkısını gösterir. Sola uzanan çubuk asit yönünde, sağa uzanan baz
-        yönündedir. Ölçek ±{yari} mEq/L.
-      </p>
-      <div className={styles.eksen} aria-hidden="true">
-        <span className={styles.asit}>Asit yönü</span>
-        <span className={styles.sifir}>0</span>
-        <span className={`${styles.baz} ${styles.sagda}`}>Baz yönü</span>
-      </div>
-
-      {gorunen.length === 0 && <p className={styles.bos}>Hiçbir mekanizmanın etkisi {esik} mEq/L’yi aşmıyor.</p>}
-      {gorunen.map((s) => (
-        <Satir key={s.kimlik} satir={s} yari={yari} />
-      ))}
-
-      {gizli.length > 0 && (
-        <button
-          type="button"
-          className={styles.dugme}
-          aria-expanded={kucukAcik}
-          onClick={() => setKucukAcik(!kucukAcik)}
-        >
-          {kucukAcik
-            ? "Küçük etkileri gizle"
-            : `Etkisi küçük ${gizli.length} mekanizmayı göster (her biri ${esik} mEq/L’yi aşmıyor)`}
-        </button>
-      )}
-      {kucukAcik && gizli.map((s) => <Satir key={s.kimlik} satir={s} yari={yari} />)}
-
-      <div className={styles.toplam}>
-        <span>{toplamEtiketi}</span>
-        <span className={styles.toplamDeger}>{sayiYaz(toplam, true)} mEq/L</span>
+      <button type="button" className={styles.dugme} aria-expanded={acik} onClick={() => setAcik(!acik)}>
+        {acik ? "Grafiği gizle" : "Grafiği göster"}
+      </button>
+      <div className={`${styles.icerik} ${acik ? styles.acik : ""}`}>
+        {k.gruplar.map((g) => (
+          <div key={g.baslik ?? "katki"} className={styles.grup}>
+            {g.baslik && <h3 className={styles.h3}>{g.baslik}</h3>}
+            {g.satirlar.map((s) => (
+              <Satir key={s.kimlik} satir={s} enBuyuk={k.enBuyuk} />
+            ))}
+          </div>
+        ))}
+        <p className={styles.toplam}>{k.toplam}</p>
       </div>
     </section>
   );
 }
 
-function Satir({ satir, yari }: { satir: MekanizmaSatiri; yari: number }) {
-  const genislik = Math.min(50, (Math.abs(satir.etki) / yari) * 50);
-  const asit = satir.yon === "asit";
+function Satir({ satir, enBuyuk }: { satir: KatkiSatiri; enBuyuk: number }) {
   return (
-    <div className={`${styles.satir} ${satir.soluk ? styles.soluk : ""}`}>
-      <div className={styles.ust}>
-        <span className={styles.ad}>{satir.ad}</span>
-        {satir.etiket && <span className={`${styles.etiket} ${styles[satir.yon]}`}>{satir.etiket}</span>}
-        <span className={`${styles.sayi} ${styles[satir.yon]}`}>
-          {sayiYaz(satir.etki, true)}
-          <span className={styles.birim}>mEq/L</span>
+    <div className={satir.soluk ? styles.soluk : ""}>
+      <div className={styles.satir}>
+        <span>{satir.ad}</span>
+        <span className={styles.iz} aria-hidden="true">
+          <span className={`${styles.cubuk} ${styles[satir.yon]}`} style={{ width: `${(satir.buyukluk / enBuyuk) * 100}%` }} />
         </span>
+        <span className={styles.sayi}>{sayiYaz(satir.buyukluk)}</span>
       </div>
-      <div className={styles.iz} aria-hidden="true">
-        <span className={styles.eksenCizgisi} />
-        <span
-          className={`${styles.cubuk} ${asit ? styles.sol : styles.sag}`}
-          style={asit ? { right: "50%", width: `${genislik}%` } : { left: "50%", width: `${genislik}%` }}
-        />
-      </div>
-      <p className={styles.metin}>{satir.metin}</p>
+      {satir.metin && <p className={styles.metin}>{satir.metin}</p>}
     </div>
   );
 }

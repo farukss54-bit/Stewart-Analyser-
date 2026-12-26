@@ -26,7 +26,7 @@ import { girilmeyenCumlesi, type Sonuc } from "../lib/sonuc";
 import { useTuretilmis } from "../lib/useTuretilmis";
 import styles from "./Analiz.module.css";
 import BosEkran from "./BosEkran";
-import GirdiOzeti from "./GirdiOzeti";
+import dugme from "./Button.module.css";
 import GirisPaneli from "./GirisPaneli";
 import { useMeta } from "./MetaProvider";
 import SonucEkrani from "./SonucEkrani";
@@ -36,6 +36,8 @@ import VakaPaneli from "./VakaPaneli";
 
 type AnalizDurumu =
   | { tur: "bos" }
+  /** Önceki sonuç gizlendi; nedeni ve sıradaki adım yazılır */
+  | { tur: "bekliyor"; mesaj: string }
   | { tur: "suruyor" }
   | { tur: "hazir"; istek: AnalyzeRequest; sonuc: Sonuc }
   | { tur: "gecersiz"; hatalar: string[] }
@@ -91,15 +93,29 @@ export default function Analiz() {
 
   // Girdiler değişince sonuç gizlenir: ekranda yalnızca şu anki değerlerin sonucu görünür.
   // Süren bir analiz de iptal edilir.
-  function sonucuGizle() {
+  function sonucuGizle(mesaj = "Değerler değişti. Yeniden analiz edin.") {
     sonIstek.current?.abort();
-    setAnaliz((onceki) => (onceki.tur === "bos" ? onceki : { tur: "bos" }));
+    setAnaliz((onceki) => (onceki.tur === "bos" ? onceki : { tur: "bekliyor", mesaj }));
+  }
+
+  // Yeni hasta: önceki hastanın hiçbir değeri formda kalmaz (seçili birimler korunur)
+  function temizle() {
+    sonIstek.current?.abort();
+    setAnaliz({ tur: "bos" });
+    setDegerler(BOS_DEGERLER);
+    setCihaz(BOS_CIHAZ);
+    setDokunulan({});
+    ilkAlanaGit();
+  }
+
+  function ilkAlanaGit() {
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-alan="ph"]')?.focus());
   }
 
   // Mod değişince önceki sonuç gizlenir (başka modun sonucu başka alanlara dayanır); girilen değerler korunur
   function modDegisti(yeni: Mod) {
     if (yeni === mod) return;
-    sonucuGizle();
+    sonucuGizle("Mod değişti. Yeniden analiz edin.");
     setMod(yeni);
   }
 
@@ -115,7 +131,8 @@ export default function Analiz() {
 
   // Hazır vakanın değerleri forma yüklenir; önceki sonuç gizlenir (değerler değişti)
   function vakaYukle(vaka: Vaka) {
-    sonucuGizle();
+    sonIstek.current?.abort();
+    setAnaliz({ tur: "bekliyor", mesaj: "Hazır vaka yüklendi. Sonuç için Analiz et’e basın." });
     const yuklenen = vakaDegerleri(vaka.values);
     setDegerler(yuklenen.degerler);
     setAlbuminBirimi("g/L");
@@ -140,8 +157,8 @@ export default function Analiz() {
 
   // "Değerleri düzenle" (dar ekran): sonuç gizlenir, form açılır, ilk alana odaklanır
   function duzenle() {
-    sonucuGizle();
-    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-alan="ph"]')?.focus());
+    sonucuGizle("Değerleri düzenleyin, ardından yeniden analiz edin.");
+    ilkAlanaGit();
   }
 
   function alanAyrildi(ad: AlanAnahtari) {
@@ -243,6 +260,7 @@ export default function Analiz() {
           onMineralBirim={mineralBirimiDegisti}
           onCihaz={cihazDegisti}
           onGonder={gonder}
+          onTemizle={temizle}
         />
         <main className={styles.ana}>
           <AnaAlan
@@ -251,6 +269,7 @@ export default function Analiz() {
             onVakalar={() => setVakaPaneliAcik(true)}
             onAlanaGit={alanaGit}
             onDuzenle={duzenle}
+            onTemizle={temizle}
           />
         </main>
       </div>
@@ -277,24 +296,40 @@ function AnaAlan({
   onVakalar,
   onAlanaGit,
   onDuzenle,
+  onTemizle,
 }: {
   durum: AnalizDurumu;
   meta: Meta | undefined;
   onVakalar: () => void;
   onAlanaGit: (alan: string) => void;
   onDuzenle: () => void;
+  onTemizle: () => void;
 }) {
   switch (durum.tur) {
     case "bos":
       return <BosEkran onVakalar={onVakalar} />;
+    case "bekliyor":
+      return (
+        <p className={styles.bekliyor} role="status">
+          {durum.mesaj}
+        </p>
+      );
     case "suruyor":
       return <p role="status">Analiz ediliyor…</p>;
     case "hazir":
       // Sonuç yalnızca analizin yapıldığı girdilerle gösterilir; meta yoksa (olmaz) gösterilmez
       return meta ? (
         <>
-          <GirdiOzeti istek={durum.istek} onDuzenle={onDuzenle} />
           <SonucEkrani istek={durum.istek} sonuc={durum.sonuc} meta={meta} onAlanaGit={onAlanaGit} />
+          {/* Yalnız telefonda: sonuç açıkken form gizlidir */}
+          <div className={styles.sonucCubugu}>
+            <button type="button" className={dugme.dolgun} onClick={onDuzenle}>
+              Değerleri düzenle
+            </button>
+            <button type="button" className={dugme.ghost} onClick={onTemizle}>
+              Temizle
+            </button>
+          </div>
         </>
       ) : null;
     case "gecersiz":

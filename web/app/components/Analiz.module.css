@@ -62,6 +62,15 @@
   font-weight: 500;
 }
 
+.bekliyor {
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+
+.sonucCubugu {
+  display: none;
+}
+
 /* Tablet: iki sütun kalır, giriş paneli daralır */
 @media (max-width: 1000px) {
   .govde {
@@ -81,5 +90,18 @@
 
   .ana {
     padding: 20px 16px 28px;
+  }
+
+  .sonucCubugu {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin: 24px -16px -28px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
   }
 }

@@ -65,8 +65,20 @@
 .eylem {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: auto;
+  gap: 8px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: auto -24px -24px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.dugmeler {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
 }
 
 .yardim {
@@ -79,6 +91,11 @@
     border-right: 0;
     border-bottom: 1px solid var(--line);
     padding: 20px 16px;
+  }
+
+  .eylem {
+    margin: auto -16px -20px;
+    padding: 10px 16px;
   }
 
   /* Sonuç açıkken form gizlenir; yerine girilen değerlerin özeti görünür (GirdiOzeti) */
