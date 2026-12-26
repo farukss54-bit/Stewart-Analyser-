@@ -11,7 +11,7 @@ React arayüzünü (web) ve API'sini tek komutla Docker üzerinde çalıştırı
 Sunucuda:
 
 ```bash
-git clone -b feature/react-arayuz https://github.com/farukss54-bit/Stewart-Analyser-.git
+git clone https://github.com/farukss54-bit/Stewart-Analyser-.git
 cd Stewart-Analyser-
 
 # Arayüzün hangi adresten dinleyeceği: sunucunun Tailscale IP'si
@@ -33,6 +33,15 @@ Telefonda (Tailscale açıkken) tarayıcıya `http://<sunucunun-tailscale-ip>:30
 ## Güncelleme
 ```bash
 cd Stewart-Analyser-
+git pull
+docker compose up -d --build
+```
+
+Sunucuyu daha önce `feature/react-arayuz` dalıyla kurduysanız o dal artık güncellenmez; bir kez `main`'e geçin:
+
+```bash
+git fetch origin
+git switch main
 git pull
 docker compose up -d --build
 ```

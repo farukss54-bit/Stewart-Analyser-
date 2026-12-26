@@ -80,7 +80,7 @@ docker run -p 8501:8501 stewart-analyzer
 
 ## 🖥️ React/Next.js interface (experimental)
 
-A second front end lives next to the Streamlit app. The calculation engine (`core.py`) is shared and untouched: the web interface only displays what the engine returns and never computes clinical values itself.
+A second front end lives next to the Streamlit app. Both front ends share the same calculation engine (`core.py`): the web interface only displays what the engine returns and never computes clinical values itself.
 
 - `api/` — stateless FastAPI layer (`/api/analyze`, `/api/batch`, `/api/cases`, `/api/references`, …) that calls `core.py`, `validation.py` and `services.py`
 - `web/` — Next.js (App Router, TypeScript) interface: quick and advanced mode, ready cases, classic comparison, single and batch CSV, charts, references, light/dark theme, phone/tablet layout
@@ -144,16 +144,27 @@ pytest --cov=. --cov-report=html
 ├── tests/
 │   ├── test_api.py, test_api_batch.py  # HTTP API tests (golden tests against core)
 │   ├── test_app_bd.py            # Streamlit BD-box behaviour (AppTest)
+│   ├── test_app_ileri_alanlar.py # Streamlit advanced-mode optional fields (AppTest)
+│   ├── test_birimler.py          # Phosphate/Mg mg/dL conversion
 │   ├── test_cds_differential.py  # CDS differential module tests
+│   ├── test_cds_esikleri.py      # Note thresholds and masking
 │   ├── test_core.py              # Unit tests
+│   ├── test_giris_guvenligi.py   # Input and CSV safety (BD sign, suspicious columns)
+│   ├── test_headline.py          # Headline sentence
+│   ├── test_klinik_dil.py        # Clinical wording
+│   ├── test_kompanzasyon_formulleri.py  # Compensation formulas
+│   ├── test_primer_bozukluk.py   # Primary disorder decision
 │   ├── test_regression.py        # Regression tests
 │   ├── test_services.py          # Shared service functions
+│   ├── test_sig_yorumu.py        # SIG interpretation conditions
 │   ├── test_ui_imports.py        # UI import smoke tests
 │   └── test_validation.py        # Edge case tests
 ├── requirements.txt    # Dependencies (Streamlit app)
 ├── Dockerfile          # Production container (Streamlit)
+├── docker-compose.yml  # React interface + API for a home server
 ├── docs/
 │   ├── AGENTS.md       # Agent guide (for AI developers)
+│   ├── SUNUCU_KURULUMU.md    # Home server setup guide (Turkish)
 │   └── BE_FORMUL_RAPORU.txt  # BE formula verification report
 ├── README.md           # This file
 └── README_TR.md        # Turkish version
@@ -166,13 +177,13 @@ pytest --cov=. --cov-report=html
 ### Quick Mode
 1. Select "Quick (Clinical)" from sidebar
 2. Enter pH, pCO₂, Na, Cl
-3. Optional: K, lactate, albumin
+3. Optional: lactate, albumin
 4. Click "Analyze"
 
 ### Advanced Mode
 1. Select "Advanced" from sidebar
-2. Enter all parameters (including Ca, Mg, phosphate)
-3. View SIG calculation and full mechanism analysis
+2. Enter the available parameters (K, ionized Ca, Mg, phosphate, lactate and albumin are optional; Mg and phosphate accept mmol/L or mg/dL)
+3. View SIG calculation and full mechanism analysis. SIG is always shown as a number, but it is interpreted only when all six optional parameters are entered and metabolic acidosis is present (BE < −2)
 
 ### Sample Cases
 1. Select a case from "📚 Sample Cases" in sidebar
@@ -182,7 +193,8 @@ pytest --cov=. --cov-report=html
 ### Batch Analysis
 1. Upload a CSV file (one row per patient)
 2. Automatic validation and analysis
-3. Download results
+3. Check the `status` column: `OK`, `CHECK` (analyzed, but the Na/Cl columns may be swapped or Ca may be total rather than ionized; verify the values) or `ERROR` (not analyzed)
+4. Download results
 
 ---
 

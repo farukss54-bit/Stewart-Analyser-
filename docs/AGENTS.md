@@ -27,7 +27,7 @@
 | Konteyner | Docker | python:3.12-slim |
 | IDE | VS Code / GitHub Codespaces | devcontainer.json mevcut |
 
-**Not:** `pyproject.toml` ve `setup.py` yoktur. Python tarafı düz `requirements.txt` ile yönetilir. `feature/react-arayuz` dalında ek olarak `api/requirements.txt` (FastAPI) ve `web/package.json` (Next.js 16, React 19, TypeScript, Vitest) vardır; ikisi de Streamlit uygulamasının bağımlılıklarına karışmaz.
+**Not:** `pyproject.toml` ve `setup.py` yoktur. Python tarafı düz `requirements.txt` ile yönetilir. React arayüzü için ek olarak `api/requirements.txt` (FastAPI) ve `web/package.json` (Next.js 16, React 19, TypeScript, Vitest) vardır; ikisi de Streamlit uygulamasının bağımlılıklarına karışmaz.
 
 ---
 
@@ -60,13 +60,13 @@ Streamlit uygulamasının kaynak dosyaları proje kökündedir (flat yapı). Rea
 └── .devcontainer/devcontainer.json  # VS Code / Codespaces yapılandırması
 ```
 
-`tests/` altına ayrıca `test_api.py`, `test_api_batch.py` (API; çekirdekle altın testler), `test_services.py` ve `test_app_bd.py` (Streamlit BD kutusu, `AppTest`) eklenmiştir.
+`tests/` altına ayrıca `test_api.py`, `test_api_batch.py` (API; çekirdekle altın testler), `test_services.py`, `test_app_bd.py` ve `test_app_ileri_alanlar.py` (Streamlit, `AppTest`) ile klinik denetim testleri eklenmiştir: `test_primer_bozukluk.py`, `test_kompanzasyon_formulleri.py`, `test_sig_yorumu.py`, `test_cds_esikleri.py`, `test_headline.py`, `test_klinik_dil.py`, `test_birimler.py`, `test_giris_guvenligi.py`.
 
 ### Modül Sorumlulukları
 
 - **`app.py`**: Streamlit sayfa konfigürasyonu, sidebar (mod seçimi, hazır vakalar, batch mod), hızlı/gelişmiş analiz formları, batch CSV işleme, türetilmiş değerler (HCO3/BE) doğrulama bölümü. `core.py`'den `analyze_stewart()`'ı çağırır, `ui_components.py`'den render fonksiyonlarını kullanır.
 - **`core.py`**: Projenin en büyük ve en kritik dosyası. `StewartInput`, `StewartOutput`, `SIDValues`, `MechanismAnalysis`, `Headline`, `CDSNote` gibi tüm dataclass'ları içerir. `analyze_stewart()` ana fonksiyonu buradadır. SIG hesaplama, kompanzasyon değerlendirmesi, dominant bozukluk tespiti, mekanizma analizi, headline oluşturma tamamen bu dosyadadır.
-- **`constants.py`**: Tüm klinik eşik değerler (pH, pCO2, elektrolitler, SID, SIG, BE), literatür referansları (Stewart-1983, Figge-1991, Fencl-2000, Berend-2014, Kellum-2009, Morgan-2009, Story-2016), validasyon mesajları, 3-katmanlı validasyon modeli (`PHYSIOLOGIC_LIMITS`, `EXTREME_THRESHOLDS`, `REFERENCE_RANGES`), hazır vakalar (`SAMPLE_CASES`), UI metinleri (`UI_TEXTS`), CDS not şablonları (`CDS_NOTES`), klasik karşılaştırma mesajları (`CLASSIC_COMPARISON`).
+- **`constants.py`**: Tüm klinik eşik değerler (pH, pCO2, elektrolitler, SID, SIG, BE), literatür referansları (Stewart-1983, Figge-1991, Figge-1992, Fencl-2000, Berend-2014, Kellum-2007, Morgan-2009, Story-2016), validasyon mesajları, 3-katmanlı validasyon modeli (`PHYSIOLOGIC_LIMITS`, `EXTREME_THRESHOLDS`, `REFERENCE_RANGES`), hazır vakalar (`SAMPLE_CASES`), UI metinleri (`UI_TEXTS`), CDS not şablonları (`CDS_NOTES`), klasik karşılaştırma mesajları (`CLASSIC_COMPARISON`).
 - **`ui_components.py`**: `render_headline()`, `render_basic_values()`, `render_contribution_breakdown()`, `render_sid_table()`, `render_stewart_params()`, `render_anion_gap()`, `render_compensation()`, `render_classic_comparison()`, `render_cds_notes()`, `render_soft_warnings()`, `render_warnings()`, `render_footer()` fonksiyonları. Emoji ve renk kodlamalı değer göstergeleri (`get_value_indicator()`).
 - **`visualization.py`**: `create_gamblegram()`, `create_contribution_chart()`, `create_sid_waterfall()`, `create_ph_gauge()` Plotly figürleri ve bunların Streamlit'te render edilmesi.
 - **`validation.py`**: `sanitize_numeric()` (virgül ondalık ayırıcı, boşluk temizleme, NaN/inf kontrolü), `validate_input_dict()` (sözlük validasyonu), `validate_csv_row()` (CSV satır validasyonu), `detect_albumin_unit()` (g/dL vs g/L otomatik algılama), `analyze_na_cl_swap_suspicion()` (Na/Cl kolon yer değiştirme şüphesi — ASLA otomatik düzeltme yapmaz, sadece raporlar).
@@ -83,7 +83,7 @@ streamlit run app.py
 ```
 Uygulama varsayılan olarak `http://localhost:8501` adresinde açılır.
 
-### React/Next.js arayüzü (`feature/react-arayuz`)
+### React/Next.js arayüzü
 ```bash
 pip install -r requirements.txt -r api/requirements.txt
 cd web && npm install && cd ..
@@ -202,25 +202,37 @@ Yeni bir veri yapısı eklerken `typing` modülünden `Optional`, `List`, `Dict`
 - Katkıda bulunan (contributing): 10-25% katkı
 - Minimal: <10% katkı
 - Laktat için özel eşikler vardır: ≥50% dominant, ≥25% anlamlı, >0% katkıda bulunan.
+- Listeye yalnızca etkisi 2 mEq/L'den büyük olan mekanizmalar girer (`CLINICAL_SIGNIFICANCE_THRESHOLD`; laktat için `LACTATE_THRESHOLD`). BE büyükken yüzdesi 10'un altında kalan bir mekanizma da bu koşulu sağlıyorsa gösterilir.
 
 ### Koşullu SIG Yorumlaması (Kritik)
-`core.py`'deki `analyze_mechanisms()` ve `generate_cds_notes()`'ta uygulanır:
+`core.py`'deki `analyze_stewart()`, `analyze_mechanisms()` ve `generate_cds_notes()`'ta uygulanır.
 
-SIG (Strong Ion Gap) **SADECE** şu koşullarda yorumlanır:
-- BE ≤ -3 (metabolik asidoz mevcut)
-- Laktat normal veya açıklayıcı değil (`abs(lactate_effect) < 2.0`)
-- Primer bozukluk metabolik asidoz
-- Primer respiratuvar bozukluk yok
+SIG (Strong Ion Gap) gelişmiş modda sayı olarak her zaman gösterilir, ama **SADECE** şu koşullarda yorumlanır:
+- Panel tam: laktat, albümin, fosfat, K, iyonize Ca ve Mg girilmiş (`assess_sig_reliability()` → `reliable`)
+- BE < -2 (metabolik asidoz; `CLINICAL_SIGNIFICANCE_THRESHOLD`)
+- SIG yüksekliğine bağlı yorum notları için ayrıca: primer respiratuvar bozukluk yok
 
-Aksi halde SIG yüksek olsa bile "ölçülmemiş anyon" olarak raporlanmaz. Bu, en sık yapılan mantık hatalarından biridir; değişiklik yaparken bu koşulları korumak zorunludur.
+Eksik panelde uyarı, eksik parametreyi ve SIG'in hangi yöne kaymış olabileceğini söyler (`SIG_MAY_BE_HIGH` / `SIG_MAY_BE_LOW`).
+
+**Laktat yüksekliği SIG yorumunu engellemez:** SIG ve kalan etki laktattan zaten arındırılmıştır.
+
+Kalan etki (BE − Na-Cl − albümin − laktat) iki modda da hesaplanır ve mekanizma olarak yalnızca BE < -2 iken listelenir. Laktat ya da albümin girilmemişse "ölçülmemiş anyon" denmez; "girilmeyen … etkisini de içerir" yazılır.
+
+Değişiklik yaparken bu koşulları korumak zorunludur (`tests/test_sig_yorumu.py`).
 
 ### Dominant Bozukluk Tespiti Karar Sırası
-`determine_dominant_disorder()`'da değiştirilemez bir karar sırası vardır:
+"Primer bozukluk ne?" sorusunun tek kaynağı `assess_compensation()`'dır; başlık, yorum notları ve `determine_dominant_disorder()` aynı kararı kullanır. Bu karar başka bir yerde yeniden hesaplanmaz.
 
-1. Önce primer respiratuvar bozukluklar kontrol edilir (pH + pCO2 uyumu + BE normal/hafif).
-2. Sonra primer metabolik bozukluklar kontrol edilir (pH + BE uyumu).
-3. Ardından mikst bozukluklar.
-4. Son olarak normal veya belirsiz durumlar.
+`assess_compensation()`:
+1. Asidemi: BE < -2 ise primer metabolik asidoz; değilse pCO2 yüksekse primer respiratuvar asidoz. Alkalemi simetriktir.
+2. pH normal, pCO2 ve BE aynı yönde anormal (kompanse tablo): primer bozukluk pH'ın 7.40'a göre tarafından seçilir; tam 7.40'ta iki yorum da yazılır.
+3. pH normal, yukarıdaki kompanse tablo yok ve BE anormal: primer metabolik.
+4. pH ve BE normal, pCO2 anormal: primer respiratuvar süreç.
+
+`determine_dominant_disorder()` bu karara bileşenleri ekler:
+1. Primer respiratuvar: HCO3 beklenen kronik kompanzasyonu aşıyorsa mikst.
+2. Primer metabolik: metabolik bileşenler mEq/L büyüklüğüne göre sıralanır. Aynı yönlü ek respiratuvar bozukluk mikst sayılır; zıt yönlüde baskın süreç metabolik kalır. "Sınırda" kompanzasyon (Winter'da 2 < |fark| ≤ 5) bileşen eklemez.
+3. Primer bozukluk bulunamadıysa normal ya da belirsiz durumlar.
 
 ### Hazır Vakalar (Sample Cases)
 `constants.py`'deki `SAMPLE_CASES` sözlüğü eğitim amaçlı vakalar içerir. Her vaka:
@@ -239,9 +251,12 @@ Uygulamanın her yerinde şu mesaj veya benzerleri görülür:
 Yeni UI bölümleri eklerken bu sorumluluk reddi metinlerini korumak veya benzerlerini eklemek gerekir.
 
 ### Girdi Güvenliği
-- `validation.py`'deki `sanitize_numeric()` virgül ondalık ayırıcıyı (`7,40` → `7.40`), boşlukları, NaN/inf değerlerini ve geçersiz string'leri güvenli şekilde işler.
+- `validation.py`'deki `sanitize_numeric()` virgül ondalık ayırıcıyı (`7,40` → `7.40`), baştaki/sondaki boşlukları ve NaN/inf değerlerini işler. Sayı dışı karakter içeren değer (`7.3x`, `13 8`, `140 mmol/L`) temizlenip kabul edilmez; satır hatalı sayılır.
 - `validate_input_dict()` ve `validate_csv_row()` üç katmanlı validasyon uygular.
-- **Na/Cl Swap Tespiti**: `analyze_na_cl_swap_suspicion()` Na ve Cl kolonlarının yer değiştirmiş olabileceğini analiz eder ancak **ASLA otomatik düzeltme yapmaz**. Sadece şüpheyi raporlar ve kullanıcının karar vermesini bekler. Bu davranış değiştirilemez.
+- **Na/Cl Swap Tespiti**: `analyze_na_cl_swap_suspicion()` Na ve Cl kolonlarının yer değiştirmiş olabileceğini analiz eder ancak **ASLA otomatik düzeltme yapmaz**. Sadece şüpheyi raporlar ve kullanıcının karar vermesini bekler. Bu davranış değiştirilemez. Toplu analizde yüksek ve orta güvenli şüphede satırın durumu `OK` yerine `CHECK` olur.
+- **Total Ca şüphesi (CSV)**: Ca > 1.6 mmol/L (`CA_TOTAL_SUPHE_ESIGI`) ise satır `CHECK` olur ve Ca hesaba katılmaz.
+- **Birimler**: fosfat ve Mg mg/dL olarak da girilebilir (CSV'de `po4_mgdl`, `mg_mgdl`); aynı parametre iki birimde birden verilirse satır hatalıdır.
+- **Aralık dışı BE, HCO3, albümin (CSV)**: değer kullanılmaz ve uyarı bunu açıkça söyler.
 
 ### Loglama ve PHI (Hasta Kimlik Bilgisi)
 - `logger.py`'deki `log_analysis_error()` sadece sayısal parametreleri loglar (`ph`, `pco2`, `na`, `cl`, vb.). Hasta adı, kimlik numarası, doğum tarihi gibi PHI asla loglanmaz.
@@ -249,7 +264,9 @@ Yeni UI bölümleri eklerken bu sorumluluk reddi metinlerini korumak veya benzer
 - Log seviyeleri: INFO (kullanıcı aksiyonları), WARNING (hesaplama uyarıları), ERROR (başarısız analizler), DEBUG (geliştirme detayları).
 
 ### BE İşaret Hatası Tespiti
-`app.py`'deki `check_be_sign_error()` fonksiyonu, pH asidemi gösterirken BE pozitif veya pH alkalemi gösterirken BE negatif olduğunda işaret hatası olduğunu tespit eder ve analizi durdurur. Bu, klinik olarak yaygın bir veri giriş hatasını önler.
+- `services.py`'deki `check_be_sign_error()`, asidemide BE > +2 ya da alkalemide BE < -2 olduğunda olası işaret hatasını bildirir. **Yalnızca uyarıdır, analizi durdurmaz:** bu birleşim solunumsal bozuklukta (örn. KOAH) fizyolojik olabilir.
+- BD (baz açığı) işaretliyken negatif değer girilmesi çift işaret hatasıdır ve analizi durdurur (`core.validate_input`, `validation.validate_input_dict`).
+- BD girişinde işareti yalnızca çekirdek çevirir; arayüz ham değeri ve bayrağı gönderir.
 
 ---
 
@@ -274,7 +291,7 @@ Yeni UI bölümleri eklerken bu sorumluluk reddi metinlerini korumak veya benzer
 
 ## 10. Sık Karşılaşılan Tuzaklar
 
-1. **SIG'i her zaman yorumlamak**: SIG yalnızca metabolik asidoz bağlamında yorumlanır. Primer respiratuvar bozukluk veya normal BE durumlarında yüksek SIG "ölçülmemiş anyon" olarak raporlanmamalıdır.
+1. **SIG'i her zaman yorumlamak**: SIG yalnızca tam panelde ve metabolik asidoz bağlamında yorumlanır. Primer respiratuvar bozukluk veya normal BE durumlarında yüksek SIG "ölçülmemiş anyon" olarak raporlanmamalıdır.
 2. **Tanısal dil kullanmak**: "Ketoasidoz", "üremik asidoz", "laktik asidoz" gibi tanısal terimler kullanılmaz. Bunun yerine mekanizma odaklı, tanı dışı dil kullanılır.
 3. **Na/Cl swap'i otomatik düzeltmek**: Validasyon modülü sadece şüphe raporlar, asla otomatik düzeltme yapmaz.
 4. **Yeni sabitleri `core.py`'ye yazmak**: Tüm klinik sabitler `constants.py`'de toplanır. `core.py` sadece `constants.py`'den import eder.

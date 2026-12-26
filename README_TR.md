@@ -1,6 +1,6 @@
 # 🩸 Stewart Asit-Baz Analizi
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://stewart-analyzer.streamlit.app)
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://n7fyxlln7scrqcnsbssn9w.streamlit.app/)
 [![Tests](https://github.com/farukss54-bit/Stewart-Analyser-/actions/workflows/tests.yml/badge.svg)](https://github.com/farukss54-bit/Stewart-Analyser-/actions/workflows/tests.yml)
 [![Python](https://img.shields.io/badge/python-3.12-blue)]()
 
@@ -46,7 +46,7 @@ Klasik asit-baz analizinin (Henderson-Hasselbalch, anyon gap) ötesinde, **güç
 - 📈 **SID Tablosu** — 3 katmanlı SID (simple / basic / full)
 - 🧮 **Katkı Ayrıştırma** — Her mekanizmanın BE'ye mEq/L ve % katkısı
 - 📉 **Grafikler** — Gamblegram, katkı bar grafiği, SID waterfall, pH gauge
-- 💡 **CDS Notları** — Kategorili (A/B/C) klinik karar destek ipuçları
+- 💡 **Yorum Notları** — Kategorili (A/B/C), fizyolojiye dayalı yorum notları (eğitim amaçlı; tanı ya da klinik karar aracı değildir)
 - ⚖️ **Klasik Karşılaştırma** — Stewart vs. klasik yaklaşım farkları
 
 ---
@@ -80,7 +80,7 @@ docker run -p 8501:8501 stewart-analyzer
 
 ## 🖥️ React/Next.js arayüzü (deneysel)
 
-Streamlit uygulamasının yanında ikinci bir ön yüz bulunur. Hesaplama çekirdeği (`core.py`) ortaktır ve değiştirilmemiştir: web arayüzü yalnızca çekirdeğin döndürdüğünü gösterir, klinik değer hesaplamaz.
+Streamlit uygulamasının yanında ikinci bir ön yüz bulunur. İki arayüz de aynı hesaplama çekirdeğini (`core.py`) kullanır: web arayüzü yalnızca çekirdeğin döndürdüğünü gösterir, klinik değer hesaplamaz.
 
 - `api/` — durumsuz FastAPI katmanı (`/api/analyze`, `/api/batch`, `/api/cases`, `/api/references`, …); `core.py`, `validation.py` ve `services.py`'yi çağırır
 - `web/` — Next.js (App Router, TypeScript) arayüzü: hızlı ve gelişmiş mod, hazır vakalar, klasik karşılaştırma, tekli ve toplu CSV, grafikler, referanslar, açık/koyu tema, telefon/tablet düzeni
@@ -144,16 +144,27 @@ pytest --cov=. --cov-report=html
 ├── tests/
 │   ├── test_api.py, test_api_batch.py  # HTTP API testleri (çekirdekle altın testler)
 │   ├── test_app_bd.py            # Streamlit BD kutusu davranışı (AppTest)
+│   ├── test_app_ileri_alanlar.py # Streamlit gelişmiş mod isteğe bağlı alanları (AppTest)
+│   ├── test_birimler.py          # Fosfat/Mg mg/dL çevrimi
 │   ├── test_cds_differential.py  # CDS diferansiyel modül testleri
+│   ├── test_cds_esikleri.py      # Not eşikleri ve maskeleme
 │   ├── test_core.py              # Birim testleri
+│   ├── test_giris_guvenligi.py   # Giriş ve CSV güvenliği (BD işareti, şüpheli kolonlar)
+│   ├── test_headline.py          # Başlık cümlesi
+│   ├── test_klinik_dil.py        # Klinik dil
+│   ├── test_kompanzasyon_formulleri.py  # Kompanzasyon formülleri
+│   ├── test_primer_bozukluk.py   # Primer bozukluk kararı
 │   ├── test_regression.py        # Regresyon testleri
 │   ├── test_services.py          # Ortak servis fonksiyonları
+│   ├── test_sig_yorumu.py        # SIG yorum koşulları
 │   ├── test_ui_imports.py        # UI import duman testleri
 │   └── test_validation.py        # Edge case testleri
 ├── requirements.txt    # Bağımlılıklar (Streamlit uygulaması)
 ├── Dockerfile          # Üretim konteyneri (Streamlit)
+├── docker-compose.yml  # Ev sunucusu için React arayüzü + API
 ├── docs/
 │   ├── AGENTS.md       # Ajan rehberi (AI geliştiriciler için)
+│   ├── SUNUCU_KURULUMU.md    # Ev sunucusu kurulum rehberi
 │   └── BE_FORMUL_RAPORU.txt  # BE formül doğrulama raporu
 ├── README.md           # İngilizce sürüm
 └── README_TR.md        # Bu dosya
@@ -166,13 +177,13 @@ pytest --cov=. --cov-report=html
 ### Hızlı Mod
 1. Sidebar'dan "Hızlı (Klinik)" seç
 2. pH, pCO₂, Na, Cl gir
-3. İsteğe bağlı: K, laktat, albümin
+3. İsteğe bağlı: laktat, albümin
 4. "Analiz Et" butonuna tıkla
 
 ### Gelişmiş Mod
 1. Sidebar'dan "Gelişmiş" seç
-2. Tüm parametreleri gir (Ca, Mg, fosfat dahil)
-3. SIG hesaplaması ve tam mekanizma analizi gör
+2. Elindeki parametreleri gir (K, iyonize Ca, Mg, fosfat, laktat ve albümin isteğe bağlıdır; Mg ve fosfat mmol/L ya da mg/dL girilebilir)
+3. SIG hesaplaması ve tam mekanizma analizi gör. SIG sayı olarak her zaman gösterilir; yorumu yalnızca bu altı parametrenin hepsi girildiğinde ve metabolik asidoz varken (BE < −2) yapılır
 
 ### Hazır Vakalar
 1. Sidebar'dan "📚 Hazır Vakalar" bölümünden vaka seç
@@ -182,7 +193,8 @@ pytest --cov=. --cov-report=html
 ### Batch Analiz
 1. CSV dosyası yükle (her satır bir hasta)
 2. Otomatik validasyon ve analiz
-3. Sonuçları indir
+3. `status` sütununa bak: `OK`, `CHECK` (analiz edildi ama Na/Cl kolonları yer değiştirmiş ya da iyonize yerine total Ca girilmiş olabilir; değerleri kontrol et) ya da `ERROR` (analiz edilmedi)
+4. Sonuçları indir
 
 ---
 
