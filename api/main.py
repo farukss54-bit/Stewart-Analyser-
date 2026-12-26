@@ -44,6 +44,8 @@ from constants import (
     CLINICAL_SIGNIFICANCE_THRESHOLD,
     HCO3_MAX,
     HCO3_MIN,
+    HCO3_NORMAL_HIGH,
+    HCO3_NORMAL_LOW,
     MG_MAX,
     MG_MIN,
     MG_MOLAR_MASS,
@@ -79,9 +81,8 @@ ROOT = Path(__file__).resolve().parent.parent
 ALBUMIN_GDL_TO_GL = 10.0
 
 # Sonuç ekranında normal bant olarak gösterilen iki aralık. Streamlit arayüzündeki göstergeyle
-# aynıdır (ui_components.get_value_indicator: HCO3 22-26, BE ±2). constants.py'de karşılıkları
-# olmadığı için burada tutulur; oraya taşınana kadar tek kopya bu dosyadadır.
-HCO3_REFERENCE_RANGE = (22.0, 26.0)
+# aynıdır (ui_components.get_value_indicator: HCO3 aralığı, BE ±2).
+HCO3_REFERENCE_RANGE = (HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH)
 BE_REFERENCE_RANGE = (-CLINICAL_SIGNIFICANCE_THRESHOLD, CLINICAL_SIGNIFICANCE_THRESHOLD)
 
 # Gelişmiş modun SID merdiveninde her katmanın normal değeri çizilir (constants.py'deki normal

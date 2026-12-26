@@ -82,16 +82,18 @@ PCO2_NORMAL = 40.0         # Hesaplamalarda kullanılan referans değer
 # =============================================================================
 # Referans: [BEREND-2014]
 # Not: HCO3 doğrudan ölçülmez, Henderson-Hasselbalch ile hesaplanır
-# Normal: 22-26 mEq/L
-# Metabolik asidoz: <22, Metabolik alkaloz: >26
+# Normal (arteriyel): 22-28 mEq/L
+# Metabolik asidoz: <22, Metabolik alkaloz: >28
 
 HCO3_MIN = 5.0             # Şiddetli metabolik asidoz (hayati tehlike)
 HCO3_MAX = 50.0            # Şiddetli metabolik alkaloz
 HCO3_NORMAL = 24.0         # [BEREND-2014] Referans değer
 HCO3_NORMAL_LOW = 22.0     # Arteriyel HCO3 referans aralığı alt sınırı
-HCO3_NORMAL_HIGH = 26.0    # Arteriyel HCO3 referans aralığı üst sınırı
-# 22–26 yaygın klinik referans aralığıdır; birincil künyesi PubMed retrieval ile
-# doğrulanamadı (2026-11-12, açık konu). Laboratuvarın kendi aralığı önceliklidir.
+HCO3_NORMAL_HIGH = 28.0    # Arteriyel HCO3 referans aralığı üst sınırı
+# 22–28: AACB 2022 kan gazı raporlama önerisi (arteriyel). Önerinin aslına ulaşılamadı; sayı onu
+# kullanan Alfred Pathology Handbook'tan alındı (pathology.alfred.org.au/handbook/?testid=584).
+# Sağlıklı erişkin çalışması (n=182, PMID 21619466) ikincil özete göre 21–27 bildirir. Eski
+# 22–26 aralığının birincil kaynağı bulunamadı. Laboratuvarın kendi aralığı önceliklidir.
 HCO3_MISMATCH_THRESHOLD = 2.0  # Manuel-hesaplanan fark toleransı
 
 # =============================================================================
@@ -985,11 +987,11 @@ Karbondioksit parsiyel basıncı. Asit-baz dengesinin solunumsal bileşenini yan
 
 Bikarbonat konsantrasyonu. Asit-baz dengesinin metabolik bileşenini yansıtır.
 
-**Normal:** 22–26 mEq/L
+**Normal:** 22–28 mEq/L
 
 **Düşükse:** Metabolik asidoz
 **Yüksekse:** Metabolik alkaloz""",
-        "normal": "22-26 mEq/L"
+        "normal": "22-28 mEq/L"
     },
     
     "be": {

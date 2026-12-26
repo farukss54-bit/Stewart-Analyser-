@@ -15,7 +15,8 @@ import pytest
 
 import constants as C
 import core
-from core import StewartInput, analyze_stewart
+from core import StewartInput, analyze_stewart, generate_classic_comparison
+from ui_components import get_value_indicator
 
 
 def _analiz(**degerler):
@@ -163,7 +164,21 @@ class TestAdim8bKararlari:
         assert any(m.identifier == "lactate" for m in out.mechanism_analysis.all_mechanisms)
 
     def test_hco3_normal_araligi_sabitten(self):
-        assert (C.HCO3_NORMAL_LOW, C.HCO3_NORMAL_HIGH) == (22.0, 26.0)
+        # Arteriyel 22–28 (karar: Faruk, 2026-12-26)
+        assert (C.HCO3_NORMAL_LOW, C.HCO3_NORMAL_HIGH) == (22.0, 28.0)
+        assert C.PARAM_DEFINITIONS["hco3"]["normal"] == "22-28 mEq/L"
+        assert "22–28 mEq/L" in C.PARAM_DEFINITIONS["hco3"]["long"]
+
+    def test_hco3_gostergesi_araligi_izler(self):
+        siddet = {v: get_value_indicator(v, "hco3")["severity"] for v in (21.9, 22.0, 27.0, 28.0, 28.1)}
+        assert siddet == {21.9: "hafif", 22.0: "normal", 27.0: "normal", 28.0: "normal", 28.1: "hafif"}
+
+    def test_hco3_27_normal_sayilir_sid_notu_cikar(self):
+        def notlar(hco3):
+            return generate_classic_comparison(hco3, 3.0, -4.0, None, None, 10.0, None, None).differences
+        beklenen = C.CLASSIC_COMPARISON["hco3_normal_sid_low"]
+        assert beklenen in notlar(27.0)
+        assert beklenen not in notlar(28.1)
 
     def test_hiponatremide_hiperkloremi_paterni_yakalanir(self):
         # Na 128, Cl 100: Na−Cl 28 (etki −10), mutlak Cl normal

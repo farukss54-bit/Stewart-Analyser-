@@ -10,7 +10,8 @@ from dataclasses import dataclass
 
 from constants import (
     SID_NORMAL_SIMPLE, SID_NORMAL_BASIC, SID_NORMAL_FULL,
-    PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES, AG_HIGH_THRESHOLD
+    PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES, AG_HIGH_THRESHOLD,
+    HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH
 )
 from core import classify_anion_gap, CompensationStatus
 
@@ -88,7 +89,7 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬇", "text": "Çok Düşük", "severity": "siddetli", "color": "#FF4444"}
         elif value < 18:
             result = {"emoji": "🟠", "arrow": "⬇", "text": "Düşük", "severity": "orta", "color": "#FF8800"}
-        elif value < 22:
+        elif value < HCO3_NORMAL_LOW:
             result = {"emoji": "🟡", "arrow": "⬇", "text": "Hafif Düşük", "severity": "hafif", "color": "#FFCC00"}
         elif value > 40:
             result = {"emoji": "🚨", "arrow": "⬆", "text": "KRİTİK YÜKSEK", "severity": "kritik", "color": "#FF0000"}
@@ -96,7 +97,7 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬆", "text": "Çok Yüksek", "severity": "siddetli", "color": "#FF4444"}
         elif value > 30:
             result = {"emoji": "🟠", "arrow": "⬆", "text": "Yüksek", "severity": "orta", "color": "#FF8800"}
-        elif value > 26:
+        elif value > HCO3_NORMAL_HIGH:
             result = {"emoji": "🟡", "arrow": "⬆", "text": "Hafif Yüksek", "severity": "hafif", "color": "#FFCC00"}
     
     elif param == "be":
