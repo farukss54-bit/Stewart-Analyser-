@@ -57,6 +57,31 @@ class TestBagdasmayanGazDegerleri:
         assert not any(self.UYARI in w for w in out.warnings)
 
 
+class TestImkansizHco3Basligi:
+    """HCO3 > 100: başlık yorum yapmaz (Faruk, 2026-12-27). 94 ile yaşayan olgu var (PMID 33442435)."""
+    BASLIK = "pH ve pCO₂ değerlerini kontrol edin."
+
+    def test_100_ustunde_baslik_yorum_yapmaz(self):
+        out = _analiz("quick", ph=7.90, pco2=60, na=140, cl=90, lactate=5.0, albumin_gl=30)
+        assert out.headline.dominant_mechanism == self.BASLIK
+        assert out.headline.respiratory_status == ""
+        assert out.mechanism_analysis.respiratory_status == ""
+        assert out.mechanism_badges == {}
+        assert out.classic_comparison.missed_by_classic == []
+        # Laktat pH ve pCO2'den bağımsızdır; ötekiler HCO3'e dayanır
+        assert [n.category for n in out.cds_notes] == ["laktat"]
+
+    @pytest.mark.parametrize("ph, pco2, cl", [(7.66, 82, 60), (7.38, 90, 85), (6.80, 10, 100)])
+    def test_gercek_olabilecek_degerlerde_yorum_surer(self, ph, pco2, cl):
+        out = _analiz("quick", ph=ph, pco2=pco2, na=140, cl=cl, lactate=1.0, albumin_gl=40)
+        assert out.headline.dominant_mechanism != self.BASLIK
+        assert "HCO3_OUT_OF_RANGE" in out.flags
+
+    def test_na_cl_takasi_basligi_onceliklidir(self):
+        out = _analiz("quick", ph=7.90, pco2=60, na=100, cl=140)
+        assert out.headline.dominant_mechanism.startswith("Na ve Cl")
+
+
 def test_streamlit_hizli_modda_potasyum_girilebilir():
     logging.disable(logging.CRITICAL)
     at = AppTest.from_file(APP, default_timeout=60)

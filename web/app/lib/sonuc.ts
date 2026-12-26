@@ -134,9 +134,9 @@ export interface Katkilar {
   enBuyuk: number;
 }
 
-/** Başlık değerlerin kontrolünü istiyorsa (Na/Cl takası, uyuşmayan BE) etkiler yorumlanmaz */
+/** Başlık değerlerin kontrolünü istiyorsa (Na/Cl takası, uyuşmayan BE, bağdaşmayan pH–pCO₂) etkiler yorumlanmaz */
 function degerlerSupheli(sonuc: Sonuc): boolean {
-  return sonuc.headline?.dominant_mechanism?.endsWith("değerleri kontrol edin.") ?? false;
+  return sonuc.headline?.dominant_mechanism?.endsWith("kontrol edin.") ?? false;
 }
 
 /**

@@ -68,6 +68,7 @@ class TestHealthAndMeta:
         body = client.get("/api/meta").json()
         assert body["clinical_significance_threshold"] == CLINICAL_SIGNIFICANCE_THRESHOLD
         assert body["reference_ranges"]["ph"] == {"low": 7.35, "high": 7.45}
+        assert body["reference_ranges"]["k"] == {"low": 3.5, "high": 5.5}
 
     def test_meta_has_display_ranges_for_hco3_and_be(self):
         """Sonuç ekranı HCO3 ve BE için de normal bant çizer (Streamlit göstergesiyle aynı değerler)."""

@@ -87,6 +87,9 @@ PCO2_NORMAL = 40.0         # Hesaplamalarda kullanılan referans değer
 
 HCO3_MIN = 5.0             # Şiddetli metabolik asidoz (hayati tehlike)
 HCO3_MAX = 50.0            # Şiddetli metabolik alkaloz
+# Hesaplanan HCO3 bunun üstündeyse başlık yorum yapmaz, pH ve pCO2'nin kontrolünü ister (Faruk, 2026-12-27).
+# Yayımlanmış bir sınır değildir: taramada bulunan en yüksek gerçek değer 94'tür (kusma, iyileşmiş; PMID 33442435).
+HCO3_IMPLAUSIBLE = 100.0
 HCO3_NORMAL = 24.0         # [BEREND-2014] Referans değer
 HCO3_NORMAL_LOW = 22.0     # Arteriyel HCO3 referans aralığı alt sınırı
 HCO3_NORMAL_HIGH = 28.0    # Arteriyel HCO3 referans aralığı üst sınırı
@@ -310,7 +313,10 @@ WINTERS_SINIR = 5             # 2 < |fark| ≤ 5: sınırda, ek respiratuvar bil
 ALKALOSIS_PCO2_COEFFICIENT = 0.7
 ALKALOSIS_HCO3_REFERENCE = 24.0
 ALKALOSIS_PCO2_REFERENCE = 40.0
-ALKALOSIS_TOLERANCE = 2
+ALKALOSIS_TOLERANCE = 2       # |fark| ≤ 2: uygun kompanzasyon
+ALKALOSIS_SINIR = 5           # 2 < |fark| ≤ 5: sınırda; > 5: ek respiratuvar bozukluk (Faruk'un kararı, 2026-12-27)
+# Kaynaklar aynı eğimle (0.7) payı ±2 (Sithole 2022) ile ±5 (Yee 2022, DOI 10.34067/KID.0008102021) arasında
+# verir. Perez 2012 (PMID 22854166, 52 hasta) eğimi 1.2 bulmuştur; tek çalışma olduğundan formül değiştirilmedi.
 
 # --- Respiratuvar Asidoz Kompanzasyonu ---
 # Akut: HCO3 = 24 + 0.1 × (pCO2 - 40)  → Her 10↑ pCO2 = 1↑ HCO3
@@ -561,7 +567,7 @@ CDS_NOTES = {
     "anion_marked": "Ölçülmemiş anyon belirgin artmış.",
     "anion_marked_with_lactate": "Laktat tek başına açıklamıyor: ölçülmemiş anyon da belirgin artmış.",
     "anion_causes": f"Olası nedenler: {_KETOASIDOZ_BOBREK}.",
-    "anion_causes_marked_with_lactate": "Olası nedenler: böbrek yetmezliği, ketoasidoz (diyabet, alkol, açlık).",
+    "anion_causes_marked_with_lactate": "Olası nedenler: böbrek yetmezliği, ketoasidoz (diyabet, alkol, açlık).",  # yalnız laktat > 4 iken
     "anion_causes_no_lactate": f"Olası nedenler: {_LAKTIK_NEDENLER}, {_KETOASIDOZ_BOBREK}.",
     "anion_toxins": "Bunlarla açıklanamıyorsa: metanol, etilen glikol, salisilat.",
     "anion_sepsis": "Sepsiste nedeni belirlenemeyen bir miktar artış da görülebilir.",

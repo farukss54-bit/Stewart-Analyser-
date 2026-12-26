@@ -154,7 +154,7 @@ class TestAdim8bKararlari:
         # Kronik respiratuvar alkaloz, renal kompanzasyon: Cl tutulur, Na−Cl düşer
         out = _analiz(ph=7.44, pco2=28, na=140, cl=108, lactate=1.0, albumin_gl=42.0)
         satirlar = out.headline.significant_mechanisms
-        assert satirlar and satirlar[0].startswith("Sekonder/kompansatuar: Güçlü iyon")
+        assert satirlar and satirlar[0].startswith("Sekonder/kompansatuar: Hiperkloremik metabolik asidoz")
 
     def test_normal_laktat_mekanizma_sayilmaz(self):
         out = _analiz(ph=7.30, pco2=31, na=140, cl=112, lactate=1.5, albumin_gl=42.0)

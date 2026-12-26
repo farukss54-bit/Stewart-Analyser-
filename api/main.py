@@ -45,6 +45,8 @@ from constants import (
     HCO3_MAX,
     HCO3_MIN,
     HCO3_NORMAL_HIGH,
+    CDS_K_HIGH,
+    CDS_K_LOW,
     HCO3_NORMAL_LOW,
     MG_MAX,
     MG_MIN,
@@ -83,6 +85,7 @@ ALBUMIN_GDL_TO_GL = 10.0
 # Sonuç ekranında normal bant olarak gösterilen iki aralık. Streamlit arayüzündeki göstergeyle
 # aynıdır (ui_components.get_value_indicator: HCO3 aralığı, BE ±2).
 HCO3_REFERENCE_RANGE = (HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH)
+K_REFERENCE_RANGE = (CDS_K_LOW, CDS_K_HIGH)  # notlardaki hipo/hiperkalemi sınırlarıyla aynı
 BE_REFERENCE_RANGE = (-CLINICAL_SIGNIFICANCE_THRESHOLD, CLINICAL_SIGNIFICANCE_THRESHOLD)
 
 # Gelişmiş modun SID merdiveninde her katmanın normal değeri çizilir (constants.py'deki normal
@@ -135,6 +138,7 @@ def meta() -> MetaResponse:
         **REFERENCE_RANGES,
         "hco3": HCO3_REFERENCE_RANGE,
         "be": BE_REFERENCE_RANGE,
+        "k": K_REFERENCE_RANGE,
         **{ad: (normal - SID_NORMAL_RANGE, normal + SID_NORMAL_RANGE) for ad, normal in SID_REFERENCE_RANGES.items()},
     }
     reference_ranges = {name: ReferenceRange(low=lo, high=hi) for name, (lo, hi) in ranges.items()}

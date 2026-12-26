@@ -78,7 +78,20 @@ class TestMetabolikAlkalozBeklenenPco2:
         assert out.compensation_code == CompensationStatus.APPROPRIATE
         assert "± 2" in out.compensation_details
 
-    def test_fark_2_disi_ek_respiratuvar_alkaloz(self):
-        # beklenen 50, ölçülen 46 → fark −4 (eski formül 0.7 × 38 + 20 = 46.6 ± 5 ile "uygun" derdi)
-        out = _analiz(ph=7.55, pco2=46, na=138, cl=88, hco3=38.0, be=14.0, lactate=1.0, albumin_gl=42.0)
-        assert out.compensation_code == CompensationStatus.ADDED_RESP_ALKALOSIS
+    @pytest.mark.parametrize("pco2, kod", [
+        # Beklenen 50. 2–5 arası "sınırda": kaynaklar payı ±2 ile ±5 arasında verir (Faruk, 2026-12-27)
+        (44, CompensationStatus.ADDED_RESP_ALKALOSIS),
+        (45, CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE),
+        (47, CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE),
+        (48, CompensationStatus.APPROPRIATE),
+        (52, CompensationStatus.APPROPRIATE),
+        (53, CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE),
+        (55, CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE),
+        (56, CompensationStatus.ADDED_RESP_ACIDOSIS),
+    ])
+    def test_kademeler(self, pco2, kod):
+        out = _analiz(ph=7.50, pco2=pco2, na=138, cl=88, hco3=38.0, be=14.0, lactate=1.0, albumin_gl=42.0)
+        assert out.compensation_code == kod
+        if kod in (CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE, CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE):
+            assert "sınırda" in out.compensation_details
+            assert out.dominant_disorder != "mixed_disorder"

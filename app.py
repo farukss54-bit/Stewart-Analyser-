@@ -440,7 +440,7 @@ elif mod == "Hızlı (Klinik)":
         render_warnings(out.warnings)
         
         # Basic values
-        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source)
+        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source, k=k)
         
         st.divider()
         
@@ -577,7 +577,7 @@ else:  # Gelişmiş mod
         render_warnings(out.warnings)
         
         # Basic values
-        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source)
+        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source, k=k)
         
         st.divider()
         

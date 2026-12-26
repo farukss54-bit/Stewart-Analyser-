@@ -142,7 +142,7 @@ class TestHeadlineGeneration:
         headline = generate_headline(mechanism, 7.28, 30, -10)
         
         # Should identify SID as dominant (80% contribution), not lactate
-        assert "SID" in headline.dominant_mechanism or "Güçlü iyon" in headline.dominant_mechanism
+        assert headline.dominant_mechanism.startswith("Hiperkloremik metabolik asidoz")
         assert "Laktik asidoz" not in headline.dominant_mechanism  # Should NOT label as "lactic acidosis"
     
     def test_lactate_contribution_levels(self):
@@ -194,7 +194,7 @@ class TestMechanismAnalysis:
         
         # Should contain physiology-focused language
         if mechanism.dominant_mechanism:
-            assert "aracılı" in mechanism.dominant_mechanism.description.lower()
+            assert "hiperkloremik metabolik asidoz" == mechanism.dominant_mechanism.description.lower()
 
     def test_lactate_dominance_by_contribution(self):
         """Lactate dominance should be percentage-based, not presence-based"""

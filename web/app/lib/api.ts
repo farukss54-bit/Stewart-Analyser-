@@ -15,6 +15,9 @@ export type TopluSatir = components["schemas"]["BatchRow"];
 const ZAMAN_ASIMI_MS = 8000;
 // Toplu analiz binlerce satır içerebilir
 const TOPLU_ZAMAN_ASIMI_MS = 60000;
+// Vekil ile API arasındaki bağlantı arada bir kopup 500 döndürüyor (ECONNRESET). İstekler yalnız hesap
+// yapar, yinelemek zararsızdır; kısa bir beklemeyle bir kez yinelenir.
+const YINELEME_BEKLEMESI_MS = 200;
 
 /**
  * İstek sonucu. Hata türleri ayrıdır çünkü kullanıcıya söylenecek şey farklıdır:
@@ -37,10 +40,12 @@ async function istek<T>(
 ): Promise<ApiSonuc<T>> {
   const zamanAsimi = AbortSignal.timeout(zamanAsimiMs);
   try {
-    const yanit = await fetch(yol, {
-      ...init,
-      signal: signal ? AbortSignal.any([signal, zamanAsimi]) : zamanAsimi,
-    });
+    const secenekler = { ...init, signal: signal ? AbortSignal.any([signal, zamanAsimi]) : zamanAsimi };
+    let yanit = await fetch(yol, secenekler);
+    if (yanit.status >= 500) {
+      await new Promise((bitti) => setTimeout(bitti, YINELEME_BEKLEMESI_MS));
+      yanit = await fetch(yol, secenekler);
+    }
     if (yanit.status === 422) return { tur: "reddedildi" };
     if (!yanit.ok) return { tur: "sunucu" };
     try {

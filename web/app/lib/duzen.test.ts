@@ -47,6 +47,8 @@ describe("katkilar (katkı grafiği)", () => {
 
   it("değerler şüpheliyse BE bozuk olsa da asidoz/alkaloz ve ölçülmemiş anyon demez", () => {
     const k = katkilar(hasta(-22, -76, 0, -2, 56, "Na ve Cl yer değiştirmiş olabilir; değerleri kontrol edin."), 2);
+    const gaz = katkilar(hasta(92, 0, 0, 0, 92, "pH ve pCO₂ değerlerini kontrol edin."), 2);
+    expect(gaz!.baslik).not.toMatch(/asidoz|alkaloz/i);
     expect(JSON.stringify(k)).not.toMatch(/sidoz|lkaloz|anyon/);
   });
 

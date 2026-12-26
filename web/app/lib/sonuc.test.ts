@@ -43,7 +43,7 @@ const ORNEK = {
   warnings: ["K⁺, Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir."],
   soft_warnings: [],
   headline: {
-    dominant_mechanism: "Güçlü iyon (SID) aracılı metabolik asidoz (−11.0 mEq/L)",
+    dominant_mechanism: "Hiperkloremik metabolik asidoz (−11.0 mEq/L)",
     significant_mechanisms: ["Zayıf asit azalması (hipoalbüminemi) etkisi (+4.2 mEq/L)"],
     contributing_mechanisms: ["Laktat aracılı etki (−2.8 mEq/L)"],
     respiratory_status: "Uygun solunumsal kompanzasyon",
@@ -51,7 +51,7 @@ const ORNEK = {
   mechanism_analysis: {
     total_metabolic_effect: -10.4,
     all_mechanisms: [
-      mekanizma("sid", -11.0, "dominant", "Güçlü iyon (SID) aracılı metabolik asidoz"),
+      mekanizma("sid", -11.0, "dominant", "Hiperkloremik metabolik asidoz"),
       mekanizma("albumin", 4.2, "significant", "Zayıf asit azalması (hipoalbüminemi) etkisi"),
       mekanizma("lactate", -2.8, "contributing", "Laktat aracılı metabolik asidoz mekanizması"),
     ],
@@ -76,7 +76,7 @@ describe("mekanizmaSatirlari", () => {
   });
 
   it("açıklamayı çekirdeğin listesinden alır", () => {
-    expect(satirlar[0].metin).toBe("Güçlü iyon (SID) aracılı metabolik asidoz");
+    expect(satirlar[0].metin).toBe("Hiperkloremik metabolik asidoz");
   });
 
   it("eşiği aşmayan etkiyi küçük sayar (eşiğin kendisi de küçüktür)", () => {

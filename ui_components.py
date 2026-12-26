@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from constants import (
     SID_NORMAL_SIMPLE, SID_NORMAL_BASIC, SID_NORMAL_FULL,
     PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES, AG_HIGH_THRESHOLD,
-    HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH
+    HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH, CDS_K_LOW, CDS_K_HIGH
 )
 from core import classify_anion_gap, CompensationStatus
 
@@ -206,7 +206,7 @@ def render_headline(headline, mechanism_analysis=None):
 
 
 def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float,
-                        hco3_source: str, be_source: str):
+                        hco3_source: str, be_source: str, k: Optional[float] = None):
     """
     Render basic blood gas values with SINGLE arrow and severity-based coloring.
     
@@ -269,6 +269,11 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
             unsafe_allow_html=True
         )
     
+    if k is not None:
+        durum = "⬇ Düşük" if k < CDS_K_LOW else "⬆ Yüksek" if k > CDS_K_HIGH else "Normal"
+        st.markdown(f"**K⁺:** {k:.1f} mmol/L · {'🟢' if durum == 'Normal' else '🔴'} {durum} "
+                    f"({CDS_K_LOW:g}–{CDS_K_HIGH:g})")
+
     render_basic_values_definitions()
 
 

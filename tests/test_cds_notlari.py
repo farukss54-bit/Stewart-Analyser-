@@ -111,6 +111,12 @@ class TestLaktat:
         assert n["olculmemis_anyon"].note == "Laktat dışında ölçülmemiş anyon da orta düzeyde artmış."
         assert "Sepsiste nedeni belirlenemeyen bir miktar artış da görülebilir." in n["olculmemis_anyon"].lines
 
+    @pytest.mark.parametrize("laktat, ilk", [(2.4, "ketoasidoz"), (4.0, "ketoasidoz"), (6.2, "böbrek yetmezliği")])
+    def test_belirgin_kademede_ilk_neden(self, laktat, ilk):
+        # Laktat asıl neden değilken ketoasidoz önde (Faruk, 2026-12-27)
+        n = _notlar(_analiz(ph=7.12, pco2=18, na=135, cl=94, lactate=laktat, albumin_gl=43))["olculmemis_anyon"]
+        assert any(s.startswith(f"Olası nedenler: {ilk}") for s in n.lines)
+
     def test_septik_sok_ve_uremi(self):
         n = _notlar(_analiz(**SEPSIS_UREMI))
         assert n["laktat"].note.startswith("Laktat belirgin yüksek")

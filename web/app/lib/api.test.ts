@@ -25,6 +25,26 @@ describe("api istemcisi", () => {
     expect(await api.meta()).toEqual({ tur: "sunucu" });
   });
 
+  it("tek seferlik 5xx'te isteği bir kez yineler", async () => {
+    const sahteFetch = vi
+      .fn()
+      .mockResolvedValueOnce(yanitla(500, "Internal Server Error"))
+      .mockResolvedValueOnce(yanitla(200, '{"version":"3.5.0"}'));
+    vi.stubGlobal("fetch", sahteFetch);
+    expect(await api.meta()).toEqual({ tur: "tamam", veri: { version: "3.5.0" } });
+    expect(sahteFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [500, "sunucu", 2],
+    [422, "reddedildi", 1],
+  ])("%i sürerse '%s' der ve en çok %i istek gönderir", async (durum, tur, kez) => {
+    const sahteFetch = vi.fn().mockImplementation(async () => yanitla(durum, "x"));
+    vi.stubGlobal("fetch", sahteFetch);
+    expect(await api.meta()).toEqual({ tur });
+    expect(sahteFetch).toHaveBeenCalledTimes(kez);
+  });
+
   it("JSON olmayan yanıtı 'sunucu' hatası sayar, ağ hatası saymaz", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(yanitla(200, "<html>proxy hatası</html>")));
     expect(await api.meta()).toEqual({ tur: "sunucu" });

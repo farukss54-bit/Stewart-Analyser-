@@ -54,6 +54,19 @@ export default function TemelDegerler({ istek, sonuc, araliklar, anyonAcigiEsigi
     };
   });
 
+  // K⁺ asidoz/alkaloz yönü göstermez; renksiz, yalnız oklu yazılır
+  if (istek.k != null) {
+    const durum = araliklar.k ? degerDurumu(istek.k, araliklar.k, false) : null;
+    satirlar.push({
+      ad: "K⁺",
+      deger: sayiYaz(istek.k),
+      simge: durum?.simge ?? "",
+      durum: durum?.metin ?? "",
+      yon: null,
+      normal: araliklar.k ? normalMetni(araliklar.k).replace("Normal ", "") : "",
+    });
+  }
+
   let agNotu = "";
   if (anyonAcigiEsigi !== undefined) {
     const ag = anyonAcigi(sonuc, anyonAcigiEsigi);

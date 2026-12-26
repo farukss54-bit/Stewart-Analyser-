@@ -33,7 +33,7 @@ class TestHeadlineUsesMeqNotPercent:
 
     def test_design_example_headline(self):
         out, _ = analyze_stewart(self.DESIGN_EXAMPLE, "quick")
-        assert out.headline.dominant_mechanism == f"Güçlü iyon (SID) aracılı metabolik asidoz ({EKSI}11.0 mEq/L)"
+        assert out.headline.dominant_mechanism == f"Hiperkloremik metabolik asidoz ({EKSI}11.0 mEq/L)"
         assert out.headline.significant_mechanisms == ["Zayıf asit azalması (hipoalbüminemi) etkisi (+4.2 mEq/L)"]
         assert out.headline.contributing_mechanisms == [f"Laktat aracılı etki ({EKSI}2.8 mEq/L)"]
 

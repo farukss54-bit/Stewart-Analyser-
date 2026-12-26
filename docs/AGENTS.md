@@ -235,7 +235,7 @@ Değişiklik yaparken bu koşulları korumak zorunludur (`tests/test_sig_yorumu.
 
 `determine_dominant_disorder()` bu karara bileşenleri ekler:
 1. Primer respiratuvar: HCO3 beklenen kronik kompanzasyonu aşıyorsa mikst.
-2. Primer metabolik: metabolik bileşenler mEq/L büyüklüğüne göre sıralanır. Aynı yönlü ek respiratuvar bozukluk mikst sayılır; zıt yönlüde baskın süreç metabolik kalır. "Sınırda" kompanzasyon (Winter'da 2 < |fark| ≤ 5) bileşen eklemez.
+2. Primer metabolik: metabolik bileşenler mEq/L büyüklüğüne göre sıralanır. Aynı yönlü ek respiratuvar bozukluk mikst sayılır; zıt yönlüde baskın süreç metabolik kalır. "Sınırda" kompanzasyon (metabolik asidoz ve alkalozda 2 < |fark| ≤ 5) bileşen eklemez.
 3. Primer bozukluk bulunamadıysa normal ya da belirsiz durumlar.
 
 ### Hazır Vakalar (Sample Cases)
