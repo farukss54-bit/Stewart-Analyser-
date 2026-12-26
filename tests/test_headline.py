@@ -201,6 +201,46 @@ class TestSinirdaPh:
     def test_ph_normalse_normal_kalir(self, ph, pco2):
         assert self._baslik(ph=ph, pco2=pco2) == "Normal asit-baz dengesi"
 
+    UYUSMUYOR = "girilen BE, pH ve pCO₂ ile uyuşmuyor, değerleri kontrol edin."
+
+    @pytest.mark.parametrize("ph,pco2,be,ad", [
+        (7.10, 40, 0.0, "Asidemi"),   # olması gereken BE −15.4; eskiden "Hafif asidemi"
+        (7.10, 25, 0.0, "Asidemi"),   # DKA benzeri; eskiden "Normal metabolik durum"
+        (7.55, 40, 0.0, "Alkalemi"),
+    ])
+    def test_be_uyusmuyorsa_baslik_uyarir(self, ph, pco2, be, ad):
+        assert self._baslik(ph=ph, pco2=pco2, be=be) == f"{ad}; {self.UYUSMUYOR}"
+
+    @pytest.mark.parametrize("pco2,be", [
+        (25, 0.0),    # eskiden "hipoalbüminemi etkisi (+5.5)"
+        (40, 0.0),    # eskiden "BE normal görünüyor; ... birbirini dengeliyor"
+        (25, 20.0),   # işaret hatası: olması gereken −20
+    ])
+    def test_uyari_diger_metabolik_basliklarin_da_yerine_gecer(self, pco2, be):
+        out, _ = analyze_stewart(StewartInput(
+            ph=7.10, pco2=pco2, na=140, cl=112, lactate=1.0, albumin_gl=20.0, be=be), "advanced")
+        assert _all_headline_texts(out) == [f"Asidemi; {self.UYUSMUYOR}"]
+        assert out.headline.pattern_note == ""
+
+    def test_agir_asidozda_dogru_cihaz_be_si_yorumu_engellemez(self):
+        # Ağır asidozda cihazın BE'si (tam kan BE'si) hesaplanan −19.6'dan 2'den çok sapabilir;
+        # girilen değer bozukluğu gösterdiği için metabolik yorum sürer
+        baslik = self._baslik(ph=7.10, pco2=25, lactate=10.0, be=-22.0)
+        assert "uyuşmuyor" not in baslik and "Normal" not in baslik
+
+    def test_primer_respiratuvar_baslik_degismez(self):
+        assert self._baslik(ph=7.10, pco2=60, be=0.0).startswith("Primer respiratuvar asidoz")
+
+    def test_bd_olarak_girilen_be_de_denetlenir(self):
+        assert self._baslik(ph=7.10, pco2=40, be=0.5, is_be_base_deficit=True) == f"Asidemi; {self.UYUSMUYOR}"
+
+    def test_kucuk_be_farki_uyarmaz(self):
+        # Hesaplanan −1.2; fark 1.2 ≤ 2 (formül farkı düzeyinde)
+        assert self._baslik(ph=7.34, pco2=45, be=0.0) == f"Hafif asidemi; {self.SON}"
+
+    def test_be_girilmediyse_uyarmaz(self):
+        assert "uyuşmuyor" not in self._baslik(ph=7.10, pco2=25)
+
     def test_ag_help_text_uses_applied_thresholds(self):
         from constants import PARAM_DEFINITIONS, AG_HIGH_THRESHOLD
         for anahtar in ("anion_gap", "anion_gap_corrected"):

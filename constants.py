@@ -201,7 +201,9 @@ MG_MOLAR_MASS = 24.305     # Magnezyum
 BE_MIN = -30.0             # Şiddetli metabolik asidoz
 BE_MAX = 30.0              # Şiddetli metabolik alkaloz
 BE_NORMAL = 0.0            # İdeal değer
-BE_MISMATCH_THRESHOLD = 2.0  # Manuel-hesaplanan fark toleransı
+# Girilen ile hesaplanan BE arasındaki fark toleransı. Doğrudan bir hata eşiği yayımlanmamıştır; yedi BE
+# formülünün ortalama sapması 0.9–1.5 mmol/L'dir (Lang & Zander 2002, PMID 12059083), 2 bunun üstündedir.
+BE_MISMATCH_THRESHOLD = 2.0
 
 # =============================================================================
 # 🔬 SID DEĞERLERİ (mEq/L) - STEWART YAKLAŞIMI

@@ -1174,6 +1174,21 @@ def _maskelenmis_baslik(component_effects: Optional[Dict[str, Optional[float]]])
     return None
 
 
+def _girilen_be_bozuklugu_gizliyor(ph: float, pco2: float, be_girilen: float) -> bool:
+    """
+    Girilen BE, pH ve pCO2'den hesaplanandan BE_MISMATCH_THRESHOLD'dan çok farklı VE metabolik bozukluğu
+    göstermiyor (|BE| ≤ 2 ya da ters işaretli) mi? Örneğin pH 7.10, pCO2 25 iken BE 0 olamaz.
+
+    Fark tek başına yetmez: ağır asidozda doğru okunmuş tam kan BE'si (BE-B) de hesaplanan SBE'den
+    2'den çok sapabilir (Lang & Zander 2002 formülüyle ~4'e kadar); o hastada yorum sürmelidir.
+    """
+    # Elle girilen HCO3 de yanlış olabilir; karşılaştırma yalnız pH ve pCO2 iledir
+    beklenen = calculate_be(ph, calculate_hco3(ph, pco2))
+    if check_be_consistency(be_girilen, beklenen)[0]:
+        return False
+    return abs(be_girilen) <= CLINICAL_SIGNIFICANCE_THRESHOLD or be_girilen * beklenen < 0
+
+
 def _sinirda_ph_basligi(ph: float) -> Optional[str]:
     """
     pCO2 ve BE normal sınırlardayken pH normal dışıysa başlık cümlesi; pH normalse None.
@@ -1228,6 +1243,7 @@ def generate_headline(
     compensation_status: CompensationStatus = CompensationStatus.NONE,
     component_effects: Optional[Dict[str, Optional[float]]] = None,
     kompanzasyonu_asiyor: bool = False,
+    be_uyusmuyor: bool = False,
 ) -> Headline:
     """
     Generate mechanism-based headline (non-diagnostic).
@@ -1277,6 +1293,17 @@ def generate_headline(
             pattern_note="",
         )
 
+    # Girilen BE bozukluğu gizliyorsa ona dayanan hiçbir metabolik cümle yazılmaz (Faruk, 2026-12-26)
+    if be_uyusmuyor and (is_acidemia or is_alkalemia):
+        return Headline(
+            dominant_mechanism=f"{'Asidemi' if is_acidemia else 'Alkalemi'}; girilen BE, pH ve pCO₂ ile "
+                               "uyuşmuyor, değerleri kontrol edin.",
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status=mechanism_analysis.respiratory_status,
+            pattern_note="",
+        )
+
     # METABOLİK BOZUKLUKLARı RAPORLA (respiratuvar primer değilse)
     if abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD and not (is_resp_acidosis or is_resp_alkalosis):
         dominant_str = (_maskelenmis_baslik(component_effects) or _sinirda_ph_basligi(ph)
@@ -1294,7 +1321,7 @@ def generate_headline(
         elif be > CLINICAL_SIGNIFICANCE_THRESHOLD:
             dominant_str = "Metabolik alkaloz (mekanizma belirlenemedi)"
         else:
-            # |BE| tam sınırda (2.0)
+            # |BE| tam sınırda (2.0) ya da pCO2 normal dışı
             solunum_normal = not (is_resp_acidosis or is_resp_alkalosis)
             dominant_str = (_sinirda_ph_basligi(ph) if solunum_normal else None) or "Normal metabolik durum"
 
@@ -1840,6 +1867,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
             "lactate": lactate_effect, "residual": residual_effect,
         },
         kompanzasyonu_asiyor=_kompanzasyonu_asiyor(comp_code, obs_exp_diff),
+        be_uyusmuyor=be_source == "manual" and _girilen_be_bozuklugu_gizliyor(inp.ph, inp.pco2, be_used),
     )
     
     # Classic Comparison
