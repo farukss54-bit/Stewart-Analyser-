@@ -80,16 +80,17 @@ class TestSIDCalculations:
 
 class TestSIGInterpretation:
     def test_sig_positive(self):
-        interp = interpret_sig_categorical(5.0)
+        interp = interpret_sig_categorical(5.0, kalan=22.0)
         assert "anyon" in interp.lower()
     
     def test_sig_negative(self):
-        interp = interpret_sig_categorical(-3.0)
+        interp = interpret_sig_categorical(-3.0, kalan=8.0)
         assert "katyon" in interp.lower() or "nadir" in interp.lower()
     
-    def test_sig_normal(self):
-        interp = interpret_sig_categorical(0.5)
-        assert "normal" in interp.lower()
+    def test_sig_belirgin_anyon_yok(self):
+        # SIG'in sabit normali yoktur; cümle "kalan" kademesinden gelir (Faruk, 2026-12-26)
+        interp = interpret_sig_categorical(0.5, kalan=10.0)
+        assert interp == "Belirgin ölçülmemiş anyon yok"
 
 
 class TestAnionGapClassification:

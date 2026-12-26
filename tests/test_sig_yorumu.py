@@ -3,7 +3,7 @@
 #
 # Faruk'un klinik kararları:
 # - SIG her zaman sayı olarak gösterilir; "ölçülmemiş anyon" yorumu yalnız BE < −2 iken ve
-#   "ile uyumlu olabilir" diliyle yapılır. SIG için "HAGMA" etiketi kullanılmaz.
+#   kesin hüküm bildirmeden yapılır; cümle "kalan" anyon açığı kademesine (15 / 20) bağlıdır. SIG için "HAGMA" etiketi kullanılmaz.
 # - Laktat ile ölçülmemiş anyon ayrı ayrı, büyüklük sırasıyla gösterilir; SIG laktat çıkarıldıktan
 #   sonra hesaplanır (Kellum JA. Crit Care 2005; PMID 16277739: "we do not consider lactate as unmeasured").
 # - SIDa/SIDe bileşenlerinden biri (laktat, albümin, fosfat, K, Ca, Mg) eksikse SIG hesaplanır ama
@@ -55,7 +55,7 @@ class TestSigYalnizMetabolikAsidozdaYorumlanir:
 
     def test_metabolik_asidozda_olasilik_diliyle_yorumlanir(self):
         out = _analiz(ph=7.20, pco2=30, na=140, cl=105, lactate=1.0, **TAM)
-        assert "ile uyumlu olabilir" in out.sig_interpretation
+        assert out.sig_interpretation == "Belirgin ölçülmemiş anyon"
         assert "mevcut" not in out.sig_interpretation
         assert not any("HAGMA" in i for i in out.interpretations)
 
@@ -95,6 +95,6 @@ class TestEksikVeri:
 
 class TestSigKategorikMetinleri:
     def test_metinler_kesin_hukum_bildirmez(self):
-        assert "ile uyumlu olabilir" in interpret_sig_categorical(5.0)
-        assert "mevcut" not in interpret_sig_categorical(5.0)
-        assert "(unmeasured" not in interpret_sig_categorical(5.0)
+        for kalan in (10.0, 17.0, 25.0):
+            metin = interpret_sig_categorical(5.0, kalan)
+            assert "mevcut" not in metin and "(unmeasured" not in metin

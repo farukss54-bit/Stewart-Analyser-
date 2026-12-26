@@ -65,6 +65,8 @@ export default function Analiz() {
   const [cihaz, setCihaz] = useState<Cihaz>(BOS_CIHAZ);
   const [dokunulan, setDokunulan] = useState<Partial<Record<AlanAnahtari, true>>>({});
   const [analiz, setAnaliz] = useState<AnalizDurumu>({ tur: "bos" });
+  // Forma en son yüklenen vaka: üstüne başka vaka yüklenirken silinecek bir giriş olup olmadığını anlamak için
+  const [yuklenenVaka, setYuklenenVaka] = useState<Degerler | null>(null);
   const [vakaPaneliAcik, setVakaPaneliAcik] = useState(false);
   const sonIstek = useRef<AbortController | null>(null);
 
@@ -135,6 +137,7 @@ export default function Analiz() {
     setAnaliz({ tur: "bekliyor", mesaj: "Hazır vaka yüklendi. Sonuç için Analiz et’e basın." });
     const yuklenen = vakaDegerleri(vaka.values);
     setDegerler(yuklenen.degerler);
+    setYuklenenVaka(yuklenen.degerler);
     setAlbuminBirimi("g/L");
     setMineralBirimi("mmol/L");
     setCihaz(yuklenen.cihaz);
@@ -184,6 +187,9 @@ export default function Analiz() {
     }));
     setMineralBirimi(yeni);
   }
+
+  const girisVar =
+    Object.values(degerler).some((d) => d.trim() !== "") && JSON.stringify(degerler) !== JSON.stringify(yuklenenVaka);
 
   async function gonder() {
     const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi);
@@ -270,6 +276,7 @@ export default function Analiz() {
             onAlanaGit={alanaGit}
             onDuzenle={duzenle}
             onTemizle={temizle}
+            onYenidenDene={gonder}
           />
         </main>
       </div>
@@ -277,7 +284,7 @@ export default function Analiz() {
       <main className={styles.ana} hidden={gorunum !== "toplu"}>
         <TopluAnaliz mod={mod} />
       </main>
-      <VakaPaneli acik={vakaPaneliAcik} onKapat={() => setVakaPaneliAcik(false)} onYukle={vakaYukle} />
+      <VakaPaneli acik={vakaPaneliAcik} onKapat={() => setVakaPaneliAcik(false)} onYukle={vakaYukle} girisVar={girisVar} />
     </>
   );
 }
@@ -289,6 +296,19 @@ function analizDurumu(istek: AnalyzeRequest, yanit: AnalyzeResponse): AnalizDuru
   return { tur: "hazir", istek, sonuc: yanit.result };
 }
 
+function Hata({ metin, onYenidenDene }: { metin: string; onYenidenDene: () => void }) {
+  return (
+    <div className={styles.durum} role="alert">
+      <p className={styles.hata}>{metin}</p>
+      <div>
+        <button type="button" className={dugme.ghost} onClick={onYenidenDene}>
+          Yeniden dene
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // Ana alan: duruma göre boş ekran, süren analiz, sonuç ya da hata mesajı
 function AnaAlan({
   durum,
@@ -297,6 +317,7 @@ function AnaAlan({
   onAlanaGit,
   onDuzenle,
   onTemizle,
+  onYenidenDene,
 }: {
   durum: AnalizDurumu;
   meta: Meta | undefined;
@@ -304,6 +325,7 @@ function AnaAlan({
   onAlanaGit: (alan: string) => void;
   onDuzenle: () => void;
   onTemizle: () => void;
+  onYenidenDene: () => void;
 }) {
   switch (durum.tur) {
     case "bos":
@@ -345,15 +367,11 @@ function AnaAlan({
       );
     case "ag":
       return (
-        <p className={styles.hata} role="alert">
-          API’ye ulaşılamadı. Sunucunun çalıştığından emin olun ve yeniden deneyin.
-        </p>
+        <Hata metin="API’ye ulaşılamadı. Sunucunun çalıştığından emin olun ve yeniden deneyin." onYenidenDene={onYenidenDene} />
       );
     case "sunucu":
       return (
-        <p className={styles.hata} role="alert">
-          API beklenmeyen bir hata verdi. Yeniden deneyin.
-        </p>
+        <Hata metin="API beklenmeyen bir hata verdi. Yeniden deneyin." onYenidenDene={onYenidenDene} />
       );
     case "reddedildi":
       return (

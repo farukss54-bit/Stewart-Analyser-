@@ -1,7 +1,7 @@
 import type { AnalyzeRequest, DerivedRequest, Meta } from "./api";
 
 export type AlanAdi = "ph" | "pco2" | "na" | "cl" | "lactate" | "albumin" | "k" | "ca" | "mg" | "po4";
-/** Hızlı mod: pH, pCO₂, Na⁺, Cl⁻, laktat, albümin. Gelişmiş mod: bunlara K⁺, Ca²⁺, Mg²⁺ ve fosfat eklenir. */
+/** Hızlı mod: pH, pCO₂, Na⁺, Cl⁻, K⁺, laktat, albümin. Gelişmiş mod: bunlara Ca²⁺, Mg²⁺ ve fosfat eklenir. */
 export type Mod = "hizli" | "gelismis";
 /** Ekranın iki görünümü: tek vaka formu ya da toplu CSV analizi */
 export type Gorunum = "tekli" | "toplu";
@@ -39,7 +39,7 @@ export interface Grup {
   not?: string;
 }
 
-// Hızlı mod alanları. K⁺ burada yok: hızlı modda hesaba girmez (yalnızca gelişmiş modda).
+// Hızlı mod alanları. K⁺ isteğe bağlıdır: hızlı modda hesabı değil, yalnızca notları etkiler.
 // Zorunlu olanlar çekirdeğin gerektirdikleridir; laktat ve albümin boş bırakılabilir,
 // bu durumda etkileri değerlendirilmez (çekirdek bunu yumuşak uyarıyla bildirir).
 const GRUPLAR_HIZLI: Grup[] = [
@@ -55,7 +55,8 @@ const GRUPLAR_HIZLI: Grup[] = [
     alanlar: [
       { ad: "na", etiket: "Na⁺", birim: "mmol/L", zorunlu: true },
       { ad: "cl", etiket: "Cl⁻", birim: "mmol/L", zorunlu: true },
-      { ad: "lactate", etiket: "Laktat", birim: "mmol/L", zorunlu: false, tam: true },
+      { ad: "k", etiket: "K⁺", birim: "mmol/L", zorunlu: false },
+      { ad: "lactate", etiket: "Laktat", birim: "mmol/L", zorunlu: false },
     ],
   },
   {
@@ -238,9 +239,11 @@ export function analizIstegi(
   const albumin = sayi(degerler.albumin);
   if (lactate !== undefined) istek.lactate = lactate;
   if (albumin !== undefined) istek.albumin = albumin;
-  // K⁺, Ca²⁺, Mg²⁺ ve fosfat yalnızca gelişmiş modda gönderilir (hızlı modda hesaba girmez)
+  const k = sayi(degerler.k);
+  if (k !== undefined) istek.k = k;
+  // Ca²⁺, Mg²⁺ ve fosfat yalnızca gelişmiş modda gönderilir (hızlı modda alanları yoktur)
   if (mod === "gelismis") {
-    for (const ad of ["k", "ca", "mg", "po4"] as const) {
+    for (const ad of ["ca", "mg", "po4"] as const) {
       const d = sayi(degerler[ad]);
       if (d !== undefined) istek[ad] = d;
     }
@@ -282,8 +285,7 @@ export function mineralCevir(metin: string, ad: "mg" | "po4", kaynak: MineralBir
 }
 
 /**
- * Hazır vakanın değerlerini forma çevirir. Albümin g/L'dir. K⁺ her zaman yüklenir ama yalnızca
- * gelişmiş modda kullanılır (hızlı modda alan gizlidir ve istekte yer almaz).
+ * Hazır vakanın değerlerini forma çevirir. Albümin g/L'dir.
  *
  * Vakadaki BE, cihaz BE alanına yazılır ama cihaz bölümü KAPALI kalır, yani analizde kullanılmaz
  * (BE pH ve pCO₂'den hesaplanır). Streamlit de böyle davranır. Cihaz değeri olarak kullanmak

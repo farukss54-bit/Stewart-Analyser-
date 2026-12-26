@@ -16,7 +16,7 @@ from constants import (
     LACTATE_MIN, LACTATE_MAX, LACTATE_THRESHOLD,
     ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, ALBUMIN_LOW_GL,
     PO4_MIN, PO4_MAX,
-    BE_MIN, BE_MAX, BE_MISMATCH_THRESHOLD,
+    BE_MIN, BE_MAX, BE_MISMATCH_THRESHOLD, HCO3_MIN, HCO3_MAX,
     SID_NORMAL_SIMPLE, SID_NORMAL_BASIC, SID_NORMAL_FULL,
     SID_THRESHOLD,
     SIG_NORMAL, SIG_THRESHOLD, SIG_HIGH, SIG_LOW,
@@ -445,16 +445,22 @@ def assess_sig_reliability(lactate: Optional[float], ca: Optional[float],
     return durum, [mesaj], isaretler
 
 
-def interpret_sig_categorical(sig: Optional[float]) -> str:
-    """SIG kategorik yorum (yalnız tam panel ve metabolik asidoz bağlamında çağrılmalı)."""
+def interpret_sig_categorical(sig: Optional[float], kalan: float) -> str:
+    """
+    SIG kategorik yorum (yalnız tam panel ve metabolik asidoz bağlamında çağrılmalı).
+
+    SIG'in normali laboratuvara göre değiştiği için cümle, notlarla aynı kademeye bağlıdır:
+    kalan = albümine göre düzeltilmiş anyon açığı − laktat.
+    """
     if sig is None:
         return "Hesaplanamadı"
-    if sig > SIG_HIGH:
-        return "Ölçülmemiş anyon birikimi ile uyumlu olabilir"
-    elif sig < SIG_LOW:
+    if sig < SIG_LOW:
         return "SIG negatif (nadir); laboratuvar ve hesap farkından kaynaklanabilir"
-    else:
-        return "Normal aralıkta"
+    if kalan >= CDS_UNMEASURED_MARKED:
+        return "Belirgin ölçülmemiş anyon"
+    if kalan >= CDS_UNMEASURED_MODERATE:
+        return "Olası ek ölçülmemiş anyon"
+    return "Belirgin ölçülmemiş anyon yok"
 
 
 # === BİLEŞEN ETKİLERİ ===
@@ -740,9 +746,9 @@ def laktat_dili(be: float) -> str:
     return "Hiperlaktatemi (asidoz yönlü katkı)"
 
 
-def interpret_sig(sig: float) -> Tuple[str, str]:
-    if sig > SIG_THRESHOLD: return "Ölçülmemiş anyon birikimi ile uyumlu olabilir", "warning"
-    elif sig < -SIG_THRESHOLD: return "SIG negatif; laboratuvar ve hesap farkından kaynaklanabilir", "info"
+def interpret_sig(sig: float, kalan: float) -> Tuple[str, str]:
+    if sig < SIG_LOW: return interpret_sig_categorical(sig, kalan), "info"
+    if kalan >= CDS_UNMEASURED_MODERATE: return interpret_sig_categorical(sig, kalan), "warning"
     return "Normal", "normal"
 
 
@@ -1937,6 +1943,9 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     flags = []
     warnings = []
     soft_warnings = []
+    if not HCO3_MIN <= hco3_calculated <= HCO3_MAX:
+        warnings.append(VALIDATION_MESSAGES["hco3_unusual"].format(hco3=hco3_calculated))
+        flags.append("HCO3_OUT_OF_RANGE")
     
     if inp.hco3 is not None:
         hco3_used, hco3_source = inp.hco3, "manual"
@@ -1971,7 +1980,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     if sid_values.sid_full_status != "complete":
         # Gelişmiş modda eksikler yumuşak uyarılarda tek cümleyle bildirilir
         if mode == "quick":
-            # Hızlı modda K⁺, Ca²⁺ ve Mg²⁺ girilemez: teknik uyarı yerine yönlendirici cümle.
+            # Hızlı modda Ca²⁺ ve Mg²⁺ girilemez, K⁺ isteğe bağlıdır: teknik uyarı yerine yönlendirici cümle.
             # (Laktat eksikliği kendi yumuşak uyarısıyla bildirilir.)
             iyonlar = [_IYON_ADI[m] for m in sid_values.sid_full_missing if m in _IYON_ADI]
             if iyonlar:
@@ -1996,7 +2005,8 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     # Advanced mod
     sid_effective, sig, sig_reliability, sig_interpretation = None, None, "unknown", ""
     sig_warnings = []
-    # Yorum yapan fonksiyonlara giden SIG: yalnız tam panelde ve metabolik asidoz bağlamında, değilse None.
+    # Yorum yapan fonksiyonlara giden SIG: yalnız tam panelde, metabolik asidoz bağlamında ve "kalan" kademesi
+    # ölçülmemiş anyonu desteklerken (ya da SIG negatifken); değilse None.
     # SIG sayısı (sig) her durumda çıktıda kalır.
     sig_yorum = None
     
@@ -2020,8 +2030,11 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
             elif be_used >= -CLINICAL_SIGNIFICANCE_THRESHOLD:
                 sig_interpretation = "Yorumlanmadı: metabolik asidoz yok (SIG yalnız metabolik asidozda yorumlanır)"
             else:
-                sig_interpretation = interpret_sig_categorical(sig)
-                sig_yorum = sig
+                kalan = _kalan_anyon_acigi(ag, ag_corrected, inp.lactate)
+                sig_interpretation = interpret_sig_categorical(sig, kalan)
+                sig_metni, sig_duzeyi = interpret_sig(sig, kalan)
+                if sig_duzeyi != "normal":
+                    sig_yorum = sig
     
     # Kompanzasyon
     expected_pco2, expected_hco3, comp_code, comp_details, obs_exp_diff = assess_compensation(
@@ -2135,8 +2148,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
             if res_interp != "Normal": interpretations.append(f"{abs(residual_effect):.1f} mEq/L {res_interp}")
     else:
         if sig_yorum is not None:
-            sig_interp, _ = interpret_sig(sig_yorum)
-            if sig_interp != "Normal": interpretations.append(f"SIG: {sig_yorum:.1f} mEq/L – {sig_interp}")
+            interpretations.append(f"SIG: {sig_yorum:.1f} mEq/L – {sig_metni}")
     
     # Eksik parametreler (yumuşak dil)
     missing_params = []

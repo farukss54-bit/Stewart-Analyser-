@@ -10,6 +10,8 @@ interface Props {
   acik: boolean;
   onKapat: () => void;
   onYukle: (vaka: Vaka) => void;
+  /** Formda elle girilmiş değer var: yüklemeden önce silineceği söylenir ve ikinci bir tıklama istenir */
+  girisVar: boolean;
 }
 
 type Durum = { tur: "yukleniyor" } | { tur: "hazir"; vakalar: Vaka[] } | { tur: "hata" };
@@ -42,11 +44,12 @@ function ayrintiSatirlari(vaka: Vaka): { ad: string; deger: string }[] {
   return satirlar;
 }
 
-export default function VakaPaneli({ acik, onKapat, onYukle }: Props) {
+export default function VakaPaneli({ acik, onKapat, onYukle, girisVar }: Props) {
   const kutu = useRef<HTMLDialogElement>(null);
   const basladi = useRef(false);
   const [durum, setDurum] = useState<Durum>({ tur: "yukleniyor" });
   const [seciliId, setSeciliId] = useState<string | null>(null);
+  const [onayBekliyor, setOnayBekliyor] = useState(false);
 
   function vakalariGetir() {
     api
@@ -73,6 +76,7 @@ export default function VakaPaneli({ acik, onKapat, onYukle }: Props) {
 
   function kapandi() {
     setSeciliId(null);
+    setOnayBekliyor(false);
     onKapat();
   }
 
@@ -127,22 +131,32 @@ export default function VakaPaneli({ acik, onKapat, onYukle }: Props) {
               key={v.id}
               vaka={v}
               acik={v.id === seciliId}
-              onSec={() => setSeciliId(v.id === seciliId ? null : v.id)}
+              onSec={() => {
+                setSeciliId(v.id === seciliId ? null : v.id);
+                setOnayBekliyor(false);
+              }}
             />
           ))}
         </ul>
       </div>
 
       <div className={styles.alt}>
+        {onayBekliyor && (
+          <p className={styles.onay} role="alert">
+            Formdaki değerler silinip vakanın değerleri yazılacak.
+          </p>
+        )}
         <button
           type="button"
           className={`${dugme.dolgun} ${styles.yukle}`}
           aria-disabled={!secili}
           onClick={() => {
-            if (secili) onYukle(secili);
+            if (!secili) return;
+            if (girisVar && !onayBekliyor) setOnayBekliyor(true);
+            else onYukle(secili);
           }}
         >
-          {secili ? "Değerleri forma yükle" : "Bir vaka seçin"}
+          {!secili ? "Bir vaka seçin" : onayBekliyor ? "Sil ve yükle" : "Değerleri forma yükle"}
         </button>
         <button type="button" className={dugme.ghost} onClick={() => kutu.current?.close()}>
           Vazgeç

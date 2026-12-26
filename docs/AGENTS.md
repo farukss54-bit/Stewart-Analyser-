@@ -211,6 +211,8 @@ SIG (Strong Ion Gap) gelişmiş modda sayı olarak her zaman gösterilir, ama **
 - Panel tam: laktat, albümin, fosfat, K, iyonize Ca ve Mg girilmiş (`assess_sig_reliability()` → `reliable`)
 - BE < -2 (metabolik asidoz; `CLINICAL_SIGNIFICANCE_THRESHOLD`)
 
+SIG'in normali laboratuvara göre değişir; bu yüzden cümle SIG'in büyüklüğüne değil, yorum notlarıyla aynı "kalan" anyon açığı kademesine (15 / 20) bağlıdır.
+
 Eksik panelde uyarı, eksik parametreyi ve SIG'in hangi yöne kaymış olabileceğini söyler (`SIG_MAY_BE_HIGH` / `SIG_MAY_BE_LOW`).
 
 ### Yorum notları

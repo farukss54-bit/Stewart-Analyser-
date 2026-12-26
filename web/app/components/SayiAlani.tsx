@@ -8,6 +8,8 @@ interface Props {
   hata?: string | null;
   /** Hatalı alan tam genişlikte gösterilir (hata metni sığsın) */
   tamGenislik?: boolean;
+  /** Adı yanındaki başlıkta zaten yazıyorsa etiket yalnızca ekran okuyucuya kalır */
+  etiketGizli?: boolean;
   /** İsteğe bağlı ileri parametre: boşken kesikli çerçeve çizilir */
   ileri?: boolean;
   /** Alanın adı; "Eksik alanlara git" gibi programla odaklama için */
@@ -22,6 +24,7 @@ export default function SayiAlani({
   deger,
   hata,
   tamGenislik,
+  etiketGizli,
   ileri,
   alanAdi,
   onDegisti,
@@ -38,7 +41,7 @@ export default function SayiAlani({
 
   return (
     <div className={sinif}>
-      <label htmlFor={id} className={styles.etiket}>
+      <label htmlFor={id} className={`${styles.etiket} ${etiketGizli ? styles.okuyucu : ""}`}>
         {etiket} {birim && <span className={styles.birim}>{birim}</span>}
       </label>
       <input

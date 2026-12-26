@@ -5,6 +5,7 @@ import {
   mekanizmaSatirlari,
   sidMerdiveni,
   sigEtiketi,
+  sigArtmis,
   sigYorumu,
   type Sonuc,
 } from "./sonuc";
@@ -114,6 +115,17 @@ describe("sigYorumu", () => {
       "Normal / klinik olarak önemsiz",
     );
     expect(sigYorumu({} as Sonuc)).toBe("");
+  });
+});
+
+describe("sigArtmis", () => {
+  it.each([
+    ["Belirgin ölçülmemiş anyon", true],
+    ["Olası ek ölçülmemiş anyon", true],
+    ["Belirgin ölçülmemiş anyon yok", false],
+    ["Yorumlanmadı: SIG eksik parametrelerle yaklaşık hesaplandı", false],
+  ])("%s → %s", (metin, beklenen) => {
+    expect(sigArtmis({ sig_interpretation: metin } as Sonuc)).toBe(beklenen);
   });
 });
 

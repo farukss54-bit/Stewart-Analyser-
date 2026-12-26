@@ -393,6 +393,16 @@ export function uyarilar(sonuc: Sonuc): string[] {
   return [...new Set([...(sonuc.warnings ?? []), ...(sonuc.soft_warnings ?? [])])];
 }
 
+// Yorumun güvenilirliğini değil, yalnızca ek hesapları ilgilendiren uyarılar sayfanın sonunda kalır
+const AYRINTI_UYARILARI = ["Gelişmiş mod gerekir", "Tam ve etkin SID", "SIG kategorik olarak"];
+
+/** Başlığın altında ve sayfanın sonunda yazılacak uyarılar. Tanınmayan uyarı üstte kalır (gözden kaçmasın). */
+export function uyariGruplari(sonuc: Sonuc): { ust: string[]; alt: string[] } {
+  const hepsi = uyarilar(sonuc);
+  const ayrinti = (u: string) => AYRINTI_UYARILARI.some((a) => u.includes(a));
+  return { ust: hepsi.filter((u) => !ayrinti(u)), alt: hepsi.filter(ayrinti) };
+}
+
 // ---------------------------------------------------------------------------
 // Gelişmiş mod: SID katmanları, SIG ve anyon açığı
 // ---------------------------------------------------------------------------
@@ -440,6 +450,11 @@ export function sigEtiketi(istek: IstekDegerleri): { metin: string; tam: boolean
 /** Çekirdeğin SIG yorumu yarı İngilizce gelir ("… (unmeasured anions likely)"); parantezli İngilizce kısım atılır. */
 export function sigYorumu(sonuc: Sonuc): string {
   return (sonuc.sig_interpretation ?? "").replace(/\s*\([A-Za-z ,.'-]+\)\s*$/, "").trim();
+}
+
+/** Çekirdek SIG'i ölçülmemiş anyon lehine yorumladı mı ("Olası ek…", "Belirgin…"); değilse sayı renksiz yazılır */
+export function sigArtmis(sonuc: Sonuc): boolean {
+  return sigYorumu(sonuc).endsWith("ölçülmemiş anyon");
 }
 
 export interface SidBasamagi {

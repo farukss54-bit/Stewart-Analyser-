@@ -15,6 +15,15 @@
   color: var(--ink);
 }
 
+.okuyucu {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .birim {
   font-weight: 400;
   color: var(--subtle);

@@ -107,6 +107,7 @@ for prefix in ["quick", "adv"]:
     st.session_state.setdefault(f"{prefix}_po4", PO4_NORMAL)
     st.session_state.setdefault(f"{prefix}_alb_unit", "g/L")
 
+st.session_state.setdefault("quick_k_var", False)
 st.session_state.setdefault("quick_lac_var", False)
 st.session_state.setdefault("quick_alb_var", False)
 # Gelişmiş mod: ileri parametreler isteğe bağlıdır; varsayılan "girilmedi" (normal değer varsayılmaz)
@@ -143,6 +144,7 @@ if selected_case != "-- Seçiniz --":
             st.session_state["quick_k"] = val
             st.session_state["adv_k"] = val
         st.session_state["adv_k_var"] = "k" in values
+        st.session_state["quick_k_var"] = "k" in values
         # Vakalarda Ca, Mg ve fosfat yok: gelişmiş modda "girilmedi" olarak yüklenir
         for _anahtar in ("adv_ca_var", "adv_mg_var", "adv_po4_var"):
             st.session_state[_anahtar] = False
@@ -385,6 +387,9 @@ elif mod == "Hızlı (Klinik)":
         cl = st.number_input("Cl⁻ (mmol/L)", CL_MIN, CL_MAX, step=0.1, key="quick_cl")
         st.caption(UI_TEXTS["electrolyte_source_notice"])
         
+        k = st.number_input("K⁺ (mmol/L)", K_MIN, K_MAX, step=0.1, key="quick_k") \
+            if st.checkbox("K⁺ var", key="quick_k_var") else None
+
         lac_var = st.checkbox("Laktat var", key="quick_lac_var")
         lactate = st.number_input("Laktat (mmol/L)", LACTATE_MIN, LACTATE_MAX, step=0.1, key="quick_lac") if lac_var else None
         
@@ -408,7 +413,7 @@ elif mod == "Hızlı (Klinik)":
     
     if st.button("🔬 Analiz Et", type="primary", use_container_width=True, disabled=analyze_disabled):
         inp = StewartInput(
-            ph=ph, pco2=pco2, na=na, cl=cl, hco3=hco3, be=be_input,
+            ph=ph, pco2=pco2, na=na, cl=cl, k=k, hco3=hco3, be=be_input,
             is_be_base_deficit=is_bd, lactate=lactate, albumin_gl=albumin_gl
         )
         out, val = analyze_stewart(inp, "quick")

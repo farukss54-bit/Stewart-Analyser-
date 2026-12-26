@@ -242,7 +242,10 @@ SID_THRESHOLD = 2.0        # Klinik anlamlılık eşiği
 #
 # Klasik AG'den farkı: Albümin düzeltmesi otomatik dahil
 
-SIG_NORMAL = 0.0           # İdeal değer
+# Normali laboratuvara göre değişir. Sağlıklı erişkinde ortalama 1.4 (Gunnerson 2010, PMID 19942401),
+# 4.0 (Kneidinger 2013, PMID 23860697) ve 10.0 (Brussee 2021, PMID 34352585) bildirilmiştir. Bu yüzden
+# "ölçülmemiş anyon" cümlesi SIG'in kendisine değil CDS_UNMEASURED_* kademelerine bağlıdır (Faruk, 2026-12-26).
+SIG_NORMAL = 0.0           # Kuramsal değer
 SIG_THRESHOLD = 2.0        # Klinik anlamlılık eşiği
 SIG_HIGH = 2.0             # Bu üstü = ölçülmemiş anyon varlığı
 SIG_LOW = -2.0             # Bu altı = ölçülmemiş katyon (nadir, genellikle hata)
@@ -375,6 +378,9 @@ VALIDATION_MESSAGES = {
     "po4_out_of_range": f"Fosfat değeri kabul edilebilir sınırlar dışında ({PO4_MIN:g}-{PO4_MAX:g} mmol/L)",
     "be_mismatch": "Girilen BE, hesaplanandan {fark:g} mEq/L farklı; değerleri kontrol edin.",
     "hco3_mismatch": "Girilen HCO₃, hesaplanandan {fark:g} mEq/L farklı; değerleri kontrol edin.",
+    # Hesaplanan HCO3, elle girişte kabul edilen aralığın (HCO3_MIN–HCO3_MAX) dışında. Analiz engellenmez:
+    # çok ağır DKA'da 5'in altı gerçek olabilir. Sınır için ayrı bir kaynak aranmadı (Faruk, 2026-12-26).
+    "hco3_unusual": "Hesaplanan HCO₃ ({hco3:g} mEq/L) olağan dışı; pH ve pCO₂ değerlerini kontrol edin.",
     "bd_negative": "BD (baz açığı) işaretliyken değeri eksi işaretsiz girin (ör. BD 5); eksi değer iki kez çevrilip BE'yi pozitif yapar.",
 }
 # SIG eksik veri uyarıları core.assess_sig_reliability içinde, eksik parametreye ve kayma yönüne göre üretilir.
@@ -505,6 +511,7 @@ FLAGS = {
     "INCOMPLETE_DATA": "Bazı parametreler eksik",
     "BE_MISMATCH": "BE tutarsızlığı",
     "HCO3_MISMATCH": "HCO3 tutarsızlığı",
+    "HCO3_OUT_OF_RANGE": "Hesaplanan HCO3 olağan dışı",
     "SIG_APPROXIMATE": "SIG yaklaşık",
     "SIG_MAY_BE_HIGH": "Eksik laktat/albümin/fosfat nedeniyle SIG olduğundan yüksek çıkabilir",
     "SIG_MAY_BE_LOW": "Eksik K/Ca/Mg nedeniyle SIG olduğundan düşük çıkabilir",
@@ -897,18 +904,19 @@ Doğrudan referans aralığı yoktur; SIDapparent ile karşılaştırılarak yor
 
 **Formül:** SIG = SIDapparent − SIDeffective
 
-**Normal:** ≈ −2 ile +2 mmol/L
+**Normal:** Laboratuvara göre değişir
 
-**Yüksekse (> +2):**
-• Ölçülmemiş anyon artışı
-• Klasik AG normal olsa bile gizli asidoz olabilir
+**Yorum:** SIG tek başına değil, anyon açığıyla birlikte yorumlanır (albümine göre düzeltilmiş anyon açığı − laktat):
+• 15'in altında: belirgin ölçülmemiş anyon yok
+• 15–20: olası ek ölçülmemiş anyon
+• 20 ve üstü: belirgin ölçülmemiş anyon
 
-**Düşükse (< −2):**
+**Negatifse (< −2):**
 • Laboratuvar ve hesap farkından kaynaklanabilir
 • Klinik olarak nadir
 
 ⚠️ Eksik elektrolitlerde yaklaşık kabul edilir.""",
-        "normal": "−2 ile +2 mmol/L"
+        "normal": "Laboratuvara göre değişir"
     },
     
     "cl_na_ratio": {

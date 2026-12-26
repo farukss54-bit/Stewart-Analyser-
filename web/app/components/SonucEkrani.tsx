@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { AnalyzeRequest, Meta } from "../lib/api";
-import { anyonAcigiYuksek, klasikKarsilastirma, notBloklari, ozetSatirlari, uyarilar, type Sonuc } from "../lib/sonuc";
+import { anyonAcigiYuksek, klasikKarsilastirma, notBloklari, ozetSatirlari, uyariGruplari, type Sonuc } from "../lib/sonuc";
 import AnyonAcigi from "./AnyonAcigi";
 import CsvIndir from "./CsvIndir";
 import GirdiOzeti from "./GirdiOzeti";
@@ -33,7 +33,7 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
   const agEsigi = meta.anion_gap_screening_threshold;
   const ozet = ozetSatirlari(sonuc);
   const notlar = notBloklari(sonuc.cds_notes ?? []);
-  const uyari = uyarilar(sonuc);
+  const uyari = uyariGruplari(sonuc);
   const klasik = klasikKarsilastirma(sonuc);
   const desenNotu = sonuc.headline?.pattern_note;
 
@@ -54,6 +54,13 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
               </div>
             ))}
           </dl>
+        )}
+        {uyari.ust.length > 0 && (
+          <ul className={styles.ustUyari} aria-label="Değer uyarıları">
+            {uyari.ust.map((u) => (
+              <li key={u}>{u}</li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -78,13 +85,13 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
       )}
       {klasik && <KlasikKarsilastirma karsilastirma={klasik} />}
 
-      {uyari.length > 0 && (
+      {uyari.alt.length > 0 && (
         <section aria-labelledby="uyarilar-baslik">
           <h2 id="uyarilar-baslik" className={styles.h2}>
             Uyarılar
           </h2>
           <ul className={styles.uyarilar}>
-            {uyari.map((u) => (
+            {uyari.alt.map((u) => (
               <li key={u}>{u}</li>
             ))}
           </ul>

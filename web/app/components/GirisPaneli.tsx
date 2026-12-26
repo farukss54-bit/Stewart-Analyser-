@@ -110,6 +110,7 @@ export default function GirisPaneli(p: Props) {
                   deger={p.degerler[alan.ad]}
                   hata={p.hatalar[alan.ad]}
                   tamGenislik={alan.tam}
+                  etiketGizli={alan.etiket === grup.baslik}
                   onDegisti={(d) => p.onDeger(alan.ad, d)}
                   onAyrildi={() => p.onAlanAyrildi(alan.ad)}
                 />

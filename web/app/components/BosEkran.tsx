@@ -7,8 +7,8 @@ export default function BosEkran({ onVakalar }: { onVakalar: () => void }) {
     <section className={styles.bos}>
       <h1 className={styles.baslik}>Değerleri girin, sonuç burada görünecek.</h1>
       <p>
-        Hızlı mod için pH, pCO₂, Na⁺ ve Cl⁻ yeterli. Laktat ve albümini de girerseniz etkileri değerlendirilir.
-        Sonuçta baskın mekanizma, her mekanizmanın etkisi ve notlar yer alır.
+        Hızlı mod için pH, pCO₂, Na⁺ ve Cl⁻ yeterli. Laktat ve albümini de girerseniz etkileri değerlendirilir;
+        K⁺ girerseniz notlara yansır. Sonuçta baskın mekanizma, her mekanizmanın etkisi ve notlar yer alır.
       </p>
       <div>
         <button type="button" className={dugme.dolgun} onClick={onVakalar}>

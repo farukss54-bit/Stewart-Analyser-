@@ -1,6 +1,6 @@
 import { sayiYaz } from "../lib/bicim";
 import type { AnalyzeRequest, Meta } from "../lib/api";
-import { girilmeyenDegerler, sidMerdiveni, sigEtiketi, sigYorumu, yuzde, type Sonuc } from "../lib/sonuc";
+import { girilmeyenDegerler, sidMerdiveni, sigArtmis, sigEtiketi, sigYorumu, yuzde, type Sonuc } from "../lib/sonuc";
 import dugme from "./Button.module.css";
 import styles from "./SidBolumu.module.css";
 
@@ -74,7 +74,7 @@ export default function SidBolumu({ istek, sonuc, araliklar, onAlanaGit }: Props
         </div>
       ))}
 
-      <div className={`${styles.satir} ${styles.sig}`}>
+      <div className={`${styles.satir} ${styles.sig} ${sigArtmis(sonuc) ? styles.artmis : ""}`}>
         <div>
           <div className={styles.ad}>SIG</div>
           <div className={styles.altAd}>SIDa − SIDe</div>
@@ -91,7 +91,7 @@ export default function SidBolumu({ istek, sonuc, araliklar, onAlanaGit }: Props
         <div className={styles.deger}>{sayiYaz(merdiven.sig.deger)}</div>
       </div>
 
-      <p className={styles.not}>SIG normalde sıfıra yakındır.{yorum && ` ${yorum}.`}</p>
+      <p className={styles.not}>{yorum && `${yorum}. `}SIG’in normali laboratuvara göre değişir.</p>
 
       {eksikler.length > 0 && (
         <div className={styles.hatirlatma}>

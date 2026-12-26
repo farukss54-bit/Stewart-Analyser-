@@ -58,6 +58,19 @@
   line-height: 1.3;
 }
 
+/* Yorumun güvenilirliğini etkileyen uyarılar başlığın hemen altında */
+.ustUyari {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 14px;
+  list-style: none;
+  max-width: 82ch;
+  border: 1px solid var(--subtle);
+  border-radius: 8px;
+}
+
 .uyarilar {
   display: flex;
   flex-direction: column;

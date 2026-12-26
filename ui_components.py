@@ -414,10 +414,10 @@ def render_stewart_params(out, interpret_sig_func):
         if out.sig is not None:
             if out.sig_interpretation.startswith("Yorumlanmadı"):
                 sig_icon = "⚪"  # SIG yalnız tam panelde ve metabolik asidozda yorumlanır
-            elif out.sig > 2:
-                sig_icon = "🔴⬆"
             elif out.sig < -2:
                 sig_icon = "🔵⬇"
+            elif not out.sig_interpretation.endswith("yok"):
+                sig_icon = "🔴⬆"  # cümle "kalan" kademesinden gelir; SIG'in sabit bir normali yoktur
             else:
                 sig_icon = "🟢"
             st.metric("SIG", f"{out.sig:.1f}")

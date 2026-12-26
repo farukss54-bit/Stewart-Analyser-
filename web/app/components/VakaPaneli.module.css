@@ -252,6 +252,12 @@
   border-top: 1px solid var(--line);
 }
 
+.onay {
+  flex: 1 0 100%;
+  color: var(--acid);
+  font-weight: 500;
+}
+
 .yukle {
   flex: 1 1 220px;
 }

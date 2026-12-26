@@ -11,6 +11,9 @@
   --bg: light-dark(#eef1f5, #0f141b);
   --panel: light-dark(#ffffff, #161d26);
   --raised: light-dark(#f4f6f9, #1d2631);
+  /* Ölçek çubuklarının zemini; açık temada ince çizgiyle belli olur (metin dışı kontrast ≥ 3:1) */
+  --iz: light-dark(#dfe4eb, #1d2631);
+  --iz-cizgi: light-dark(#7d8999, transparent);
   --line: light-dark(#d2d9e2, #2d3947);
   --ink: light-dark(#18212c, #eef2f7);
   --muted: light-dark(#465467, #b0bccb);

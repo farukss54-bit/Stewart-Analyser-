@@ -11,6 +11,7 @@ import {
   notBloklari,
   ozetSatirlari,
   toplamEtki,
+  uyariGruplari,
   uyarilar,
   yuzde,
   type Sonuc,
@@ -268,6 +269,15 @@ describe("ozetSatirlari ve uyarilar", () => {
 
   it("uyarılar tekrarsız birleşir", () => {
     expect(uyarilar(sonuc({ warnings: ["a", "b"], soft_warnings: ["b", "c"] }))).toEqual(["a", "b", "c"]);
+  });
+
+  it("değer uyarıları üstte, ek hesap uyarıları altta; tanınmayan üstte kalır", () => {
+    const olagandisi = "Hesaplanan HCO₃ (116.2 mEq/L) olağan dışı; pH ve pCO₂ değerlerini kontrol edin.";
+    const mod = "K⁺, Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir.";
+    expect(uyariGruplari(sonuc({ warnings: [olagandisi, mod], soft_warnings: ["yeni uyarı"] }))).toEqual({
+      ust: [olagandisi, "yeni uyarı"],
+      alt: [mod],
+    });
   });
 });
 

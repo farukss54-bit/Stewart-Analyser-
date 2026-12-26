@@ -227,7 +227,7 @@ describe("vakaDegerleri", () => {
   it("K⁺ forma yüklenir ama yalnızca gelişmiş modda isteğe girer; Ca²⁺, Mg²⁺ ve fosfat vakada yoktur", () => {
     const { degerler, cihaz } = vakaDegerleri(SEPSIS);
     expect(degerler).toMatchObject({ k: "4.2", ca: "", mg: "", po4: "" });
-    expect(analizIstegi(degerler, "g/L", cihaz, SINIRLAR)).not.toHaveProperty("k");
+    expect(analizIstegi(degerler, "g/L", cihaz, SINIRLAR)).toMatchObject({ k: 4.2, mode: "quick" });
     expect(analizIstegi(degerler, "g/L", cihaz, SINIRLAR, "gelismis")).toMatchObject({ k: 4.2, mode: "advanced" });
   });
 
@@ -254,8 +254,8 @@ describe("vakaDegerleri", () => {
 });
 
 describe("gelişmiş mod", () => {
-  it("alan listesi hızlı moda K⁺, Ca²⁺, Mg²⁺ ve fosfat ekler; zorunlu alanlar aynı kalır", () => {
-    expect(alanlar("hizli").map((a) => a.ad)).toEqual(["ph", "pco2", "na", "cl", "lactate", "albumin"]);
+  it("alan listesi hızlı moda Ca²⁺, Mg²⁺ ve fosfat ekler; zorunlu alanlar aynı kalır", () => {
+    expect(alanlar("hizli").map((a) => a.ad)).toEqual(["ph", "pco2", "na", "cl", "k", "lactate", "albumin"]);
     expect(alanlar("gelismis").map((a) => a.ad)).toEqual([
       "ph", "pco2", "na", "cl", "k", "lactate", "ca", "mg", "po4", "albumin",
     ]);
@@ -290,15 +290,15 @@ describe("gelişmiş mod", () => {
     for (const ad of ["ca", "mg", "po4"]) expect(istek).not.toHaveProperty(ad);
   });
 
-  it("hızlı modda ileri değerler girilmiş olsa bile istekte yer almaz", () => {
+  it("hızlı modda K⁺ gönderilir; öteki ileri değerler girilmiş olsa bile istekte yer almaz", () => {
     const istek = analizIstegi({ ...VAKA, ...ILERI }, "g/L", BOS_CIHAZ, SINIRLAR);
-    expect(istek?.mode).toBe("quick");
-    for (const ad of ["k", "ca", "mg", "po4"]) expect(istek).not.toHaveProperty(ad);
+    expect(istek).toMatchObject({ mode: "quick", k: 4.2 });
+    for (const ad of ["ca", "mg", "po4"]) expect(istek).not.toHaveProperty(ad);
   });
 
-  it("ileri alanların sınır hatası yalnızca gelişmiş modda görünür", () => {
+  it("Ca²⁺ hatası yalnızca gelişmiş modda, K⁺ hatası iki modda da görünür", () => {
     const hatali = { ...VAKA, ca: "9", k: "abc" };
-    expect(hatalariBul(hatali, "g/L", BOS_CIHAZ, SINIRLAR)).toEqual({});
+    expect(Object.keys(hatalariBul(hatali, "g/L", BOS_CIHAZ, SINIRLAR))).toEqual(["k"]);
     const hatalar = hatalariBul(hatali, "g/L", BOS_CIHAZ, SINIRLAR, "gelismis");
     expect(Object.keys(hatalar).sort()).toEqual(["ca", "k"]);
     expect(hatalar.ca).toContain("0.5 ile 2.5");

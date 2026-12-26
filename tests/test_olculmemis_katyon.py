@@ -22,7 +22,7 @@ def test_sabit_metinlerde_gecmez():
 
 
 def test_sig_yorumlarinda_gecmez():
-    for metin in (interpret_sig_categorical(-5.0), interpret_sig(-5.0)[0]):
+    for metin in (interpret_sig_categorical(-5.0, kalan=8.0), interpret_sig(-5.0, kalan=8.0)[0]):
         assert "katyon" not in metin.lower()
         assert "laboratuvar" in metin.lower()
 
