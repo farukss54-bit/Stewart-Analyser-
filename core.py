@@ -1700,6 +1700,25 @@ def _solunum_notu(ph: float, pco2: float, be: float, lactate: Optional[float], k
     return None
 
 
+# Başlık bu cümleyle başlıyorsa, karşısındaki not ana cümlesi aynı bulguyu yineler
+_BASLIK_NOT_TEKRARI = (
+    ("Hiperkloremik metabolik asidoz", "Hiperkloremik asidoz ("),
+    ("Hipokloremik metabolik alkaloz", "Hipokloremik metabolik alkaloz ("),
+    ("Yüksek anyon açıklı metabolik asidoz ve metabolik alkaloz birlikte", "Yüksek anyon açıklı asidoz ve metabolik alkaloz birlikte"),
+)
+
+
+def _basligi_yinelemeyen_notlar(notlar: List[CDSNote], baslik: str) -> List[CDSNote]:
+    """
+    Başlığın söylediği bulguyu notta yinelemez: ana cümle boşalır, not nedenlerle başlar (Faruk, 2026-12-27).
+    Etiketsiz kalan bu not başlığı açıkladığı için en üste alınır.
+    """
+    for i, n in enumerate(notlar):
+        if n.lines and any(baslik.startswith(b) and n.note.startswith(c) for b, c in _BASLIK_NOT_TEKRARI):
+            return [CDSNote(n.category, n.condition, "", n.lines), *notlar[:i], *notlar[i + 1:]]
+    return notlar
+
+
 def generate_cds_notes(
     ph: float, pco2: float, be: float, hco3: float,
     na: float, k: Optional[float],
@@ -2153,6 +2172,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     if na_cl_suphesi or gaz_suphesi:
         # Laktat dışındaki notlar şüpheli değerlere (Na, Cl ya da HCO3) dayanır
         cds_notes = [n for n in cds_notes if n.category == "laktat"]
+    cds_notes = _basligi_yinelemeyen_notlar(cds_notes, headline.dominant_mechanism)
     
     # Yorumlar
     interpretations = []

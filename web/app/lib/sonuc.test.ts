@@ -7,7 +7,7 @@ import {
   klasikKarsilastirma,
   mekanizmaSatirlari,
   normalMetni,
-  anyonAcigiYuksek,
+  anyonAcigiGoster,
   notBloklari,
   ozetSatirlari,
   toplamEtki,
@@ -244,15 +244,19 @@ describe("notBloklari", () => {
   });
 });
 
-describe("anyonAcigiYuksek (hızlı modda bölümün görünmesi)", () => {
+describe("anyonAcigiGoster (hızlı modda tablodaki satır)", () => {
   it.each([
-    [14.9, null, false],
-    [15, null, true],
-    [11, 14.9, false],
-    [11.2, 17.2, true],
-    [16, 13, true],
-  ])("ölçülen %s, düzeltilmiş %s → %s", (olculen, duzeltilmis, beklenen) => {
-    expect(anyonAcigiYuksek(sonuc({ anion_gap: olculen, anion_gap_corrected: duzeltilmis }), 15)).toBe(beklenen);
+    ["Hiperkloremik metabolik asidoz (−14.0 mEq/L)", 8.6, 9.6, true],
+    ["Normal asit-baz dengesi", 11, null, true],
+    // Na/Cl takası ya da bağdaşmayan pH–pCO₂: hesap anlamsız
+    ["Na ve Cl yer değiştirmiş olabilir; değerleri kontrol edin.", -64.5, null, false],
+    ["pH ve pCO₂ değerlerini kontrol edin.", -78, null, false],
+    // Uyuşmayan BE anyon açığını bozmaz; yüksekse yine görünür
+    ["Asidemi; girilen BE, pH ve pCO₂ ile uyuşmuyor, değerleri kontrol edin.", 11.2, 17.2, true],
+  ])("%s, ölçülen %s, düzeltilmiş %s → %s", (baslik, olculen, duzeltilmis, beklenen) => {
+    const s = sonuc({ anion_gap: olculen, anion_gap_corrected: duzeltilmis });
+    s.headline = { ...ORNEK.headline!, dominant_mechanism: baslik };
+    expect(anyonAcigiGoster(s, 15)).toBe(beklenen);
   });
 });
 

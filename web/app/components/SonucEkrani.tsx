@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { AnalyzeRequest, Meta } from "../lib/api";
-import { anyonAcigiYuksek, klasikKarsilastirma, notBloklari, ozetSatirlari, uyariGruplari, type Sonuc } from "../lib/sonuc";
+import { anyonAcigiGoster, klasikKarsilastirma, notBloklari, ozetSatirlari, uyariGruplari, type Sonuc } from "../lib/sonuc";
 import AnyonAcigi from "./AnyonAcigi";
 import CsvIndir from "./CsvIndir";
 import GirdiOzeti from "./GirdiOzeti";
@@ -71,8 +71,8 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
           istek={istek}
           sonuc={sonuc}
           araliklar={meta.reference_ranges}
-          // Hızlı modda anyon açığı yalnız yüksekse; gelişmiş modda kendi bölümünde
-          anyonAcigiEsigi={!gelismis && anyonAcigiYuksek(sonuc, agEsigi) ? agEsigi : undefined}
+          // Gelişmiş modda anyon açığı kendi bölümünde
+          anyonAcigiEsigi={!gelismis && anyonAcigiGoster(sonuc, agEsigi) ? agEsigi : undefined}
         />
         <MekanizmaListesi sonuc={sonuc} esik={meta.clinical_significance_threshold} gelismis={gelismis} />
       </div>

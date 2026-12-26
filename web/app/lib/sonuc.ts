@@ -576,8 +576,12 @@ export function anyonAcigi(
   };
 }
 
-/** Ölçülen ya da düzeltilmiş anyon açığı yüksek mi? Hızlı modda bölüm yalnızca o zaman gösterilir. */
-export function anyonAcigiYuksek(sonuc: Sonuc, esik: number): boolean {
+/**
+ * Hızlı modda anyon açığı tabloda görünsün mü? Normalken de görünür (hiperkloremiyi doğrular; Faruk,
+ * 2026-12-27). Başlık değerlerin kontrolünü istiyorsa yalnız yüksekken: takas edilmiş Na/Cl'de sayı anlamsızdır.
+ */
+export function anyonAcigiGoster(sonuc: Sonuc, esik: number): boolean {
+  if (!degerlerSupheli(sonuc)) return true;
   const { olculen, duzeltilmis } = anyonAcigi(sonuc, esik);
   return olculen >= esik || (duzeltilmis !== null && duzeltilmis >= esik);
 }

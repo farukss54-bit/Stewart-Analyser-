@@ -502,7 +502,7 @@ def render_cds_notes(cds_notes):
     if cds_notes:
         with st.expander("🧠 Yorum Notları", expanded=False):
             for note in cds_notes:
-                st.markdown(f"**{note.condition}: {note.note}**")
+                st.markdown(f"**{note.condition}: {note.note}**" if note.note else f"**{note.condition}**")
                 if note.lines:
                     st.markdown("\n".join(f"- {satir}" for satir in note.lines))
 

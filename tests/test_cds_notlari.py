@@ -126,10 +126,26 @@ class TestLaktat:
         assert any(s.startswith("Ayırt ettirir: kreatinin, kan ketonu;") for s in n["olculmemis_anyon"].lines)
 
 
+class TestBasligiTekrarEtmez:
+    """Başlığın söylediği bulgu notta yinelenmez; o not başlığı açıkladığı için ilk sıradadır (Faruk, 2026-12-27)."""
+
+    @pytest.mark.parametrize("hasta, kategori", [
+        (SALIN, "hiperkloremi"), (KUSMA, "metabolik_alkaloz"), (DKA_KUSMA, "karma")])
+    def test_ana_cumle_bos_ve_not_ilk_sirada(self, hasta, kategori):
+        ilk = _analiz(**hasta).cds_notes[0]
+        assert (ilk.category, ilk.note) == (kategori, "")
+        assert ilk.lines
+
+    def test_baslik_baska_bir_sey_soyluyorsa_ana_cumle_kalir(self):
+        n = _notlar(_analiz(7.20, 26, 140, 112, lactate=2.0, albumin_gl=38.0))
+        assert "hiperkloremik asidoz birlikte" in n["hiperkloremi"].note
+        assert all(n.note for n in _analiz(**SEPSIS_UREMI).cds_notes)
+
+
 class TestHiperkloremi:
     def test_belirgin(self):
         n = _notlar(_analiz(**SALIN))["hiperkloremi"]
-        assert n.note == "Hiperkloremik asidoz (−12.0 mEq/L)."
+        assert n.lines[0].startswith("Olası nedenler: salin yükü")
         assert "Ayırt ettirir: verilen sıvı öyküsü, K, kreatinin." in n.lines
         assert any("Ketoasidoz tedavisi sırasında" in s for s in n.lines)
 
@@ -165,7 +181,7 @@ class TestHiperkloremi:
 class TestMetabolikAlkaloz:
     def test_kusma(self):
         n = _notlar(_analiz(**KUSMA))["metabolik_alkaloz"]
-        assert n.note == "Hipokloremik metabolik alkaloz (+10.0 mEq/L)."
+        assert n.lines[0].startswith("Olası nedenler: kusma")
         metin = _metin(n)
         assert "mide çıkış obstrüksiyonu, gastroparezi" in metin
         assert "Hipertansiyon varsa mineralokortikoid fazlalığı düşünülmeli." in metin

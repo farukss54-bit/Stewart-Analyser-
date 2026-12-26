@@ -28,7 +28,8 @@ function Not({ not }: { not: NotBlogu }) {
 
   return (
     <div className={styles.not} role="group" aria-label={not.etiket}>
-      <p className={styles.ana}>{not.metin}</p>
+      {/* Başlığın söylediğini yineleyen ana cümleyi çekirdek boş gönderir */}
+      {not.metin && <p className={styles.ana}>{not.metin}</p>}
       {not.satirlar.map((s) => (
         <p key={s.metin} className={`${s.onemli ? styles.onemli : ""} ${gizleme(s)}`}>
           {s.metin}
