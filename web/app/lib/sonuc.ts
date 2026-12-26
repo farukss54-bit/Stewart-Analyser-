@@ -462,19 +462,20 @@ export function anyonAcigi(
   };
 }
 
+/** Eşik değeri de yüksek sayılır: core.classify_anion_gap ve kaynağı (PMID 38478728) "≥ 15" der */
 function anyonAcigiMetni(olculen: number, duzeltilmis: number | null, esik: number): string {
   if (duzeltilmis === null) {
-    const yon = olculen > esik ? "üstünde" : "altında";
-    return `Ölçülen değer tarama eşiğinin (${esik}) ${yon}. Albümin girilmediği için düzeltilmiş değer hesaplanamadı.`;
+    const durum = olculen >= esik ? "yüksek" : "yüksek değil";
+    return `Ölçülen değer ${durum} (tarama eşiği ≥ ${esik}). Albümin girilmediği için düzeltilmiş değer hesaplanamadı.`;
   }
-  const olculenUstte = olculen > esik;
-  const duzeltilmisUstte = duzeltilmis > esik;
-  if (olculenUstte && duzeltilmisUstte) return `İkisi de tarama eşiğinin (${esik}) üstünde.${duzeltmeYonu(olculen, duzeltilmis)}`;
-  if (!olculenUstte && !duzeltilmisUstte) return `İkisi de tarama eşiğinin (${esik}) altında.${duzeltmeYonu(olculen, duzeltilmis)}`;
-  if (duzeltilmisUstte) {
-    return `Ölçülen değer tarama eşiğinin (${esik}) altında; albümine göre düzeltilince eşiğin üstüne çıkıyor.`;
+  const olculenYuksek = olculen >= esik;
+  const duzeltilmisYuksek = duzeltilmis >= esik;
+  if (olculenYuksek && duzeltilmisYuksek) return `İkisi de yüksek (tarama eşiği ≥ ${esik}).${duzeltmeYonu(olculen, duzeltilmis)}`;
+  if (!olculenYuksek && !duzeltilmisYuksek) return `İkisi de yüksek değil (tarama eşiği ≥ ${esik}).${duzeltmeYonu(olculen, duzeltilmis)}`;
+  if (duzeltilmisYuksek) {
+    return `Ölçülen değer yüksek değil (tarama eşiği ≥ ${esik}); albümine göre düzeltilince yüksek.`;
   }
-  return `Ölçülen değer tarama eşiğinin (${esik}) üstünde; albümine göre düzeltilince eşiğin altına iniyor.`;
+  return `Ölçülen değer yüksek (tarama eşiği ≥ ${esik}); albümine göre düzeltilince yüksek değil.`;
 }
 
 function duzeltmeYonu(olculen: number, duzeltilmis: number): string {
