@@ -437,7 +437,7 @@ def render_stewart_params(out, interpret_sig_func):
 def _get_anion_gap_status(value: float) -> Tuple[str, str]:
     """AG durumu, tek eşikle (core.classify_anion_gap). Döner: (simge, metin)."""
     if classify_anion_gap(value) == "high":
-        return "🔴⬆", "Yüksek (HAGMA olası)"
+        return "🔴⬆", f"Yüksek (≥ {AG_HIGH_THRESHOLD:g}); ileri değerlendirme gerekir"
     return "🟢", f"Yüksek değil (< {AG_HIGH_THRESHOLD:g})"
 
 

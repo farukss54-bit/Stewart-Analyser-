@@ -1174,6 +1174,10 @@
           "arterial_notice": {
             "type": "string",
             "title": "Arterial Notice"
+          },
+          "electrolyte_source_notice": {
+            "type": "string",
+            "title": "Electrolyte Source Notice"
           }
         },
         "type": "object",
@@ -1183,7 +1187,8 @@
           "reference_ranges",
           "clinical_significance_threshold",
           "anion_gap_screening_threshold",
-          "arterial_notice"
+          "arterial_notice",
+          "electrolyte_source_notice"
         ],
         "title": "MetaResponse"
       },

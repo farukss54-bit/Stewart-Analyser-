@@ -173,7 +173,33 @@ class TestAnionGapTextsMatchThresholds:
         assert out.anion_gap == 13.5
         simge, metin = _get_anion_gap_status(out.anion_gap)
         assert simge == "🟢" and "Yüksek değil" in metin
-        assert _get_anion_gap_status(15.0)[1].startswith("Yüksek (")
+        assert _get_anion_gap_status(15.0) == ("🔴⬆", "Yüksek (≥ 15); ileri değerlendirme gerekir")
+
+
+class TestSinirdaPh:
+    """pH normal dışıyken pCO2 ve BE tek başına sınırı aşmıyorsa başlık "Normal" demez (Faruk, 2026-12-26)."""
+
+    SON = "solunumsal ve metabolik bileşenler tek başına sınırı aşmıyor."
+
+    @staticmethod
+    def _baslik(**kw) -> str:
+        girdi = dict(na=140, cl=103, lactate=1.0, albumin_gl=42.0)
+        out, _ = analyze_stewart(StewartInput(**{**girdi, **kw}), "advanced")
+        return out.headline.dominant_mechanism
+
+    def test_hafif_asidemi(self):
+        assert self._baslik(ph=7.34, pco2=45) == f"Hafif asidemi; {self.SON}"
+
+    def test_hafif_alkalemi(self):
+        assert self._baslik(ph=7.46, pco2=35.5) == f"Hafif alkalemi; {self.SON}"
+
+    @pytest.mark.parametrize("be", [2.0, -2.0])
+    def test_be_tam_sinirda_da_normal_denmez(self, be):
+        assert "Normal" not in self._baslik(ph=7.34, pco2=45, be=be)
+
+    @pytest.mark.parametrize("ph,pco2", [(7.35, 44), (7.40, 40), (7.45, 36)])
+    def test_ph_normalse_normal_kalir(self, ph, pco2):
+        assert self._baslik(ph=ph, pco2=pco2) == "Normal asit-baz dengesi"
 
     def test_ag_help_text_uses_applied_thresholds(self):
         from constants import PARAM_DEFINITIONS, AG_HIGH_THRESHOLD

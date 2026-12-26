@@ -11,6 +11,7 @@ import {
   type Mod,
 } from "../lib/form";
 import ArteriyelNotu from "./ArteriyelNotu";
+import CihazNotu from "./CihazNotu";
 import dugme from "./Button.module.css";
 import styles from "./GirisPaneli.module.css";
 import SayiAlani from "./SayiAlani";
@@ -96,6 +97,7 @@ export default function GirisPaneli(p: Props) {
               )}
             </div>
             {grup.not && <p className={styles.grupNotu}>{grup.not}</p>}
+            {grup.alanlar.some((a) => a.ad === "na") && <CihazNotu className={styles.grupNotu} />}
             <div className={styles.alanlar}>
               {grup.alanlar.map((alan) => (
                 <SayiAlani

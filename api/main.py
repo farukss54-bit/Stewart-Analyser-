@@ -146,6 +146,7 @@ def meta() -> MetaResponse:
         clinical_significance_threshold=CLINICAL_SIGNIFICANCE_THRESHOLD,
         anion_gap_screening_threshold=AG_HIGH_THRESHOLD,
         arterial_notice=UI_TEXTS["arterial_notice"],
+        electrolyte_source_notice=UI_TEXTS["electrolyte_source_notice"],
     )
 
 

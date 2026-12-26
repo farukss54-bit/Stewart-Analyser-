@@ -108,6 +108,12 @@ class TestHealthAndMeta:
 
         assert client.get("/api/meta").json()["arterial_notice"] == UI_TEXTS["arterial_notice"]
 
+    def test_meta_elektrolit_cihaz_notu(self):
+        """Na/Cl cihaz notu da tek yerde (constants) durur."""
+        from constants import UI_TEXTS
+
+        assert client.get("/api/meta").json()["electrolyte_source_notice"] == UI_TEXTS["electrolyte_source_notice"]
+
     def test_openapi_schema_is_typed(self):
         """Tip üretimi için şema alan tiplerini taşımalı (düz dict olmamalı)."""
         schemas = client.get("/openapi.json").json()["components"]["schemas"]

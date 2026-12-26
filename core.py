@@ -1174,6 +1174,17 @@ def _maskelenmis_baslik(component_effects: Optional[Dict[str, Optional[float]]])
     return None
 
 
+def _sinirda_ph_basligi(ph: float) -> Optional[str]:
+    """
+    pCO2 ve BE normal sınırlardayken pH normal dışıysa başlık cümlesi; pH normalse None.
+    pH < 7.35 asidemi, > 7.45 alkalemidir (MSD Manual, Acid-Base Disorders); "Normal" denmez.
+    """
+    if PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH:
+        return None
+    ad = "asidemi" if ph < PH_NORMAL_LOW else "alkalemi"
+    return f"Hafif {ad}; solunumsal ve metabolik bileşenler tek başına sınırı aşmıyor."
+
+
 def _en_buyuk_pay_cumlesi(
     be: float,
     component_effects: Dict[str, Optional[float]],
@@ -1268,7 +1279,8 @@ def generate_headline(
 
     # METABOLİK BOZUKLUKLARı RAPORLA (respiratuvar primer değilse)
     if abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD and not (is_resp_acidosis or is_resp_alkalosis):
-        dominant_str = _maskelenmis_baslik(component_effects) or "Normal asit-baz dengesi"
+        dominant_str = (_maskelenmis_baslik(component_effects) or _sinirda_ph_basligi(ph)
+                        or "Normal asit-baz dengesi")
     elif component_effects is not None and _en_buyuk_pay_cumlesi(be, component_effects):
         dominant_str = _en_buyuk_pay_cumlesi(be, component_effects)
         residual_largest = True
@@ -1282,7 +1294,9 @@ def generate_headline(
         elif be > CLINICAL_SIGNIFICANCE_THRESHOLD:
             dominant_str = "Metabolik alkaloz (mekanizma belirlenemedi)"
         else:
-            dominant_str = "Normal metabolik durum"
+            # |BE| tam sınırda (2.0)
+            solunum_normal = not (is_resp_acidosis or is_resp_alkalosis)
+            dominant_str = (_sinirda_ph_basligi(ph) if solunum_normal else None) or "Normal metabolik durum"
 
     # Başlık artığı söylüyorsa mekanizma listesinin baskın mekanizması başlıktan düşer; bilgi kaybolmasın
     # diye anlamlı mekanizmalara taşınır. Artığın kendisi (ölçülmemiş bileşen) zaten başlık cümlesindedir.

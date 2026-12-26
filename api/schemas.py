@@ -54,6 +54,7 @@ class MetaResponse(BaseModel):
     clinical_significance_threshold: float
     anion_gap_screening_threshold: float
     arterial_notice: str
+    electrolyte_source_notice: str
 
 
 # === /api/analyze ===

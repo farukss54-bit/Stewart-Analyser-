@@ -7,6 +7,7 @@ import type { Mod } from "../lib/form";
 import { dosyaIndir } from "../lib/indir";
 import { apiModu, ORNEK_CSV, ORNEK_DOSYA_ADI, ozetCumlesi, satirNotlari, sonucDosyaAdi } from "../lib/toplu";
 import ArteriyelNotu from "./ArteriyelNotu";
+import CihazNotu from "./CihazNotu";
 import dugme from "./Button.module.css";
 import styles from "./TopluAnaliz.module.css";
 
@@ -86,6 +87,7 @@ export default function TopluAnaliz({ mod }: { mod: Mod }) {
         Dosya virgülle ayrılmış ve UTF-8 olmalıdır. Analiz modu: {mod === "hizli" ? "Hızlı" : "Gelişmiş"}.
       </p>
       <ArteriyelNotu />
+      <CihazNotu className={styles.aciklama} />
 
       <div className={styles.eylemler}>
         <button type="button" className={dugme.ghost} onClick={() => dosyaIndir(new Blob([ORNEK_CSV], { type: CSV_TURU }), ORNEK_DOSYA_ADI)}>

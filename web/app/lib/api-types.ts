@@ -548,6 +548,8 @@ export interface components {
             anion_gap_screening_threshold: number;
             /** Arterial Notice */
             arterial_notice: string;
+            /** Electrolyte Source Notice */
+            electrolyte_source_notice: string;
         };
         /** Reference */
         Reference: {

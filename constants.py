@@ -709,6 +709,9 @@ geliştirilmiş, fizyolojiye dayalı bir eğitim ve yorum aracıdır; tanı koym
     # Kanın türü sorulmaz; pH/pCO2 aralıkları ve kompanzasyon arteriyeldir. Venöz-arteriyel pCO2 farkının
     # uyum sınırları ±20 mmHg'ye varır (Kelly 2010, PMID 21143397). İki arayüz de bu metni kullanır.
     "arterial_notice": "Yorumlar arteriyel kan içindir. Venöz kanda pCO₂ ve kompanzasyon yorumu güvenilir değildir.",
+    # Aynı hastalarda Na-Cl ve AG kan gazı cihazında ~3 mEq/L düşük bulunmuştur (Morimatsu 2003, PMID 12717128);
+    # başka bir cihazda fark küçüktür (Allardet-Servent 2017, PMID 28072822), bu yüzden sabit düzeltme yapılmaz.
+    "electrolyte_source_notice": "Na ve Cl'yi aynı cihazdan girin. Kan gazı cihazında Na−Cl farkı ve anyon açığı merkez laboratuvardan farklı çıkabilir.",
 }
 
 # Referanslar PubMed'de tek tek sorgulanarak doğrulandı (2026-11-07); künyeler PubMed kaydından alındı.

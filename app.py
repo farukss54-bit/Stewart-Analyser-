@@ -301,6 +301,7 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
 
 if batch_mode:
     st.header("📊 Batch Analiz")
+    st.caption(UI_TEXTS["electrolyte_source_notice"])
     
     # Sample CSV download
     sample_csv = """ph,pco2,na,cl,k,lactate,albumin_gl,be
@@ -382,6 +383,7 @@ elif mod == "Hızlı (Klinik)":
         st.subheader("Elektrolitler")
         na = st.number_input("Na⁺ (mmol/L)", NA_MIN, NA_MAX, step=0.1, key="quick_na")
         cl = st.number_input("Cl⁻ (mmol/L)", CL_MIN, CL_MAX, step=0.1, key="quick_cl")
+        st.caption(UI_TEXTS["electrolyte_source_notice"])
         
         lac_var = st.checkbox("Laktat var", key="quick_lac_var")
         lactate = st.number_input("Laktat (mmol/L)", LACTATE_MIN, LACTATE_MAX, step=0.1, key="quick_lac") if lac_var else None
@@ -488,6 +490,7 @@ else:  # Gelişmiş mod
         st.subheader("Elektrolitler")
         na = st.number_input("Na⁺ (mmol/L)", NA_MIN, NA_MAX, step=0.1, key="adv_na")
         cl = st.number_input("Cl⁻ (mmol/L)", CL_MIN, CL_MAX, step=0.1, key="adv_cl")
+        st.caption(UI_TEXTS["electrolyte_source_notice"])
         # İleri parametreler isteğe bağlıdır: işaretlenmeyen değer "girilmedi" sayılır (normal değer varsayılmaz)
         k = st.number_input("K⁺ (mmol/L)", K_MIN, K_MAX, step=0.1, key="adv_k") \
             if st.checkbox("K⁺ var", key="adv_k_var") else None
