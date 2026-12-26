@@ -47,6 +47,7 @@ const ORNEK = {
     contributing_mechanisms: ["Laktat aracılı etki (−2.8 mEq/L)"],
     respiratory_status: "Uygun solunumsal kompanzasyon",
   },
+  mechanism_badges: { sid: "dominant", albumin: "significant" },
   mechanism_analysis: {
     total_metabolic_effect: -10.4,
     all_mechanisms: [
@@ -64,7 +65,7 @@ function sonuc(degisiklik: Record<string, unknown>): Sonuc {
 describe("mekanizmaSatirlari", () => {
   const satirlar = mekanizmaSatirlari(ORNEK, ESIK);
 
-  it("dört satır verir ve etkilerin toplamı ölçülen baz açığını tutar", () => {
+  it("dört satır verir ve etkilerin toplamı baz fazlasını tutar", () => {
     expect(satirlar.map((s) => s.kimlik)).toEqual(["sid", "albumin", "lactate", "residual"]);
     const toplam = satirlar.reduce((t, s) => t + s.etki, 0);
     expect(toplam).toBeCloseTo(-10.4, 5);
@@ -74,10 +75,15 @@ describe("mekanizmaSatirlari", () => {
     expect(satirlar.map((s) => s.yon)).toEqual(["asit", "baz", "asit", "asit"]);
   });
 
-  it("Baskın/Anlamlı etiketini ve açıklamayı çekirdeğin listesinden alır", () => {
+  it("etiketi mechanism_badges'ten, açıklamayı çekirdeğin listesinden alır", () => {
     expect(satirlar[0]).toMatchObject({ etiket: "Baskın", metin: "Güçlü iyon (SID) aracılı metabolik asidoz" });
     expect(satirlar[1].etiket).toBe("Anlamlı");
-    expect(satirlar[2].etiket).toBeNull(); // "contributing": etiketsiz
+    expect(satirlar[2].etiket).toBeNull(); // rozet verilmedi: etiketsiz
+  });
+
+  it("rozet yoksa (başlık normal) çekirdek düzeyi 'dominant' olsa da etiket yazmaz", () => {
+    const s = mekanizmaSatirlari(sonuc({ mechanism_badges: {} }), ESIK);
+    expect(s.every((x) => x.etiket === null)).toBe(true);
   });
 
   it("eşiği aşmayan etkiyi küçük sayar (eşiğin kendisi de küçüktür)", () => {
@@ -108,17 +114,18 @@ describe("mekanizmaSatirlari", () => {
   it("çekirdek ölçülmemiş bileşeni yorumladıysa artık satırı onun etiketini ve metnini taşır", () => {
     const s = mekanizmaSatirlari(
       sonuc({
-        residual_effect: 4.2,
+        residual_effect: -4.2,
+        mechanism_badges: { residual: "significant" },
         mechanism_analysis: {
           total_metabolic_effect: -8,
-          all_mechanisms: [mekanizma("unmeasured", 4.2, "significant", "Kalan etki (laboratuvar ve hesap farkından kaynaklanabilir)")],
+          all_mechanisms: [mekanizma("unmeasured", -4.2, "significant", "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)")],
         },
       }),
       ESIK,
     );
     expect(s.find((x) => x.kimlik === "residual")).toMatchObject({
       etiket: "Anlamlı",
-      metin: "Kalan etki (laboratuvar ve hesap farkından kaynaklanabilir)",
+      metin: "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)",
     });
   });
 
@@ -155,13 +162,14 @@ describe("artık satırı ve girilmeyen parametreler", () => {
       sonuc({
         albumin_effect: null,
         residual_effect: -4.0,
+        mechanism_badges: {}, // çekirdek, eksik değerlerin payını içeren kalana rozet vermez
         mechanism_analysis: {
           total_metabolic_effect: -10.4,
           all_mechanisms: [mekanizma("unmeasured", -4.0, "significant", "Ölçülmemiş anyon aracılı etki")],
         },
       }),
     );
-    expect(s.etiket).toBe("Anlamlı");
+    expect(s.etiket).toBeNull();
     expect(s.metin).toBe(
       "Ölçülmemiş anyon aracılı etki. Girilmeyen albümin etkisini de içerir; ayrı yorumlanmamalıdır.",
     );

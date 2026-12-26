@@ -4,7 +4,7 @@ Başlık cümlesi, klasik karşılaştırma kapanışı ve hızlı moddaki SID u
 - Başlıkta yüzde yok; etkiler alttaki çubuklarla aynı birimde (mEq/L) yazılır.
 - Baz açığının en büyük payı açıklanamayan kalan ise başlık bunu söyler (temkinli dille).
 - Klasik karşılaştırmanın "Stewart ortaya çıkardı" kapanış cümlesi yazılmaz.
-- Hızlı modda "SID_full yaklaşık" teknik uyarısı yerine yönlendirici cümle çıkar.
+- Hızlı modda "SID_full yaklaşık" teknik uyarısı yerine yönlendirici cümle çıkar; gelişmiş modda eksikler tek cümlede sayılır.
 """
 
 import pytest
@@ -145,10 +145,10 @@ class TestQuickModeSidWarning:
         out, _ = analyze_stewart(inp, "quick")
         assert "Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir." in out.warnings
 
-    def test_advanced_mode_keeps_the_technical_text(self):
+    def test_advanced_mode_lists_missing_ions_in_one_sentence(self):
         inp = StewartInput(ph=7.30, pco2=31, na=141, cl=114, lactate=2.8, albumin_gl=25)
         out, _ = analyze_stewart(inp, "advanced")
-        assert any(w.startswith("SID_full yaklaşık: Eksik parametreler") for w in out.warnings)
+        assert "Tam ve etkin SID, K⁺, Ca²⁺, Mg²⁺ ve fosfat olmadan yaklaşık hesaplandı." in out.soft_warnings
         assert not any("Gelişmiş mod gerekir" in w for w in out.warnings)
 
 

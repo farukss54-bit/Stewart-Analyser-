@@ -441,7 +441,7 @@ elif mod == "Hızlı (Klinik)":
         
         # Contribution breakdown
         if out.contribution:
-            render_contribution_breakdown(out.contribution, out.mechanism_analysis)
+            render_contribution_breakdown(out.contribution, out.mechanism_analysis, out.mechanism_badges)
         
         st.divider()
         
@@ -578,7 +578,7 @@ else:  # Gelişmiş mod
         
         # Contribution breakdown
         if out.contribution:
-            render_contribution_breakdown(out.contribution, out.mechanism_analysis)
+            render_contribution_breakdown(out.contribution, out.mechanism_analysis, out.mechanism_badges)
         
         st.divider()
         

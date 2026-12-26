@@ -1513,6 +1513,13 @@
               }
             ]
           },
+          "mechanism_badges": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Mechanism Badges"
+          },
           "classic_comparison": {
             "anyOf": [
               {

@@ -54,8 +54,8 @@ const ETIKET: Record<string, MekanizmaSatiri["etiket"]> = {
 /**
  * Baz açığına katkı satırları. Etkiler çekirdeğin ham alanlarından alınır (SID, albümin, laktat,
  * artık), mekanizma listesinden değil: liste yalnızca eşiği aşanları (artığı ise yalnızca belirli
- * koşullarda) içerir, oysa satırların toplamı ölçülen baz açığını tutmalıdır.
- * "Baskın/Anlamlı" etiketi ve açıklama metni, çekirdeğin listesinde varsa oradan gelir.
+ * koşullarda) içerir, oysa satırların toplamı baz fazlasını tutmalıdır.
+ * "Baskın/Anlamlı" etiketi çekirdeğin mechanism_badges alanından, açıklama metni listesinden gelir.
  */
 export function mekanizmaSatirlari(sonuc: Sonuc, esik: number, gelismis = false): MekanizmaSatiri[] {
   const cekirdek = new Map<MekanizmaKimligi, CekirdekMekanizma>();
@@ -90,7 +90,7 @@ export function mekanizmaSatirlari(sonuc: Sonuc, esik: number, gelismis = false)
       ad: AD[kimlik],
       etki,
       yon: etki < 0 ? "asit" : "baz",
-      etiket: m ? (ETIKET[m.level] ?? null) : null,
+      etiket: ETIKET[sonuc.mechanism_badges?.[kimlik] ?? ""] ?? null,
       metin,
       kucuk,
       soluk,
@@ -118,7 +118,7 @@ function varsayilanMetin(kimlik: MekanizmaKimligi, kucuk: boolean, esik: number,
   return "Bu mekanizmanın baz açığına katkısı.";
 }
 
-/** Mekanizmaların toplam etkisi = ölçülen baz fazlası (çekirdeğin toplamı; yoksa kullanılan BE) */
+/** Mekanizmaların toplam etkisi = baz fazlası (çekirdeğin toplamı; yoksa kullanılan BE) */
 export function toplamEtki(sonuc: Sonuc): number {
   return sonuc.mechanism_analysis?.total_metabolic_effect ?? sonuc.be_used;
 }

@@ -672,6 +672,10 @@ export interface components {
             contribution?: components["schemas"]["ContributionBreakdown"] | null;
             mechanism_analysis?: components["schemas"]["MechanismAnalysis"] | null;
             headline?: components["schemas"]["Headline"] | null;
+            /** Mechanism Badges */
+            mechanism_badges?: {
+                [key: string]: string;
+            };
             classic_comparison?: components["schemas"]["ClassicComparison"] | null;
             /** Cds Notes */
             cds_notes?: components["schemas"]["CDSNote"][];

@@ -40,6 +40,11 @@ export default function SidBolumu({ istek, sonuc, araliklar, onAlanaGit }: Props
         <span className={`${styles.durum} ${etiket.tam ? "" : styles.eksik}`}>{etiket.metin}</span>
       </div>
 
+      {/* Çizginin açıklaması çubukların üstünde: SIG'in yanında "SIG normal" diye okunuyordu */}
+      <p className={styles.aciklama} aria-hidden="true">
+        <span className={styles.normalOrnek} />
+        Dikey çizgi: o katmanın beklenen normal değeri
+      </p>
       <div className={styles.olcek} aria-hidden="true">
         <span />
         <div className={styles.isaretler}>
@@ -86,10 +91,7 @@ export default function SidBolumu({ istek, sonuc, araliklar, onAlanaGit }: Props
         <div className={styles.deger}>{sayiYaz(merdiven.sig.deger)}</div>
       </div>
 
-      <p className={styles.not}>
-        <span className={styles.normalOrnek} aria-hidden="true" />
-        Normal değer. SIG normalde sıfıra yakındır.{yorum && ` ${yorum}.`}
-      </p>
+      <p className={styles.not}>SIG normalde sıfıra yakındır.{yorum && ` ${yorum}.`}</p>
 
       {eksikler.length > 0 && (
         <div className={styles.hatirlatma}>

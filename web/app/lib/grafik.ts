@@ -7,7 +7,7 @@ import type { MekanizmaSatiri, Sonuc, Yon } from "./sonuc";
 
 export interface SelaleBasamagi {
   ad: string;
-  /** Bu basamağın etkisi (mEq/L); toplam satırında ölçülen baz fazlası */
+  /** Bu basamağın etkisi (mEq/L); toplam satırında baz fazlası */
   deger: number;
   /** Çubuğun başladığı ve bittiği birikmiş değer (toplam satırında 0 ve toplam) */
   bas: number;
@@ -26,7 +26,7 @@ export interface Selale {
 }
 
 /**
- * Sıfırdan başlanır, her mekanizmanın etkisi eklenir, sonda ölçülen baz fazlasına ulaşılır.
+ * Sıfırdan başlanır, her mekanizmanın etkisi eklenir, sonda baz fazlasına ulaşılır.
  * Basamaklar mekanizma listesiyle aynı satırlardır (küçük etkiler dahil); böylece iki gösterim aynı
  * sayıları taşır. Toplam, çekirdeğin toplam metabolik etkisidir (satırların yuvarlanmış toplamı değil).
  */
@@ -38,7 +38,7 @@ export function bazAcigiSelalesi(satirlar: MekanizmaSatiri[], toplam: number): S
     return { ad: s.ad, deger: s.etki, bas, son: birikmis, yon: s.yon, toplam: false, soluk: s.soluk };
   });
   basamaklar.push({
-    ad: "Toplam (ölçülen baz fazlası)",
+    ad: "Toplam (baz fazlası)",
     deger: toplam,
     bas: 0,
     son: toplam,

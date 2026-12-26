@@ -286,7 +286,7 @@ def render_basic_values_definitions():
             st.markdown(PARAM_DEFINITIONS["be"]["long"])
 
 
-def render_contribution_breakdown(contribution, mechanism_analysis=None):
+def render_contribution_breakdown(contribution, mechanism_analysis=None, badges=None):
     """Render metabolic mechanism analysis - mechanism-focused, non-diagnostic"""
     st.markdown("### ⚖️ Metabolik Mekanizma Analizi")
     
@@ -298,9 +298,10 @@ def render_contribution_breakdown(contribution, mechanism_analysis=None):
                 direction_text = "asidoz yönünde" if mc.direction == "acidosis" else "alkaloz yönünde"
                 
                 level_badge = ""
-                if mc.level == "dominant":
+                rozet = (badges or {}).get("residual" if mc.identifier == "unmeasured" else mc.identifier)
+                if rozet == "dominant":
                     level_badge = "**[DOMINANT]**"
-                elif mc.level == "significant":
+                elif rozet == "significant":
                     level_badge = "*[Anlamlı]*"
                 
                 st.markdown(f"  {bar_color} **{mc.name}:** {mc.effect_meq:+.1f} mEq/L ({mc.contribution_percent:.0f}% katkı) - {direction_text} {level_badge}")
@@ -512,7 +513,7 @@ def render_soft_warnings(soft_warnings):
 def render_warnings(out_warnings):
     """Render critical warnings"""
     for w in out_warnings:
-        if "mismatch" in w.lower():
+        if "hesaplanandan" in w:
             st.error(f"❌ {w}")
         else:
             st.warning(f"⚠️ {w}")

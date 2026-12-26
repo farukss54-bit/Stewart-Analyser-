@@ -37,7 +37,7 @@ from constants import (
     CDS_NOTES, CLASSIC_COMPARISON,
     EXTREME_THRESHOLDS
 )
-from validation import validate_input_dict, validate_csv_row
+from validation import validate_input_dict, validate_csv_row, analyze_na_cl_swap_suspicion
 from logger import (
     log_calculation_warning, 
     log_analysis_error, 
@@ -264,6 +264,8 @@ class StewartOutput:
     
     # YENİ: Headline (refactored)
     headline: Optional[Headline] = None
+    # Katkı satırlarının rozetleri (_mekanizma_rozetleri); başlık normal ya da "kontrol edin" iken boş
+    mechanism_badges: Dict[str, str] = field(default_factory=dict)
     
     # YENİ: Klasik karşılaştırma
     classic_comparison: Optional[ClassicComparison] = None
@@ -1251,6 +1253,43 @@ def _alkaloz_kalan_notu(component_effects: Dict[str, Optional[float]]) -> str:
             "laboratuvar ve hesap farkından kaynaklanabilir.")
 
 
+# Bozukluk bildirmeyen başlıklar; altlarında asidoz/alkaloz yorumu da yazılmaz (Faruk, 2026-12-26)
+_NORMAL_BASLIKLAR = ("Normal asit-baz dengesi", "Normal metabolik durum")
+
+
+def _na_cl_suphesi(na: float, cl: float) -> bool:
+    """Na ile Cl yer değiştirmiş olabilir mi? Cl ≥ Na beklenmez; takas denetiminin her düzeyi de sayılır."""
+    return cl >= na or analyze_na_cl_swap_suspicion(na, cl).is_suspicious
+
+
+def _mekanizma_rozetleri(be: float, etkiler: Dict[str, Optional[float]],
+                         mekanizmalar: List[MechanismContribution]) -> Dict[str, str]:
+    """
+    Katkı satırlarının rozeti: {"sid" | "albumin" | "lactate" | "residual": "dominant" | "significant"}.
+
+    "dominant" en çok bir tanedir: BE bozukken, bozukluk yönündeki en büyük etki. Kalan pozitifse (hesap
+    farkı) ya da laktat/albümin girilmediği için onların payını içeriyorsa rozet almaz; en büyük pay oysa
+    hiçbir satır "dominant" sayılmaz.
+    """
+    kalan_yorumlanamaz = ((etkiler["residual"] or 0.0) > 0 or etkiler["lactate"] is None
+                          or etkiler["albumin"] is None)
+    duzey = {("residual" if m.identifier == "unmeasured" else m.identifier): m.level for m in mekanizmalar}
+    anlamli = {ad: e for ad, e in etkiler.items()
+               if e is not None and abs(e) > CLINICAL_SIGNIFICANCE_THRESHOLD}
+    rozetler = {}
+    for ad in anlamli:
+        if ad == "residual" and kalan_yorumlanamaz:
+            continue
+        if duzey.get(ad, "significant") in ("dominant", "significant"):
+            rozetler[ad] = "significant"
+    if abs(be) > CLINICAL_SIGNIFICANCE_THRESHOLD:
+        ayni_yon = [ad for ad, e in anlamli.items() if e * be > 0]
+        en_buyuk = max(ayni_yon, key=lambda ad: abs(anlamli[ad]), default=None)
+        if en_buyuk is not None and not (en_buyuk == "residual" and kalan_yorumlanamaz):
+            rozetler[en_buyuk] = "dominant"
+    return rozetler
+
+
 def generate_headline(
     mechanism_analysis: MechanismAnalysis,
     ph: float,
@@ -1263,6 +1302,7 @@ def generate_headline(
     be_uyusmuyor: bool = False,
     ag_yuksek: bool = False,
     anyon_acigi_basligi: Optional[str] = None,
+    na_cl_suphesi: bool = False,
 ) -> Headline:
     """
     Generate mechanism-based headline (non-diagnostic).
@@ -1288,6 +1328,16 @@ def generate_headline(
     is_resp_acidosis = pco2 > PCO2_NORMAL_HIGH
     is_resp_alkalosis = pco2 < PCO2_NORMAL_LOW
     is_be_normal = abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
+
+    # Na ve Cl yer değiştirmiş görünüyorsa hiçbir yorum yazılmaz: önce değerlere bakılmalı (Faruk, 2026-12-26)
+    if na_cl_suphesi:
+        return Headline(
+            dominant_mechanism="Na ve Cl yer değiştirmiş olabilir; değerleri kontrol edin.",
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status=mechanism_analysis.respiratory_status,
+            pattern_note="",
+        )
 
     # Primer respiratuvar bozukluk kontrolü — tek kaynak: comp_status
     if compensation_status in _PRIMARY_RESP_HEADLINE:
@@ -1333,7 +1383,7 @@ def generate_headline(
             significant_list.append(f"{dm.description} ({_meq_metni(dm.effect_meq)} mEq/L)")
     elif abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD and not (is_resp_acidosis or is_resp_alkalosis):
         dominant_str = (_sinirda_ph_basligi(ph) or _maskelenmis_baslik(component_effects)
-                        or "Normal asit-baz dengesi")
+                        or _NORMAL_BASLIKLAR[0])
     elif component_effects is not None and _en_buyuk_pay_cumlesi(be, component_effects, ag_yuksek):
         dominant_str = _en_buyuk_pay_cumlesi(be, component_effects, ag_yuksek)
         residual_largest = True
@@ -1349,7 +1399,7 @@ def generate_headline(
         else:
             # |BE| tam sınırda (2.0) ya da pCO2 normal dışı
             solunum_normal = not (is_resp_acidosis or is_resp_alkalosis)
-            dominant_str = (_sinirda_ph_basligi(ph) if solunum_normal else None) or "Normal metabolik durum"
+            dominant_str = (_sinirda_ph_basligi(ph) if solunum_normal else None) or _NORMAL_BASLIKLAR[1]
 
     # Başlık artığı söylüyorsa mekanizma listesinin baskın mekanizması başlıktan düşer; bilgi kaybolmasın
     # diye anlamlı mekanizmalara taşınır. Artığın kendisi (ölçülmemiş bileşen) zaten başlık cümlesindedir.
@@ -1357,6 +1407,16 @@ def generate_headline(
         dm = mechanism_analysis.dominant_mechanism
         if dm is not None and dm.identifier != "unmeasured":
             significant_list.append(f"{dm.description} ({_meq_metni(dm.effect_meq)} mEq/L)")
+
+    if dominant_str in _NORMAL_BASLIKLAR:
+        # "Normal" başlığının altında bozukluk sayan satır yazılmaz; etkiler mekanizma listesinde görünür
+        return Headline(
+            dominant_mechanism=dominant_str,
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status=mechanism_analysis.respiratory_status,
+            pattern_note="",
+        )
 
     # Significant mechanisms
     for sm in mechanism_analysis.significant_mechanisms:
@@ -1882,7 +1942,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         hco3_used, hco3_source = inp.hco3, "manual"
         is_consistent, diff = check_hco3_consistency(inp.hco3, hco3_calculated)
         if not is_consistent:
-            warnings.append(f"{VALIDATION_MESSAGES['hco3_mismatch']} (Fark: {diff})")
+            warnings.append(VALIDATION_MESSAGES["hco3_mismatch"].format(fark=abs(diff)))
             flags.append("HCO3_MISMATCH")
     else:
         hco3_used, hco3_source = hco3_calculated, "calculated"
@@ -1895,7 +1955,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         be_used, be_source = be_input, "manual"
         is_consistent, diff = check_be_consistency(be_input, be_calculated)
         if not is_consistent:
-            warnings.append(f"{VALIDATION_MESSAGES['be_mismatch']} (Fark: {diff})")
+            warnings.append(VALIDATION_MESSAGES["be_mismatch"].format(fark=abs(diff)))
             flags.append("BE_MISMATCH")
     else:
         be_used, be_source = be_calculated, "calculated"
@@ -1909,17 +1969,13 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     log_sid_calculation(sid_values.sid_simple, sid_values.sid_basic, sid_values.sid_full)
 
     if sid_values.sid_full_status != "complete":
-        missing_list = ", ".join(sid_values.sid_full_missing)
+        # Gelişmiş modda eksikler yumuşak uyarılarda tek cümleyle bildirilir
         if mode == "quick":
             # Hızlı modda K⁺, Ca²⁺ ve Mg²⁺ girilemez: teknik uyarı yerine yönlendirici cümle.
             # (Laktat eksikliği kendi yumuşak uyarısıyla bildirilir.)
             iyonlar = [_IYON_ADI[m] for m in sid_values.sid_full_missing if m in _IYON_ADI]
             if iyonlar:
                 warnings.append(f"{_ve_ile_birlestir(iyonlar)} girilmedi; ileri analiz için Gelişmiş mod gerekir.")
-        else:
-            warnings.append(
-                f"SID_full yaklaşık: Eksik parametreler ({missing_list}) nedeniyle hesaplama sınırlı"
-            )
         flags.append("SID_FULL_APPROXIMATE")
         log_calculation_warning("sid_full_approximate", {"missing": sid_values.sid_full_missing})
     
@@ -1947,9 +2003,6 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     if mode == "advanced":
         sid_effective, sid_effective_missing = calculate_sid_effective(inp.ph, hco3_used, inp.albumin_gl, inp.po4)
         if sid_effective_missing:
-            warnings.append(
-                "SID_effective yaklaşık: Albümin/Fosfat eksikliği nedeniyle kesinlik azalır"
-            )
             flags.append("SID_EFFECTIVE_APPROXIMATE")
             log_calculation_warning(
                 "sid_effective_approximate", {"missing": sid_effective_missing}
@@ -2001,6 +2054,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         None  # pattern_flags ayrıca DominanceResult'ta
     )
     
+    na_cl_suphesi = _na_cl_suphesi(inp.na, inp.cl)
     be_uyusmuyor = be_source == "manual" and _girilen_be_bozuklugu_gizliyor(inp.ph, inp.pco2, be_used)
 
     # Headline (refactored - mechanism-based)
@@ -2016,11 +2070,31 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         ag_yuksek=classify_anion_gap(ag if ag_corrected is None else ag_corrected) == "high",
         anyon_acigi_basligi=_anyon_acigi_basligi(
             inp.ph, be_used, hco3_used, ag, ag_corrected, inp.lactate, sid_effect, comp_code),
+        na_cl_suphesi=na_cl_suphesi,
     )
+
+    # Başlık "Normal" ya da "değerleri kontrol edin" diyorsa katkı satırları yalnız sayı olarak kalır:
+    # rozet, asidoz/alkaloz adı ve klasik karşılaştırma başlıkla çelişirdi (Faruk, 2026-12-26)
+    baslik_normal = headline.dominant_mechanism in _NORMAL_BASLIKLAR
+    kontrol_gerekli = na_cl_suphesi or (
+        be_uyusmuyor and comp_code not in _PRIMARY_RESP_HEADLINE and not PH_NORMAL_LOW <= inp.ph <= PH_NORMAL_HIGH)
+    yorumsuz = baslik_normal or kontrol_gerekli
+    mechanism_badges = {} if yorumsuz else _mekanizma_rozetleri(
+        be_used, {"sid": sid_effect, "albumin": albumin_effect, "lactate": lactate_effect,
+                  "residual": residual_effect}, mechanism_analysis.all_mechanisms)
+    if yorumsuz:
+        for m in mechanism_analysis.all_mechanisms:
+            m.description = ("Değerler doğrulanmadan yorumlanmaz." if kontrol_gerekli
+                             else "Diğer etkilerle dengeleniyor; tek başına bozukluk göstermez.")
     
     # Classic Comparison
     classic_comparison = generate_classic_comparison(
         hco3_used, be_used, sid_effect, inp.albumin_gl, albumin_effect, ag, ag_corrected, sig_yorum)
+    if yorumsuz:
+        # Fark yokken yazılan nötr cümle yalnız normal hastada doğrudur
+        classic_comparison = ClassicComparison(
+            differences=[], missed_by_classic=[],
+            stewart_advantage="Bu vakada klasik ve Stewart yaklaşımları benzer sonuç veriyor." if baslik_normal else "")
 
     # CDS Notes
     cds_notes = generate_cds_notes(
@@ -2028,6 +2102,9 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         lactate=inp.lactate, albumin_gl=inp.albumin_gl,
         sid_effect=sid_effect, albumin_effect=albumin_effect,
         ag=ag, ag_corrected=ag_corrected, comp_code=comp_code, be_uyusmuyor=be_uyusmuyor)
+    if na_cl_suphesi:
+        # Laktat dışındaki notlar Na ya da Cl'ye (anyon açığı, SID) dayanır
+        cds_notes = [n for n in cds_notes if n.category == "laktat"]
     
     # Yorumlar
     interpretations = []
@@ -2070,10 +2147,10 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         missing_params.append("Laktat")
         soft_warnings.append(SOFT_MESSAGES["missing_lactate"])
     if mode == "advanced":
-        if inp.k is None: soft_warnings.append(SOFT_MESSAGES["missing_k"])
-        if inp.ca is None: soft_warnings.append(SOFT_MESSAGES["missing_ca"])
-        if inp.mg is None: soft_warnings.append(SOFT_MESSAGES["missing_mg"])
-        if inp.po4 is None: soft_warnings.append(SOFT_MESSAGES["missing_po4"])
+        eksikler = [ad for ad, deger in (("K⁺", inp.k), ("Ca²⁺", inp.ca), ("Mg²⁺", inp.mg), ("fosfat", inp.po4))
+                    if deger is None]
+        if eksikler:
+            soft_warnings.append(SOFT_MESSAGES["sid_approximate"].format(eksikler=_ve_ile_birlestir(eksikler)))
         missing_params.extend(sid_values.sid_full_missing)
     
     if missing_params: flags.append("INCOMPLETE_DATA")
@@ -2109,6 +2186,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         compensation_details=comp_details,
         observed_expected_diff=obs_exp_diff,
         contribution=contribution, mechanism_analysis=mechanism_analysis, headline=headline,
+        mechanism_badges=mechanism_badges,
         classic_comparison=classic_comparison, cds_notes=cds_notes,
         flags=flags, warnings=warnings, soft_warnings=soft_warnings,
         interpretations=interpretations,

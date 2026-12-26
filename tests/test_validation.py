@@ -521,7 +521,7 @@ class TestBothBEandHCO3:
         )
         out, val = analyze_stewart(inp, "quick")
         assert val.is_valid  # Still valid
-        assert any("mismatch" in w.lower() for w in out.warnings)
+        assert any("hesaplanandan" in w and "farklı" in w for w in out.warnings)
 
 
 # =============================================================================

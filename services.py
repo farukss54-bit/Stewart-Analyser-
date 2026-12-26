@@ -50,11 +50,10 @@ def process_batch(df, mode):
                     nedenler = "; ".join(validation.kontrol_nedenleri)
                     result["headline_dominant"] = f"Kontrol gerekli ({nedenler}): {result['headline_dominant']}"
                 # Aralık dışı diye atılan albümin için "girilmedi" denmez (satır uyarısı nedenini söyler)
-                for atilan, mesaj in (("albumin", "missing_albumin"), ("ca", "missing_ca")):
-                    if atilan in validation.atilan:
-                        result["soft_warnings"] = "|".join(
-                            u for u in result["soft_warnings"].split("|") if u and u != SOFT_MESSAGES[mesaj]
-                        )
+                if "albumin" in validation.atilan:
+                    result["soft_warnings"] = "|".join(
+                        u for u in result["soft_warnings"].split("|") if u and u != SOFT_MESSAGES["missing_albumin"]
+                    )
                 results.append(result)
             else:
                 error_text = "; ".join(val.errors)

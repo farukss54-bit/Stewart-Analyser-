@@ -373,8 +373,8 @@ VALIDATION_MESSAGES = {
     "lactate_out_of_range": f"Laktat değeri kabul edilebilir sınırlar dışında ({LACTATE_MIN:g}-{LACTATE_MAX:g} mmol/L)",
     "albumin_gl_out_of_range": f"Albümin (g/L) değeri kabul edilebilir sınırlar dışında ({ALBUMIN_MIN_GL:g}-{ALBUMIN_MAX_GL:g} g/L)",
     "po4_out_of_range": f"Fosfat değeri kabul edilebilir sınırlar dışında ({PO4_MIN:g}-{PO4_MAX:g} mmol/L)",
-    "be_mismatch": "BE mismatch: girilen BE ile hesaplanan BE arasında >2 mEq/L fark var.",
-    "hco3_mismatch": "HCO3 mismatch: girilen HCO3 ile hesaplanan arasında >2 mEq/L fark var.",
+    "be_mismatch": "Girilen BE, hesaplanandan {fark:g} mEq/L farklı; değerleri kontrol edin.",
+    "hco3_mismatch": "Girilen HCO₃, hesaplanandan {fark:g} mEq/L farklı; değerleri kontrol edin.",
     "bd_negative": "BD (baz açığı) işaretliyken değeri eksi işaretsiz girin (ör. BD 5); eksi değer iki kez çevrilip BE'yi pozitif yapar.",
 }
 # SIG eksik veri uyarıları core.assess_sig_reliability içinde, eksik parametreye ve kayma yönüne göre üretilir.
@@ -494,10 +494,8 @@ REFERENCE_RANGES = {
 SOFT_MESSAGES = {
     "missing_albumin": "Albümin değeri girilmediği için hipoalbüminemi etkisi değerlendirilemedi.",
     "missing_lactate": "Laktat değeri girilmediği için laktat etkisi değerlendirilemedi.",
-    "missing_ca": "Ca2+ girilmediği için ileri SID analizi kısıtlı.",
-    "missing_mg": "Mg2+ girilmediği için SIDapparent yaklaşık hesaplandı.",
-    "missing_po4": "Fosfat girilmediği için SIDeffective yaklaşık hesaplandı.",
-    "missing_k": "K+ girilmediği için SIDapparent kısıtlı hesaplandı.",
+    # Tek cümle: her eksik iyon için ayrı uyarı aynı şeyi yineliyordu (Faruk, 2026-12-26)
+    "sid_approximate": "Tam ve etkin SID, {eksikler} olmadan yaklaşık hesaplandı.",
     "sig_not_calculated": "Yeterli veri olmadığı için SIG hesaplanamadı.",
 }
 

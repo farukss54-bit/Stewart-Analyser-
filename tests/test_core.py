@@ -374,7 +374,7 @@ class TestClinicalPatterns:
         inp = StewartInput(ph=7.25, pco2=30, na=140, cl=100, lactate=6.0, albumin_gl=18)
         out, val = analyze_stewart(inp, "advanced")
         assert val.is_valid
-        assert any("SID_full yaklaşık" in w for w in out.warnings)
+        assert any("Ca²⁺, Mg²⁺" in w and "yaklaşık hesaplandı" in w for w in out.soft_warnings)
         assert "SID_FULL_APPROXIMATE" in out.flags
 
 

@@ -23,7 +23,7 @@ export default function MekanizmaListesi({ sonuc, esik, gelismis }: Props) {
   const toplamEtiketi =
     gizli.length > 0 && !kucukAcik
       ? `Gizli ${gizli.length} mekanizma dahil toplam etki`
-      : "Toplam etki (ölçülen baz fazlası)";
+      : "Toplam etki (baz fazlası)";
 
   return (
     <section className={styles.liste} aria-labelledby="mekanizma-baslik">

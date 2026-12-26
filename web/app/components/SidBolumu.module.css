@@ -142,6 +142,12 @@
   color: var(--muted);
 }
 
+.aciklama {
+  margin-top: 16px;
+  font-size: var(--text-s);
+  color: var(--muted);
+}
+
 .normalOrnek {
   display: inline-block;
   width: 2px;
