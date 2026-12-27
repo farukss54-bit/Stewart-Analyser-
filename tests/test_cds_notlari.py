@@ -273,7 +273,7 @@ class TestKarmaVeGizli:
         n = _notlar(out)["gizli_asidoz"]
         assert out.headline.dominant_mechanism == (
             "pH ve BE normal, ancak yüksek anyon açıklı asidoz maskelenmiş olabilir")
-        assert n.note == "pH, BE ve HCO₃ normal, ama gizli asidoz var."
+        assert n.note == "pH, BE ve HCO₃ normal, ama gizli asidoz olabilir."
         assert "Neden: düzeltilmiş anyon açığı yüksek (22.3)." in n.lines
         assert "Düşük albümin asidozu maskeliyor olabilir." in n.lines
 

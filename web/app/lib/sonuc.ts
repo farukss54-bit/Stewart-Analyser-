@@ -136,6 +136,11 @@ export interface Katkilar {
 
 /** Başlık değerlerin kontrolünü istiyorsa (Na/Cl takası, uyuşmayan BE, bağdaşmayan pH–pCO₂) etkiler yorumlanmaz */
 function degerlerSupheli(sonuc: Sonuc): boolean {
+  // Negatif anyon açığında da Na ve Cl doğrulanmadan klor etkisi yorumlanmaz (core ile aynı kural)
+  return kontrolIsteniyor(sonuc) || (sonuc.anion_gap_corrected ?? sonuc.anion_gap ?? 0) < 0;
+}
+
+function kontrolIsteniyor(sonuc: Sonuc): boolean {
   return sonuc.headline?.dominant_mechanism?.endsWith("kontrol edin.") ?? false;
 }
 
@@ -581,7 +586,7 @@ export function anyonAcigi(
  * 2026-12-27). Başlık değerlerin kontrolünü istiyorsa yalnız yüksekken: takas edilmiş Na/Cl'de sayı anlamsızdır.
  */
 export function anyonAcigiGoster(sonuc: Sonuc, esik: number): boolean {
-  if (!degerlerSupheli(sonuc)) return true;
+  if (!kontrolIsteniyor(sonuc)) return true;
   const { olculen, duzeltilmis } = anyonAcigi(sonuc, esik);
   return olculen >= esik || (duzeltilmis !== null && duzeltilmis >= esik);
 }

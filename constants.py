@@ -316,7 +316,7 @@ ALKALOSIS_PCO2_REFERENCE = 40.0
 ALKALOSIS_TOLERANCE = 2       # |fark| ≤ 2: uygun kompanzasyon
 ALKALOSIS_SINIR = 5           # 2 < |fark| ≤ 5: sınırda; > 5: ek respiratuvar bozukluk (Faruk'un kararı, 2026-12-27)
 # Kaynaklar aynı eğimle (0.7) payı ±2 (Sithole 2022) ile ±5 (Yee 2022, DOI 10.34067/KID.0008102021) arasında
-# verir. Perez 2012 (PMID 22854166, 52 hasta) eğimi 1.2 bulmuştur; tek çalışma olduğundan formül değiştirilmedi.
+# verir. Feldman 2012 (PMID 22854166, 52 hasta) eğimi 1.2 bulmuştur; tek çalışma olduğundan formül değiştirilmedi.
 
 # --- Respiratuvar Asidoz Kompanzasyonu ---
 # Akut: HCO3 = 24 + 0.1 × (pCO2 - 40)  → Her 10↑ pCO2 = 1↑ HCO3
@@ -429,12 +429,6 @@ CRITICAL_MESSAGES = {
     "cl_severe_low": "🔴 Cl⁻ çok düşük (ciddi hipokloremi patern).",
     "cl_severe_high": "🔴 Cl⁻ çok yüksek (ciddi hiperkloremi patern).",
 
-    # K
-    "k_critical_low": "⚠️ KRİTİK: K⁺ çok düşük (hayati düzey).",
-    "k_critical_high": "⚠️ KRİTİK: K⁺ çok yüksek (hayati düzey).",
-    "k_severe_low": "🔴 K⁺ çok düşük (ciddi aritmi riski patern).",
-    "k_severe_high": "🔴 K⁺ çok yüksek (ciddi aritmi riski patern).",
-
     # Lactate
     "lactate_critical_high": "⚠️ KRİTİK: Laktat çok yüksek (hayati düzey).",
     "lactate_severe_high": "🔴 Laktat çok yüksek (şiddetli hipoperfüzyon/şok patern).",
@@ -486,9 +480,8 @@ EXTREME_THRESHOLDS = {
     # Cl: <70 şiddetli hipokloremi, >130 şiddetli hiperkloremi
     "cl": {"low": 70.0, "high": 130.0},
     
-    # K: <2.5 kardiyak aritmi riski, >6.5 kardiyak arrest riski
-    "k": {"low": 2.0, "high": 7.0},
-    
+    # K: kendi uyarısı var (K_SEVERE_LOW / K_SEVERE_HIGH, validation.potasyum_uyarisi)
+
     # Laktat: >4 ciddi hipoperfüzyon, >10 şok/çoklu organ yetmezliği
     "lactate": {"high": 10.0},
 }
@@ -548,6 +541,17 @@ CDS_LACTATE_VERY_HIGH = 10.0
 CDS_CHLORIDE_MARKED = 5.0
 CDS_K_LOW = 3.5
 CDS_K_HIGH = 5.5
+# Başlığın altındaki potasyum uyarısı (Faruk'un onayı, 2026-12-27): K < 2.5 ya da K ≥ 6.5.
+# < 2.5: Tuttle 2022 (DOI 10.1016/j.jemermed.2022.06.007). ≥ 6.5 yaygın sınırdır; bu iş için kaynağı doğrulanmadı.
+K_SEVERE_LOW = 2.5
+K_SEVERE_HIGH = 6.5
+K_SEVERE_MESSAGES = {
+    "low": "K {k:g} mmol/L: ciddi hipokalemi. EKG ve Mg görülmeli.",
+    "high": "K {k:g} mmol/L: ciddi hiperkalemi. EKG görülmeli; hemoliz olasılığı dışlanmalı.",
+}
+# (Düzeltilmiş) anyon açığı bunun altındaysa düşük sayılır: Jurado 1998 (DOI 10.1097/00007611-199807000-00004).
+# 0'ın altında başlık yorumu durur (Faruk'un onayı, 2026-12-27).
+CDS_AG_LOW = 3.0
 CDS_NA_LOW = 135.0
 
 # Do 2022 (PMID 35525634): pH ≥ 7.55 artmış mortaliteyle ilişkili
@@ -677,9 +681,16 @@ CDS_NOTES = {
     ],
 
     # 8. Gizli asidoz ve düşük albümin (Fencl 2000, PMID 11112147; Figge 1998, PMID 9824071)
-    "hidden": "pH, BE ve HCO₃ normal, ama gizli asidoz var.",
+    "hidden": "pH, BE ve HCO₃ normal, ama gizli asidoz olabilir.",
     "hidden_albumin": "Düşük albümin asidozu maskeliyor olabilir.",
     "albumin_low": "Düzeltilmiş değere bakılmalı.",
+
+    # 9. Düşük ya da negatif anyon açığı (salisilat: Wiederkehr 2021, doi 10.1016/j.amjmed.2021.03.017;
+    # bromür: Friedman 2022, doi 10.1016/j.ajem.2022.08.005)
+    "ag_low_check": "Na, Cl ve albümin doğrulanmalı.",
+    "ag_low_causes": (
+        "Ölçüm doğruysa düşün: salisilat (kloru yalancı yüksek okutabilir), bromür, paraproteinemi (miyelom), "
+        "lityum."),
 }
 
 # === KLASİK YAKLAŞIM KARŞILAŞTIRMA MESAJLARI ===

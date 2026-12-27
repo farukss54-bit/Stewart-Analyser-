@@ -107,6 +107,13 @@ describe("notBloklari: hangi satır kapalı gelir", () => {
   });
 });
 
+describe("negatif anyon açığı", () => {
+  it("Na ve Cl doğrulanmadan klor etkisi asidoz diye adlandırılmaz", () => {
+    const s = { ...hasta(-2.3, -28, 0, -1, 26.7), anion_gap: -12.7, anion_gap_corrected: -12.2 } as Sonuc;
+    expect(katkilar(s, 2).baslik).toBe("Hangi etki ne yönde?");
+  });
+});
+
 describe("ozetSatirlari", () => {
   it("katkı grafiğindeki sayıları yinelemez, solunumsal bozukluğa eşlik edeni korur", () => {
     const s = hasta(-5, -6, 0, -1, 2);

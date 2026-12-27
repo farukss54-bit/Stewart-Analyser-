@@ -22,6 +22,9 @@ from constants import (
     PHYSIOLOGIC_LIMITS,
     EXTREME_THRESHOLDS,
     CRITICAL_MESSAGES,
+    K_SEVERE_HIGH,
+    K_SEVERE_LOW,
+    K_SEVERE_MESSAGES,
     SEVERITY_LEVELS,
 )
 from logger import log_calculation_warning, log_analysis_error
@@ -58,8 +61,21 @@ _EKSIK_ISARETLERI = ("", "nan", "none", "null", "-", "n/a")
 _SAYI_DESENI = re.compile(r"-?([0-9]+(\.[0-9]*)?|\.[0-9]+)")  # yalnızca ASCII rakam
 
 
+def _eksi_sayi(ham: Any) -> bool:
+    return isinstance(ham, (int, float)) and ham < 0
+
+
+def potasyum_uyarisi(k: Optional[float]) -> Optional[str]:
+    """K < 2.5 ya da ≥ 6.5 ise uyarı cümlesi, değilse None."""
+    if k is None or K_SEVERE_LOW <= k < K_SEVERE_HIGH:
+        return None
+    return K_SEVERE_MESSAGES["low" if k < K_SEVERE_LOW else "high"].format(k=k)
+
+
 def okunamayan_hucre(ham: Any, deger: Optional[float]) -> bool:
-    """Hücre dolu ama sayı olarak okunamadı (boş ya da "n/a" gibi eksik işareti değil)."""
+    """Hücre dolu ama değer kabul edilmedi: sayı olarak okunamadı ya da eksi (boş ve "n/a" sayılmaz)."""
+    if deger is None and _eksi_sayi(ham):
+        return True
     return deger is None and isinstance(ham, str) and ham.strip().lower() not in _EKSIK_ISARETLERI
 
 
@@ -68,7 +84,10 @@ def _okunamayani_hata_say(result: "ValidationResult", ad: str, ham: Any, deger: 
     if not okunamayan_hucre(ham, deger):
         return False
     result.is_valid = False
-    result.errors.append(f"{ad} değeri geçersiz: '{ham.strip()[:30]}' sayı olarak okunamadı")
+    if _eksi_sayi(ham) or _eksi_sayi(sanitize_numeric(ham, allow_negative=True)):
+        result.errors.append(f"{ad} değeri geçersiz: '{ham}' eksi olamaz")
+    else:
+        result.errors.append(f"{ad} değeri geçersiz: '{ham.strip()[:30]}' sayı olarak okunamadı")
     return True
 
 
@@ -335,8 +354,9 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
         value = sanitize_numeric(raw_value, allow_negative=False)
 
         if raw_value is not None and value is None and str(raw_value).strip() != "":
-            result.is_valid = False
-            result.errors.append(f"{name} değeri geçersiz")
+            if not _okunamayani_hata_say(result, name, raw_value, value):
+                result.is_valid = False
+                result.errors.append(f"{name} değeri geçersiz")
             continue
 
         if value is not None:
@@ -348,7 +368,11 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
                     result.warnings.append(error)
                     log_calculation_warning("out_of_range", {"param": param, "value": value})
             normalized[param] = value
-    
+
+    k_uyarisi = potasyum_uyarisi(normalized.get("k"))
+    if k_uyarisi:
+        result.warnings.insert(0, k_uyarisi)
+
     # BE (can be negative)
     be_raw = data.get("be")
     be_value = sanitize_numeric(be_raw, allow_negative=True)
@@ -399,7 +423,9 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
     # Base deficit flag
     is_bd = data.get("is_base_deficit", False)
     if isinstance(is_bd, str):
-        is_bd = is_bd.lower() in ("true", "1", "yes", "evet", "bd")
+        is_bd = is_bd.strip().lower() in ("true", "1", "1.0", "yes", "evet", "bd")
+    elif is_bd is None or is_bd != is_bd:
+        is_bd = False  # boş CSV hücresi NaN gelir; bool(NaN) True olduğundan BE'nin işaretini çevirirdi
     normalized["is_be_base_deficit"] = bool(is_bd)
     # BD işaretliyken negatif değer çift işaret giriş hatasıdır (core.validate_input ile aynı kural)
     if normalized["is_be_base_deficit"] and normalized.get("be") is not None and normalized["be"] < 0:
@@ -451,7 +477,10 @@ def sanitize_csv_row(row: Dict[str, Any]) -> Dict[str, Any]:
         if key_lower in NUMERIC_FIELDS:
             sayi = parse_maybe_number(value, key_lower)
             # Dolu ama okunamayan hücre boş sayılmaz: ham metin korunur, validasyon satırı hatalı bulur
-            sanitized[key_lower] = value.strip() if okunamayan_hucre(value, sayi) else sayi
+            if okunamayan_hucre(value, sayi):
+                sanitized[key_lower] = value.strip() if isinstance(value, str) else value
+            else:
+                sanitized[key_lower] = sayi
         elif isinstance(value, str):
             sanitized[key_lower] = value.strip()
         else:

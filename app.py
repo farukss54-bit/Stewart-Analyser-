@@ -57,7 +57,7 @@ from visualization import render_visualization_section
 from logger import log_user_action, log_analysis_error
 
 # === SERVICES ===
-from services import process_batch, check_be_sign_error
+from services import process_batch, read_batch_csv, check_be_sign_error
 
 
 # =============================================================================
@@ -323,7 +323,7 @@ if batch_mode:
     
     if uploaded:
         try:
-            df = pd.read_csv(uploaded)
+            df = read_batch_csv(uploaded)
             st.success(f"✅ {len(df)} satır yüklendi")
             st.dataframe(df.head())
             

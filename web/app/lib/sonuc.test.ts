@@ -251,6 +251,8 @@ describe("anyonAcigiGoster (hızlı modda tablodaki satır)", () => {
     // Na/Cl takası ya da bağdaşmayan pH–pCO₂: hesap anlamsız
     ["Na ve Cl yer değiştirmiş olabilir; değerleri kontrol edin.", -64.5, null, false],
     ["pH ve pCO₂ değerlerini kontrol edin.", -78, null, false],
+    // Negatif anyon açığı başlığın gerekçesidir, tabloda da görünür
+    ["Anyon açığı negatif (−12.2); Na ve Cl'yi doğrulayın.", -12.7, -12.2, true],
     // Uyuşmayan BE anyon açığını bozmaz; yüksekse yine görünür
     ["Asidemi; girilen BE, pH ve pCO₂ ile uyuşmuyor, değerleri kontrol edin.", 11.2, 17.2, true],
   ])("%s, ölçülen %s, düzeltilmiş %s → %s", (baslik, olculen, duzeltilmis, beklenen) => {

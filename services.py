@@ -5,10 +5,36 @@ Bu fonksiyonlar önceden app.py içindeydi; hem Streamlit arayüzü hem de HTTP 
 tarafından kullanılabilsin diye buraya taşındı. Gövdeleri değiştirilmeden taşınmıştır.
 """
 
+import io
+import warnings
+
+import pandas as pd
+
 from core import analyze_stewart, output_to_dict, stewart_input_from_normalized
 from validation import validate_csv_row
 from constants import PH_NORMAL_LOW, PH_NORMAL_HIGH, SOFT_MESSAGES
 from logger import log_analysis_error, log_batch_progress
+
+
+def read_batch_csv(kaynak):
+    """
+    Toplu analiz CSV'sini okur (metin ya da ikili dosya). Hata: ValueError.
+
+    Satırlarda başlıktan fazla sütun varsa pandas ilk sütunları sessizce dizin yapar ve değerler kayar.
+    Fazlalık yalnız satır sonundaki boş hücrelerse (sondaki virgül) atılır, doluysa dosya reddedilir.
+    """
+    icerik = kaynak if isinstance(kaynak, str) else kaynak.read()
+    ac = io.StringIO if isinstance(icerik, str) else io.BytesIO
+    df = pd.read_csv(ac(icerik))
+    if isinstance(df.index, pd.RangeIndex):
+        return df
+    fazla = df.index.nlevels
+    if not df.iloc[:, -fazla:].isna().all(axis=None):
+        raise ValueError("satırlarda başlıktan fazla sütun var. Ondalık virgüllü değerleri tırnak içine alın "
+                         "ya da nokta kullanın.")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", pd.errors.ParserWarning)
+        return pd.read_csv(ac(icerik), index_col=False)
 
 
 def process_batch(df, mode):
@@ -17,7 +43,7 @@ def process_batch(df, mode):
     errors = []
     total = max(len(df), 1)
 
-    for idx, row in df.iterrows():
+    for idx, (_, row) in enumerate(df.iterrows()):
         _progress = min((idx + 1) / total, 1.0)
         log_batch_progress(idx + 1, total, "processing")
 

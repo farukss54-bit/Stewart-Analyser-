@@ -6,13 +6,12 @@ doğrulama, Na/Cl şüphesi ve analiz çekirdeği tek kopyadır. İndirilen sonu
 Streamlit'in `pd.DataFrame(results).to_csv(index=False)` çıktısıyla aynı sütunlardadır.
 """
 
-import io
 import math
 
 import pandas as pd
 
 from api.schemas import BatchResponse, BatchRow
-from services import process_batch
+from services import process_batch, read_batch_csv
 
 # API'nin kendi koruması (Streamlit'in yükleme sınırı yerine). Sınırı aşan dosya analiz edilmez.
 MAX_CSV_CHARS = 2_000_000
@@ -58,7 +57,7 @@ def run_batch(csv_text: str, mode: str) -> BatchResponse:
         return _bos([f"Dosya çok büyük (en fazla {MAX_CSV_CHARS // 1_000_000} MB)."])
 
     try:
-        df = pd.read_csv(io.StringIO(csv_text.lstrip(CSV_BOM)))
+        df = read_batch_csv(csv_text.lstrip(CSV_BOM))
     except (pd.errors.EmptyDataError, pd.errors.ParserError, ValueError) as err:
         return _bos([f"CSV okunamadı: {err}"])
 
