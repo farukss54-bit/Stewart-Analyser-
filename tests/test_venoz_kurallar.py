@@ -1,5 +1,5 @@
 import pytest
-from constants import SAMPLE_RANGES, UI_TEXTS, VENOUS_PCO2_RULE_OUT
+from constants import CDS_NOTES, SAMPLE_RANGES, UI_TEXTS, VENOUS_PCO2_RULE_OUT
 from core import CompensationStatus as CS, StewartInput, analyze_stewart
 
 def test_araliklar():
@@ -82,3 +82,81 @@ def test_venozde_respiratuvar_tani_adi_gecmez(mode):
 @pytest.mark.parametrize("pco2,parca", [(45, "olasılığı düşük"), (45.1, "dışlanamaz"), (58, "dışlanamaz"), (58.1, "yüksek")])
 def test_pco2_satiri(pco2, parca):
     assert parca in venoz(7.36, pco2).headline.respiratory_status
+
+
+def kategoriler(out):
+    return [n.category for n in out.cds_notes]
+
+@pytest.mark.parametrize("ph,pco2,na,cl,lac,ek,beklenen", [
+    pytest.param(7.36, 48, 140, 104, 1.5, {}, [], id="V1"),
+    pytest.param(7.34, 54, 140, 104, 1.0, {}, [], id="V2"),
+    pytest.param(7.22, 85, 140, 98, 1.0, {}, ["venoz_solunum"], id="V6"),
+    pytest.param(7.05, 55, 136, 98, 2.0, {}, ["venoz_solunum", "olculmemis_anyon"], id="V9"),
+    pytest.param(7.45, 30, 140, 106, 1.0, {}, ["venoz_solunum"], id="V11"),
+    pytest.param(7.46, 24, 140, 100, 1.5, {}, ["venoz_solunum", "olculmemis_anyon"], id="V12"),
+    pytest.param(7.41, 30, 140, 110, 1.0, {},
+                 ["hiperkloremi", "venoz_solunum", "olculmemis_anyon"], id="V13"),
+    pytest.param(7.33, 70, 140, 94, 1.0, {}, ["venoz_solunum"], id="V14"),
+    pytest.param(7.12, 32, 136, 98, 2.0, {"be": 0.0}, ["olculmemis_anyon"], id="V16"),
+    pytest.param(7.44, 42, 140, 102, 1.0, {}, [], id="V19"),
+])
+def test_not_kategorileri(ph, pco2, na, cl, lac, ek, beklenen):
+    assert kategoriler(venoz(ph, pco2, na, cl, lac, **ek)) == beklenen
+
+def test_yorulan_dka_arteriyel_gaz_ister():
+    n = venoz(7.05, 55, 136, 98, 2.0).cds_notes[0]
+    assert n.note == "Venöz pCO₂ bu asidoz için yüksek olabilir (55 mmHg)."
+    assert n.lines == ["Kaçırılmaması gereken: solunum kası yorgunluğu ya da hipoventilasyon; arteriyel gaz alınmalı."]
+
+# HCO3 cihazdan 10.0: beklenen arteriyel pCO2 = 1.5 x 10 + 8 = 23, sınır 43
+@pytest.mark.parametrize("pco2,uyari", [(43, False), (43.1, True), (44, True), (46, True)])
+def test_agir_asidozda_45in_altinda_da_uyarir(pco2, uyari):
+    out = venoz(6.97, pco2, 136, 98, 2.0, hco3=10.0)
+    assert (kategoriler(out)[0] == "venoz_solunum") is uyari
+    assert ("olasılığı düşük" in out.headline.respiratory_status) is not uyari
+    if pco2 == 44:
+        assert out.headline.respiratory_status == (
+            "Venöz pCO₂ bu asidoz için yüksek olabilir; arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz.")
+
+def test_venoz_laktat_satiri_yalniz_2nin_ustunde():
+    satir = "Venöz laktat arteriyelden yüksek çıkabilir; klinik duruma göre arteriyel örnekle doğrulanmalı."
+    tum = lambda out: [s for n in out.cds_notes for s in n.lines]
+    assert satir in tum(venoz(7.36, 46, cl=103, lac=2.2))
+    assert satir not in tum(venoz(7.36, 46, cl=103, lac=2.0))
+
+def test_venoz_laktat_satiri_arteriyel_analize_sizmaz():
+    satir = "Venöz laktat arteriyelden yüksek çıkabilir; klinik duruma göre arteriyel örnekle doğrulanmalı."
+    venoz_sonuc = venoz(7.36, 46, cl=103, lac=2.2)
+    assert satir in [s for n in venoz_sonuc.cds_notes for s in n.lines]
+    arteriyel_sonuc, dogrulama = analyze_stewart(
+        StewartInput(ph=7.36, pco2=46, na=140, cl=103, lactate=2.2, albumin_gl=42), "quick")
+    assert dogrulama.is_valid
+    assert any(n.category == "laktat" for n in arteriyel_sonuc.cds_notes)
+    assert satir not in [s for n in arteriyel_sonuc.cds_notes for s in n.lines]
+
+def test_metabolik_alkaloz_notu_venozde_4_5_ustu_ister():
+    def kategorileri(ph=7.40, pco2=40, na=140, cl=112, lac=1.0, **kw):
+        out, dogrulama = analyze_stewart(StewartInput(
+            ph=ph, pco2=pco2, na=na, cl=cl, lactate=lac, albumin_gl=25,
+            sample_type="venous", **kw), "quick")
+        assert dogrulama.is_valid
+        return kategoriler(out)
+    assert "metabolik_alkaloz" not in kategorileri(be=4.5)
+    assert "metabolik_alkaloz" in kategorileri(pco2=50, cl=105)
+
+@pytest.mark.parametrize("ph", [7.30, 7.43])
+def test_pH_normal_siniri_dahil_kronik_hiperventilasyon_notu(ph):
+    notlar = [n for n in venoz(ph, 30).cds_notes if n.category == "venoz_solunum"]
+    assert len(notlar) == 1
+    assert notlar[0].note == "Baz açığı kronik hiperventilasyonun kompanzasyonu da olabilir."
+
+def test_venoz_solunum_notu_ilk_uyan_tektir():
+    notlar = [n for n in venoz(7.33, 70, na=140, cl=94).cds_notes if n.category == "venoz_solunum"]
+    assert len(notlar) == 1
+    assert notlar[0].note == "Baz fazlası kronik hiperkapninin kompanzasyonu da olabilir."
+
+def test_r5_yuksek_kalan_ag_satiri():
+    n = [n for n in venoz(7.46, 24, na=140, cl=100).cds_notes if n.category == "venoz_solunum"][0]
+    assert n.note == "Hiperventilasyon olabilir; arteriyel gazla doğrulanmalı."
+    assert n.lines[0].startswith("Eşlik eden yüksek anyon açıklı asidoz olabilir;")
+    assert n.lines[1:] == CDS_NOTES["resp_alkalosis"]

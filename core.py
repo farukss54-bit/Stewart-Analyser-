@@ -1908,6 +1908,36 @@ def _solunum_notu(ph: float, pco2: float, be: float, lactate: Optional[float], k
     return None
 
 
+def _venoz_solunum_notu(ph: float, pco2: float, be: float, hco3: float, kalan: float,
+                        comp_code: CompensationStatus) -> Optional[CDSNote]:
+    """Venöz solunum notu (3.4): en çok bir not, ilk uyan. Venözde _solunum_notu kullanılmaz."""
+    aralik = SAMPLE_RANGES["venous"]
+    M = CDS_NOTES
+    T = VENOUS_TEXTS
+    kat, kosul = "venoz_solunum", "Venöz pCO₂"
+    if comp_code == CompensationStatus.VENOUS_ACIDEMIA:                    # R4
+        return CDSNote(kat, kosul, T["note_acidemia"], list(M["resp_acidosis_acute"]))
+    if comp_code == CompensationStatus.VENOUS_ALKALEMIA:                   # R5
+        satirlar = list(M["resp_alkalosis"])
+        if kalan >= CDS_UNMEASURED_MODERATE:
+            satirlar.insert(0, M["resp_alkalosis_anion"].format(kesinlik="olabilir"))
+        return CDSNote(kat, kosul, T["note_alkalemia"], satirlar)
+    if _venoz_yanit_yetersiz(pco2, be, hco3):                              # K3 + K11
+        return CDSNote(kat, kosul, T["note_insufficient"].format(pco2=pco2),
+                       [T["note_insufficient_line"]])
+    ph_normal = aralik.ph[0] <= ph <= aralik.ph[1]
+    if ph_normal and be < -CLINICAL_SIGNIFICANCE_THRESHOLD and pco2 < aralik.pco2[0]:
+        return CDSNote(kat, kosul, T["note_chronic_hyperventilation"],
+                       [T["note_arterial_gas_needed"]])
+    if (ph_normal and be > aralik.be[1]) or comp_code == CompensationStatus.VENOUS_AMBIGUOUS:
+        return CDSNote(kat, kosul, T["note_chronic_hypercapnia"],
+                       [T["note_arterial_gas_needed"]])
+    if pco2 > aralik.pco2[1]:
+        return CDSNote(kat, kosul, T["note_high_pco2"].format(pco2=pco2),
+                       [T["note_high_pco2_line"]])
+    return None
+
+
 # Başlık bu cümleyle başlıyorsa, karşısındaki not ana cümlesi aynı bulguyu yineler
 _BASLIK_NOT_TEKRARI = (
     ("Hiperkloremik metabolik asidoz", "Hiperkloremik asidoz ("),
@@ -1936,20 +1966,26 @@ def generate_cds_notes(
     ag: float, ag_corrected: Optional[float],
     comp_code: CompensationStatus,
     be_uyusmuyor: bool = False,
+    sample_type: str = "arterial",
 ) -> List[CDSNote]:
     """
     Yorum notları (metinler constants.CDS_NOTES; Faruk'un onayı 2026-12-26).
 
     Notlar birbirinden bağımsızdır: laktat ile ölçülmemiş anyon birlikte çıkabilir. Girilen BE, pH ve
     pCO2 ile uyuşmuyorsa BE'ye dayanan notlar (klor, alkaloz, solunum, gizli asidoz) yazılmaz.
+    Venözde _solunum_notu yerine en çok bir _venoz_solunum_notu üretilir (3.4).
     """
     kalan = _kalan_anyon_acigi(ag, ag_corrected, lactate)
+    venous = sample_type == "venous"
+    aralik = SAMPLE_RANGES["venous"] if venous else SAMPLE_RANGES["arterial"]
     asidoz = be < -CLINICAL_SIGNIFICANCE_THRESHOLD and not be_uyusmuyor
-    alkaloz = be > CLINICAL_SIGNIFICANCE_THRESHOLD and not be_uyusmuyor
+    alkaloz = be > aralik.be[1] and not be_uyusmuyor
     primer_solunumsal = comp_code in _RESP_ASIDOZ_PRIMER or comp_code in _RESP_ALKALOZ_PRIMER
     # Primer solunumsal bozuklukta BE değişimi kompanzasyon olabilir; "metabolik asidoz" sayılmaz
     met_asidoz = asidoz and not primer_solunumsal
-    solunum = None if be_uyusmuyor else _solunum_notu(ph, pco2, be, lactate, kalan, comp_code)
+    solunum = None if be_uyusmuyor else (
+        _venoz_solunum_notu(ph, pco2, be, hco3, kalan, comp_code) if venous
+        else _solunum_notu(ph, pco2, be, lactate, kalan, comp_code))
     karma = not be_uyusmuyor and _karma_anyon_alkaloz(kalan, sid_effect, comp_code)
 
     notlar: List[Optional[CDSNote]] = []
@@ -1959,7 +1995,8 @@ def generate_cds_notes(
         notlar.append(CDSNote(
             "karma", "Karma bozukluk", "Yüksek anyon açıklı asidoz ve metabolik alkaloz birlikte.",
             [*CDS_NOTES["mixed"], CDS_NOTES["device_gap"], *_alkaloz_ekleri(ph, k)]))
-    elif not be_uyusmuyor and _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code):
+    elif not be_uyusmuyor and _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code,
+                                             aralik):
         nedenler = []
         kullanilan_ag = ag if ag_corrected is None else ag_corrected
         if classify_anion_gap(kullanilan_ag) == "high":
@@ -1970,18 +2007,33 @@ def generate_cds_notes(
         if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL:
             satirlar.append(CDS_NOTES["hidden_albumin"])
         notlar.append(CDSNote("gizli_asidoz", "Gizli asidoz", CDS_NOTES["hidden"], satirlar))
-    notlar.append(_laktat_notu(lactate, met_asidoz))
+    laktat_notu = _laktat_notu(lactate, met_asidoz)
+    if venous and laktat_notu is not None:
+        laktat_notu = CDSNote(
+            laktat_notu.category, laktat_notu.condition, laktat_notu.note,
+            [*laktat_notu.lines, VENOUS_TEXTS["note_lactate"]])
+    notlar.append(laktat_notu)
     kullanilan_ag = ag if ag_corrected is None else ag_corrected
     negatif_ag = kullanilan_ag < 0
     # Uyuşmayan HCO3 anyon açığını da bozar; o hastada önce girilen değer denetlenir
     dusuk = None if be_uyusmuyor else _dusuk_anyon_notu(kullanilan_ag, ag_corrected is not None)
-    notlar.append(dusuk or _olculmemis_anyon_notu(kalan, lactate, albumin_gl, met_asidoz))
-    if met_asidoz and not negatif_ag:
-        notlar.append(_hiperkloremi_notu(sid_effect, kalan, na, k))
-    if alkaloz and not primer_solunumsal and not karma and not negatif_ag:
-        notlar.append(_metabolik_alkaloz_notu(sid_effect, albumin_effect, kalan, ph, k))
-    if not primer_solunumsal:
+    olculmemis = dusuk or _olculmemis_anyon_notu(kalan, lactate, albumin_gl, met_asidoz)
+    if venous and not primer_solunumsal:
+        # Metabolik kodda venöz not hiperkloremi/alkaloz notundan sonra, ölçülmemiş anyondan önce (3.4)
+        if met_asidoz and not negatif_ag:
+            notlar.append(_hiperkloremi_notu(sid_effect, kalan, na, k))
+        if alkaloz and not karma and not negatif_ag:
+            notlar.append(_metabolik_alkaloz_notu(sid_effect, albumin_effect, kalan, ph, k))
         notlar.append(solunum)
+        notlar.append(olculmemis)
+    else:
+        notlar.append(olculmemis)
+        if met_asidoz and not negatif_ag:
+            notlar.append(_hiperkloremi_notu(sid_effect, kalan, na, k))
+        if alkaloz and not primer_solunumsal and not karma and not negatif_ag:
+            notlar.append(_metabolik_alkaloz_notu(sid_effect, albumin_effect, kalan, ph, k))
+        if not primer_solunumsal:
+            notlar.append(solunum)
     if met_asidoz and not negatif_ag and albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL:
         notlar.append(CDSNote(
             "albumin", "Albümin",
@@ -2416,7 +2468,8 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         ph=inp.ph, pco2=inp.pco2, be=be_used, hco3=hco3_used, na=inp.na, k=inp.k,
         lactate=inp.lactate, albumin_gl=inp.albumin_gl,
         sid_effect=sid_effect, albumin_effect=albumin_effect,
-        ag=ag, ag_corrected=ag_corrected, comp_code=comp_code, be_uyusmuyor=be_uyusmuyor)
+        ag=ag, ag_corrected=ag_corrected, comp_code=comp_code, be_uyusmuyor=be_uyusmuyor,
+        sample_type=inp.sample_type)
     if na_cl_suphesi or gaz_suphesi:
         # Laktat dışındaki notlar şüpheli değerlere (Na, Cl ya da HCO3) dayanır
         cds_notes = [n for n in cds_notes if n.category == "laktat"]
