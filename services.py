@@ -12,7 +12,7 @@ import pandas as pd
 
 from core import analyze_stewart, output_to_dict, stewart_input_from_normalized
 from validation import validate_csv_row
-from constants import PH_NORMAL_LOW, PH_NORMAL_HIGH, SOFT_MESSAGES
+from constants import SAMPLE_RANGES, SOFT_MESSAGES
 from logger import log_analysis_error, log_batch_progress
 
 
@@ -98,26 +98,33 @@ def process_batch(df, mode):
     return results, errors
 
 
-def check_be_sign_error(ph: float, be: float) -> dict:
+def check_be_sign_error(ph: float, be: float, sample_type: str = "arterial") -> dict:
     """
     BE işaret hatası kontrolü.
-    
+
+    Normal sınırlar örnek türüne göre SAMPLE_RANGES'tan alınır (venözde pH 7.30–7.43,
+    BE −2…+4.5); sınır değerler hata sayılmaz. Arteriyel davranış aynen korunur.
+
     Returns:
         dict with keys:
         - has_error: bool
         - message: str
         - suggested_be: float (işaret düzeltilmiş)
     """
+    aralik = SAMPLE_RANGES["venous"] if sample_type == "venous" else SAMPLE_RANGES["arterial"]
+    ph_low, ph_high = aralik.ph
+    be_low, be_high = aralik.be
+
     # pH asidemi gösteriyor ama BE pozitif (alkaloz)
-    if ph < PH_NORMAL_LOW and be > 2:
+    if ph < ph_low and be > be_high:
         return {
             "has_error": True,
             "message": f"⚠️ pH ({ph:.2f}) asidemi gösteriyor ama BE ({be:+.1f}) pozitif. İşaret hatası olabilir!",
             "suggested_be": -be
         }
-    
+
     # pH alkalemi gösteriyor ama BE negatif (asidoz)
-    if ph > PH_NORMAL_HIGH and be < -2:
+    if ph > ph_high and be < be_low:
         return {
             "has_error": True,
             "message": f"⚠️ pH ({ph:.2f}) alkalemi gösteriyor ama BE ({be:+.1f}) negatif. İşaret hatası olabilir!",

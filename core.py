@@ -39,7 +39,10 @@ from constants import (
     EXTREME_THRESHOLDS,
     SAMPLE_RANGES, VENOUS_TEXTS, VENOUS_PCO2_RULE_OUT, VENOUS_PCO2_MARGIN, SampleRange
 )
-from validation import validate_input_dict, validate_csv_row, analyze_na_cl_swap_suspicion, potasyum_uyarisi
+from validation import (
+    validate_input_dict, validate_csv_row, analyze_na_cl_swap_suspicion, potasyum_uyarisi,
+    parse_sample_type,
+)
 from logger import (
     log_calculation_warning, 
     log_analysis_error, 
@@ -2597,6 +2600,7 @@ def output_to_dict(inp: StewartInput, out: StewartOutput) -> Dict:
         "soft_warnings": "|".join(out.soft_warnings),
         "missing_params": ",".join(out.missing_params),
         "cds_notes_count": len(out.cds_notes),
+        "sample_type": inp.sample_type,
     }
 
 
@@ -2614,6 +2618,7 @@ def dict_to_input(d: Dict) -> StewartInput:
         k=safe_float(d.get("k")), ca=safe_float(d.get("ca")),
         mg=safe_float(d.get("mg")), lactate=safe_float(d.get("lactate")),
         albumin_gl=safe_float(d.get("albumin_gl")), po4=safe_float(d.get("po4")),
+        sample_type=parse_sample_type(d.get("sample_type")) or "arterial",
     )
 
 
@@ -2633,6 +2638,7 @@ def stewart_input_from_normalized(values: Dict[str, float]) -> StewartInput:
         albumin_gl=values.get("albumin_gl"),
         po4=values.get("po4"),
         is_be_base_deficit=values.get("is_be_base_deficit", False),
+        sample_type=values.get("sample_type", "arterial"),
     )
 
 
