@@ -11,16 +11,20 @@ import math
 from constants import (
     PH_MIN, PH_MAX, PCO2_MIN, PCO2_MAX,
     NA_MIN, NA_MAX, CL_MIN, CL_MAX, K_MIN, K_MAX,
-    CA_MIN, CA_MAX, MG_MIN, MG_MAX,
+    CA_MIN, CA_MAX, CA_TOTAL_SUPHE_ESIGI, MG_MIN, MG_MAX,
     LACTATE_MIN, LACTATE_MAX,
     ALBUMIN_MIN_GL, ALBUMIN_MAX_GL,
     ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL,
     PO4_MIN, PO4_MAX,
+    P_MOLAR_MASS, MG_MOLAR_MASS,
     BE_MIN, BE_MAX,
     VALIDATION_MESSAGES,
     PHYSIOLOGIC_LIMITS,
     EXTREME_THRESHOLDS,
     CRITICAL_MESSAGES,
+    K_SEVERE_HIGH,
+    K_SEVERE_LOW,
+    K_SEVERE_MESSAGES,
     SEVERITY_LEVELS,
 )
 from logger import log_calculation_warning, log_analysis_error
@@ -38,11 +42,54 @@ class ValidationResult:
     warnings: List[str] = field(default_factory=list)
     normalized_values: Dict[str, Any] = field(default_factory=dict)
     assumed_defaults: Dict[str, Any] = field(default_factory=dict)
+    # Aralık dışı olduğu için kullanılmayan ölçülmüş değerler (ör. "albumin"); "girilmedi" denmemesi için
+    atilan: List[str] = field(default_factory=list)
+    # Na/Cl kolon yer değiştirme şüphesi (yüksek/orta güven) ya da total Ca şüphesi: satır analiz edilir
+    # ama "kontrol gerekli"; nedenleri kontrol_nedenleri'nde
+    kontrol_gerekli: bool = False
+    kontrol_nedenleri: List[str] = field(default_factory=list)
 
 
 # =============================================================================
 # VALUE SANITIZATION
 # =============================================================================
+
+# Hücre boşsa ya da bunlardan biriyse değer "girilmemiş" sayılır (hata değil)
+_EKSIK_ISARETLERI = ("", "nan", "none", "null", "-", "n/a")
+
+# Geçerli sayı: isteğe bağlı eksi, rakamlar, isteğe bağlı ondalık kısmı (virgül önceden noktaya çevrilir)
+_SAYI_DESENI = re.compile(r"-?([0-9]+(\.[0-9]*)?|\.[0-9]+)")  # yalnızca ASCII rakam
+
+
+def _eksi_sayi(ham: Any) -> bool:
+    return isinstance(ham, (int, float)) and ham < 0
+
+
+def potasyum_uyarisi(k: Optional[float]) -> Optional[str]:
+    """K < 2.5 ya da ≥ 6.5 ise uyarı cümlesi, değilse None."""
+    if k is None or K_SEVERE_LOW <= k < K_SEVERE_HIGH:
+        return None
+    return K_SEVERE_MESSAGES["low" if k < K_SEVERE_LOW else "high"].format(k=k)
+
+
+def okunamayan_hucre(ham: Any, deger: Optional[float]) -> bool:
+    """Hücre dolu ama değer kabul edilmedi: sayı olarak okunamadı ya da eksi (boş ve "n/a" sayılmaz)."""
+    if deger is None and _eksi_sayi(ham):
+        return True
+    return deger is None and isinstance(ham, str) and ham.strip().lower() not in _EKSIK_ISARETLERI
+
+
+def _okunamayani_hata_say(result: "ValidationResult", ad: str, ham: Any, deger: Optional[float]) -> bool:
+    """Dolu ama okunamayan hücre varsa sonucu geçersiz yapar ve nedenini yazar; hata eklediyse True döner."""
+    if not okunamayan_hucre(ham, deger):
+        return False
+    result.is_valid = False
+    if _eksi_sayi(ham) or _eksi_sayi(sanitize_numeric(ham, allow_negative=True)):
+        result.errors.append(f"{ad} değeri geçersiz: '{ham}' eksi olamaz")
+    else:
+        result.errors.append(f"{ad} değeri geçersiz: '{ham.strip()[:30]}' sayı olarak okunamadı")
+    return True
+
 
 def sanitize_numeric(value: Any, allow_negative: bool = False) -> Optional[float]:
     """
@@ -52,7 +99,8 @@ def sanitize_numeric(value: Any, allow_negative: bool = False) -> Optional[float
     - String with comma decimal separator ("7,40" -> 7.40)
     - String with spaces ("140 " -> 140)
     - Empty strings -> None
-    - Invalid values -> None
+    - Invalid values -> None (sayı dışı karakter içeren metin, örn. "7.3x", "1e0", "13 8", geçersiz sayılır;
+      eskiden bu karakterler sessizce silinip değer kabul ediliyordu)
     """
     if value is None:
         return None
@@ -66,14 +114,15 @@ def sanitize_numeric(value: Any, allow_negative: bool = False) -> Optional[float
         # Strip whitespace
         value = value.strip()
         
-        if not value or value.lower() in ("", "nan", "none", "null", "-", "n/a"):
+        if not value or value.lower() in _EKSIK_ISARETLERI:
             return None
         
         # Replace comma with dot for decimal
         value = value.replace(",", ".")
         
-        # Remove any non-numeric characters except dot and minus
-        value = re.sub(r"[^\d.\-]", "", value)
+        # Sayı dışı karakter içeren değer reddedilir (sessizce temizlenip kabul edilmez)
+        if not _SAYI_DESENI.fullmatch(value):
+            return None
         
         try:
             result = float(value)
@@ -108,6 +157,18 @@ def normalize_unit(value: float, from_unit: str, to_unit: str) -> float:
     if key in conversions:
         return conversions[key](value)
     return value
+
+
+def mgdl_to_mmol(value: float, molar_mass: float) -> float:
+    """mg/dL → mmol/L: değer × 10 / molar kütle (g/mol). Fosfat için P_MOLAR_MASS, Mg için MG_MOLAR_MASS."""
+    return value * 10.0 / molar_mass
+
+
+# mg/dL olarak girilebilen parametreler: (mmol/L anahtarı, mg/dL anahtarı, molar kütle, etiket)
+MGDL_PARAMETRELERI = (
+    ("po4", "po4_mgdl", P_MOLAR_MASS, "Fosfat"),
+    ("mg", "mg_mgdl", MG_MOLAR_MASS, "Mg²⁺"),
+)
 
 
 def detect_albumin_unit(value: float) -> str:
@@ -248,8 +309,9 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
         value = sanitize_numeric(raw_value, allow_negative=(param == "be"))
         
         if value is None:
-            result.is_valid = False
-            result.errors.append(f"{param.upper()} değeri eksik veya geçersiz")
+            if not _okunamayani_hata_say(result, param.upper(), raw_value, value):
+                result.is_valid = False
+                result.errors.append(f"{param.upper()} değeri eksik veya geçersiz")
             continue
         
         normalized[param] = value
@@ -260,7 +322,24 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
     # Apply three-tier validation for required params
     for param in required:
         apply_three_tier_validation(param, normalized[param], result)
-    
+
+    # mg/dL olarak verilen fosfat ve Mg (po4_mgdl, mg_mgdl kolonları) mmol/L'ye çevrilir
+    data = dict(data)
+    for param, anahtar_mgdl, molar_kutle, ad in MGDL_PARAMETRELERI:
+        ham_mgdl = data.get(anahtar_mgdl)
+        deger_mgdl = sanitize_numeric(ham_mgdl, allow_negative=False)
+        if _okunamayani_hata_say(result, f"{ad} (mg/dL)", ham_mgdl, deger_mgdl):
+            continue
+        if deger_mgdl is None:
+            continue
+        if sanitize_numeric(data.get(param)) is not None:
+            result.is_valid = False
+            result.errors.append(f"{ad} hem mmol/L hem mg/dL olarak verilmiş; yalnız birini girin")
+            continue
+        mmol = round(mgdl_to_mmol(deger_mgdl, molar_kutle), 3)
+        data[param] = mmol
+        result.warnings.append(f"{ad} mg/dL olarak girildi ({deger_mgdl:g}), mmol/L'ye çevrildi: {mmol:.2f}")
+
     # Optional parameters with validation
     optional_params = {
         "k": (K_MIN, K_MAX, "K⁺"),
@@ -275,8 +354,9 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
         value = sanitize_numeric(raw_value, allow_negative=False)
 
         if raw_value is not None and value is None and str(raw_value).strip() != "":
-            result.is_valid = False
-            result.errors.append(f"{name} değeri geçersiz")
+            if not _okunamayani_hata_say(result, name, raw_value, value):
+                result.is_valid = False
+                result.errors.append(f"{name} değeri geçersiz")
             continue
 
         if value is not None:
@@ -288,29 +368,39 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
                     result.warnings.append(error)
                     log_calculation_warning("out_of_range", {"param": param, "value": value})
             normalized[param] = value
-    
+
+    k_uyarisi = potasyum_uyarisi(normalized.get("k"))
+    if k_uyarisi:
+        result.warnings.insert(0, k_uyarisi)
+
     # BE (can be negative)
     be_raw = data.get("be")
     be_value = sanitize_numeric(be_raw, allow_negative=True)
+    _okunamayani_hata_say(result, "BE", be_raw, be_value)
     if be_value is not None:
         is_valid, error = validate_range(be_value, BE_MIN, BE_MAX, "BE")
         if not is_valid:
-            result.warnings.append(error)
+            result.warnings.append(f"{error}; ölçülen değer kullanılmadı, pH ve pCO₂'den hesaplanan kullanılacak")
+            result.atilan.append("be")
         else:
             normalized["be"] = be_value
     
     # HCO3 (optional, will be calculated if missing)
     hco3_raw = data.get("hco3")
     hco3_value = sanitize_numeric(hco3_raw, allow_negative=False)
+    _okunamayani_hata_say(result, "HCO₃", hco3_raw, hco3_value)
     if hco3_value is not None:
         if 5 <= hco3_value <= 50:
             normalized["hco3"] = hco3_value
         else:
-            result.warnings.append(f"HCO₃: {hco3_value} aralık dışı (5-50)")
+            result.warnings.append(f"HCO₃: {hco3_value} aralık dışı (5-50); ölçülen değer kullanılmadı, "
+                                   f"pH ve pCO₂'den hesaplanan kullanılacak")
+            result.atilan.append("hco3")
     
     # Albumin (handle unit detection)
     albumin_raw = data.get("albumin") or data.get("albumin_gl") or data.get("albumin_gdl")
     albumin_value = sanitize_numeric(albumin_raw, allow_negative=False)
+    _okunamayani_hata_say(result, "Albümin", albumin_raw, albumin_value)
     
     if albumin_value is not None:
         detected_unit = detect_albumin_unit(albumin_value)
@@ -326,13 +416,21 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
         if ALBUMIN_MIN_GL <= albumin_gl <= ALBUMIN_MAX_GL:
             normalized["albumin_gl"] = albumin_gl
         else:
-            result.warnings.append(f"Albümin: {albumin_gl} g/L aralık dışı ({ALBUMIN_MIN_GL}-{ALBUMIN_MAX_GL})")
-    
+            result.warnings.append(f"Albümin: {albumin_gl} g/L aralık dışı ({ALBUMIN_MIN_GL}-{ALBUMIN_MAX_GL}); "
+                                   f"ölçülen değer kullanılmadı, albümin etkisi değerlendirilmedi")
+            result.atilan.append("albumin")
+
     # Base deficit flag
     is_bd = data.get("is_base_deficit", False)
     if isinstance(is_bd, str):
-        is_bd = is_bd.lower() in ("true", "1", "yes", "evet", "bd")
+        is_bd = is_bd.strip().lower() in ("true", "1", "1.0", "yes", "evet", "bd")
+    elif is_bd is None or is_bd != is_bd:
+        is_bd = False  # boş CSV hücresi NaN gelir; bool(NaN) True olduğundan BE'nin işaretini çevirirdi
     normalized["is_be_base_deficit"] = bool(is_bd)
+    # BD işaretliyken negatif değer çift işaret giriş hatasıdır (core.validate_input ile aynı kural)
+    if normalized["is_be_base_deficit"] and normalized.get("be") is not None and normalized["be"] < 0:
+        result.is_valid = False
+        result.errors.append(VALIDATION_MESSAGES["bd_negative"])
     
     result.normalized_values = normalized
     return result
@@ -345,6 +443,7 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
 NUMERIC_FIELDS = {
     "ph", "pco2", "hco3", "na", "cl", "k", "ca", "mg",
     "lactate", "albumin", "po4", "be",
+    "po4_mgdl", "mg_mgdl",
 }
 
 
@@ -376,7 +475,12 @@ def sanitize_csv_row(row: Dict[str, Any]) -> Dict[str, Any]:
         key_lower = key.lower() if isinstance(key, str) else key
 
         if key_lower in NUMERIC_FIELDS:
-            sanitized[key_lower] = parse_maybe_number(value, key_lower)
+            sayi = parse_maybe_number(value, key_lower)
+            # Dolu ama okunamayan hücre boş sayılmaz: ham metin korunur, validasyon satırı hatalı bulur
+            if okunamayan_hucre(value, sayi):
+                sanitized[key_lower] = value.strip() if isinstance(value, str) else value
+            else:
+                sanitized[key_lower] = sayi
         elif isinstance(value, str):
             sanitized[key_lower] = value.strip()
         else:
@@ -507,9 +611,15 @@ def validate_csv_row(row: Dict[str, Any], row_index: int) -> ValidationResult:
     # Na/Cl swap şüphesi analizi - ASLA OTOMATİK DÜZELTME YOK
     na_val = row.get("na")
     cl_val = row.get("cl")
+    # Okunamayan hücre ham metin olarak kalır (yukarıda satır hatalı sayılır); yer değiştirme analizi sayı ister
+    na_val = na_val if isinstance(na_val, (int, float)) else None
+    cl_val = cl_val if isinstance(cl_val, (int, float)) else None
     swap_suspicion = analyze_na_cl_swap_suspicion(na_val, cl_val)
     
     if swap_suspicion.is_suspicious:
+        if swap_suspicion.confidence in ("high", "medium"):
+            result.kontrol_gerekli = True
+            result.kontrol_nedenleri.append("Na/Cl kolon şüphesi")
         if swap_suspicion.confidence == "high":
             # YÜKSEK GÜVEN: Belirgin uyarı
             result.warnings.insert(0, 
@@ -538,21 +648,26 @@ def validate_csv_row(row: Dict[str, Any], row_index: int) -> ValidationResult:
                 f"ℹ️ Satır {row_index + 1}: {swap_suspicion.reason}"
             )
     
+    # Total Ca şüphesi (kapanış B3): iyonize Ca ×2 yerine total Ca ×2 SIG'i ~+2.4 mEq/L kaydırırdı
+    ca_val = result.normalized_values.get("ca")
+    if ca_val is not None and ca_val > CA_TOTAL_SUPHE_ESIGI:
+        del result.normalized_values["ca"]
+        result.atilan.append("ca")
+        result.kontrol_gerekli = True
+        result.kontrol_nedenleri.append("total Ca şüphesi")
+        result.warnings.append(
+            f"⚠️ Satır {row_index + 1}: Ca {ca_val:g} mmol/L > {CA_TOTAL_SUPHE_ESIGI:g}: total Ca olabilir; "
+            f"iyonize Ca girin. Ca hesaba katılmadı."
+        )
+
     if not result.is_valid:
         # Add row context to errors
         result.errors = [f"Satır {row_index + 1}: {e}" for e in result.errors]
         log_analysis_error("csv_row_validation_failed", {"row": row_index, "errors": result.errors})
         return result
     
-    # Check for physiologically impossible combinations
-    normalized = result.normalized_values
-    ph = normalized.get("ph", 7.4)
-    pco2 = normalized.get("pco2", 40)
-    
-    # Very low pH with very low pCO2 suggests error
-    if ph < 7.0 and pco2 < 20:
-        result.warnings.append(f"Satır {row_index + 1}: pH ve pCO₂ kombinasyonu olağandışı")
-    
+    # Not: pH < 7.0 ile pCO₂ < 20 birlikteliği ağır metabolik asidozda beklenen kompanzasyondur
+    # (Winter); "olağandışı" uyarısı kaldırıldı. Uygunsuz kompanzasyonu çekirdekteki Winter denetimi yakalar.
     return result
 
 

@@ -1,0 +1,8 @@
+.not {
+  max-width: 62ch;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: var(--text-s);
+  color: var(--ink);
+}

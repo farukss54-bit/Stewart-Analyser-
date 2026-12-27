@@ -32,6 +32,21 @@ class TestBasicCalculations:
     def test_sid_simple(self):
         assert calculate_sid_simple(140, 102) == 38
 
+    # CO2 çözünürlük katsayısı 0.0307 mmol/L/mmHg (37 °C), pK 6.1.
+    # Kaynak: Rocktaeschel J ve ark. Crit Care 2003;7:R60 (PMID 12930557):
+    # "The carbon dioxide solubility coefficient was 0.0307."
+    def test_hco3_cozunurluk_katsayisi_normal_kan_gazi(self):
+        # 0.0307 × 40 × 10^(7.40 − 6.1) = 24.50
+        assert calculate_hco3(7.40, 40) == 24.5
+
+    def test_hco3_cozunurluk_katsayisi_hiperkapni(self):
+        # 0.0307 × 60 × 10^(7.30 − 6.1) = 29.19
+        assert calculate_hco3(7.30, 60) == 29.2
+
+    def test_normal_kan_gazinda_be_sifira_yakin(self):
+        # pH 7.40 / pCO2 40'ta SBE ≈ 0 olmalı (0.03 ile −0.5 çıkıyordu)
+        assert calculate_be(7.40, calculate_hco3(7.40, 40)) == 0.1
+
 
 class TestSIDCalculations:
     def test_sid_basic_with_lactate(self):
@@ -65,25 +80,25 @@ class TestSIDCalculations:
 
 class TestSIGInterpretation:
     def test_sig_positive(self):
-        interp = interpret_sig_categorical(5.0)
+        interp = interpret_sig_categorical(5.0, kalan=22.0)
         assert "anyon" in interp.lower()
     
     def test_sig_negative(self):
-        interp = interpret_sig_categorical(-3.0)
+        interp = interpret_sig_categorical(-3.0, kalan=8.0)
         assert "katyon" in interp.lower() or "nadir" in interp.lower()
     
-    def test_sig_normal(self):
-        interp = interpret_sig_categorical(0.5)
-        assert "normal" in interp.lower()
+    def test_sig_belirgin_anyon_yok(self):
+        # SIG'in sabit normali yoktur; cümle "kalan" kademesinden gelir (Faruk, 2026-12-26)
+        interp = interpret_sig_categorical(0.5, kalan=10.0)
+        assert interp == "Belirgin ölçülmemiş anyon yok"
 
 
 class TestAnionGapClassification:
     def test_classify_anion_gap_tiers(self):
-        assert classify_anion_gap(8.0) == "normal"
-        assert classify_anion_gap(11.0) == "normal"      # ≤11 sınırı
-        assert classify_anion_gap(11.1) == "borderline"
-        assert classify_anion_gap(12.1) == "borderline"  # eski şikayet değeri
-        assert classify_anion_gap(14.9) == "borderline"
+        """Tek eşik (Faruk'un kararı, 2026-12-26): 15'in altı "yüksek değil", ≥ 15 yüksek; "sınırda" kademesi yok"""
+        assert classify_anion_gap(8.0) == "not_high"
+        assert classify_anion_gap(11.1) == "not_high"
+        assert classify_anion_gap(14.9) == "not_high"
         assert classify_anion_gap(15.0) == "high"        # ≥15 sınırı
         assert classify_anion_gap(20.0) == "high"
 
@@ -127,7 +142,7 @@ class TestHeadlineGeneration:
         headline = generate_headline(mechanism, 7.28, 30, -10)
         
         # Should identify SID as dominant (80% contribution), not lactate
-        assert "SID" in headline.dominant_mechanism or "Güçlü iyon" in headline.dominant_mechanism
+        assert headline.dominant_mechanism.startswith("Hiperkloremik metabolik asidoz")
         assert "Laktik asidoz" not in headline.dominant_mechanism  # Should NOT label as "lactic acidosis"
     
     def test_lactate_contribution_levels(self):
@@ -179,7 +194,7 @@ class TestMechanismAnalysis:
         
         # Should contain physiology-focused language
         if mechanism.dominant_mechanism:
-            assert "aracılı" in mechanism.dominant_mechanism.description.lower()
+            assert "hiperkloremik metabolik asidoz" == mechanism.dominant_mechanism.description.lower()
 
     def test_lactate_dominance_by_contribution(self):
         """Lactate dominance should be percentage-based, not presence-based"""
@@ -195,7 +210,9 @@ class TestMechanismAnalysis:
     def test_lactate_only_contributing_when_small(self):
         """Small lactate effect should not become dominant just by presence"""
         mechanism = analyze_mechanisms(
-            be=-12, sid_effect=-8, albumin_effect=0, lactate_effect=-2,
+            # Klinik denetim Adım 8b (4a): laktat mekanizması laktat > 2 mmol/L'de sayılır; 2.0 eşik değeridir,
+            # bu yüzden "küçük ama anlamlı" laktat örneği 3.0 alındı
+            be=-12, sid_effect=-8, albumin_effect=0, lactate_effect=-3,
             residual_effect=-1, sig=4, pco2=28, compensation_status=CompensationStatus.NONE
         )
 
@@ -295,27 +312,24 @@ class TestClassicComparison:
 
 
 class TestCDSNotes:
+    @staticmethod
+    def _kategoriler(**degisen):
+        girdi = dict(ph=7.30, pco2=34, be=-6, hco3=18, na=140, k=None, lactate=1, albumin_gl=42,
+                     sid_effect=-6, albumin_effect=0, ag=14, ag_corrected=14,
+                     comp_code=CompensationStatus.APPROPRIATE)
+        return [n.category for n in generate_cds_notes(**{**girdi, **degisen})]
+
     def test_sid_low_note(self):
-        notes = generate_cds_notes(
-            sid_simple=32, sid_effect=-6, sig=None, albumin_gl=40,
-            lactate=1, ph=7.30, be=-6, hco3=18, na=140, cl=108
-        )
-        assert any(n.category == "A" for n in notes)
-    
+        assert "hiperkloremi" in self._kategoriler()
+
     def test_albumin_low_note(self):
-        notes = generate_cds_notes(
-            sid_simple=38, sid_effect=0, sig=None, albumin_gl=25,
-            lactate=1, ph=7.40, be=0, hco3=24, na=140, cl=102
-        )
-        assert any("albümin" in n.note.lower() for n in notes)
-    
+        assert "albumin" in self._kategoriler(albumin_gl=25, albumin_effect=4)
+
     def test_masking_pattern_note(self):
-        notes = generate_cds_notes(
-            sid_simple=32, sid_effect=-6, sig=None, albumin_gl=None,
-            lactate=None, ph=7.38, be=-2, hco3=22, na=140, cl=108
-        )
-        # Normal pH + düşük SID = maskelenme paterni
-        assert any(n.category == "B" for n in notes)
+        # Normal pH, BE ve HCO3 + yüksek düzeltilmiş anyon açığı = gizli asidoz
+        assert "gizli_asidoz" in self._kategoriler(
+            ph=7.39, pco2=38, be=-1.7, hco3=22.7, sid_effect=2, albumin_gl=22, albumin_effect=5,
+            ag=17.3, ag_corrected=22.3, comp_code=CompensationStatus.NONE)
 
 
 class TestSampleCases:
@@ -361,7 +375,7 @@ class TestClinicalPatterns:
         inp = StewartInput(ph=7.25, pco2=30, na=140, cl=100, lactate=6.0, albumin_gl=18)
         out, val = analyze_stewart(inp, "advanced")
         assert val.is_valid
-        assert any("SID_full yaklaşık" in w for w in out.warnings)
+        assert any("Ca²⁺, Mg²⁺" in w and "yaklaşık hesaplandı" in w for w in out.soft_warnings)
         assert "SID_FULL_APPROXIMATE" in out.flags
 
 

@@ -13,11 +13,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # === CORE IMPORTS ===
 from core import (
-    StewartInput, analyze_stewart, output_to_dict, dict_to_input,
+    StewartInput, analyze_stewart, classify_anion_gap, output_to_dict, dict_to_input,
     calculate_hco3, calculate_be, interpret_sid_direction,
-    normalize_input, stewart_input_from_normalized
+    normalize_input
 )
-from validation import validate_csv_row
 
 # === CONSTANTS ===
 from constants import (
@@ -28,10 +27,11 @@ from constants import (
     ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, ALBUMIN_NORMAL_GL,
     ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL, ALBUMIN_NORMAL_GDL,
     PO4_MIN, PO4_MAX, PO4_NORMAL,
-    BE_MIN, BE_MAX,
-    PH_NORMAL_LOW, PH_NORMAL_HIGH,
+    P_MOLAR_MASS, MG_MOLAR_MASS,
+    BE_MIN, BE_MAX, HCO3_MIN, HCO3_MAX,
     UI_TEXTS, SAMPLE_CASES, REFERENCES
 )
+from validation import mgdl_to_mmol
 
 # === UI COMPONENTS ===
 from ui_components import (
@@ -54,7 +54,10 @@ from ui_components import (
 from visualization import render_visualization_section
 
 # === LOGGING ===
-from logger import log_user_action, log_analysis_error, log_batch_progress
+from logger import log_user_action, log_analysis_error
+
+# === SERVICES ===
+from services import process_batch, read_batch_csv, check_be_sign_error
 
 
 # =============================================================================
@@ -73,6 +76,7 @@ with st.expander("ℹ️ Bu araç hakkında", expanded=False):
 
 # Disclaimer
 st.caption(f"⚕️ {UI_TEXTS['disclaimer_short']}")
+st.info(UI_TEXTS["arterial_notice"])
 
 
 # =============================================================================
@@ -103,8 +107,15 @@ for prefix in ["quick", "adv"]:
     st.session_state.setdefault(f"{prefix}_po4", PO4_NORMAL)
     st.session_state.setdefault(f"{prefix}_alb_unit", "g/L")
 
+st.session_state.setdefault("quick_k_var", False)
 st.session_state.setdefault("quick_lac_var", False)
 st.session_state.setdefault("quick_alb_var", False)
+# Gelişmiş mod: ileri parametreler isteğe bağlıdır; varsayılan "girilmedi" (normal değer varsayılmaz)
+for _anahtar in ("adv_k_var", "adv_lac_var", "adv_ca_var", "adv_mg_var", "adv_po4_var", "adv_alb_var"):
+    st.session_state.setdefault(_anahtar, False)
+st.session_state.setdefault("adv_mineral_unit", "mmol/L")
+st.session_state.setdefault("adv_mg_mgdl", round(MG_NORMAL * MG_MOLAR_MASS / 10, 2))
+st.session_state.setdefault("adv_po4_mgdl", round(PO4_NORMAL * P_MOLAR_MASS / 10, 2))
 
 st.sidebar.divider()
 
@@ -132,18 +143,26 @@ if selected_case != "-- Seçiniz --":
             val = float(values["k"])
             st.session_state["quick_k"] = val
             st.session_state["adv_k"] = val
+        st.session_state["adv_k_var"] = "k" in values
+        st.session_state["quick_k_var"] = "k" in values
+        # Vakalarda Ca, Mg ve fosfat yok: gelişmiş modda "girilmedi" olarak yüklenir
+        for _anahtar in ("adv_ca_var", "adv_mg_var", "adv_po4_var"):
+            st.session_state[_anahtar] = False
         if "lactate" in values:
             val = float(values["lactate"])
             st.session_state["quick_lac"] = val
             st.session_state["adv_lac"] = val
             st.session_state["quick_lac_var"] = True
+            st.session_state["adv_lac_var"] = True
         else:
             st.session_state["quick_lac_var"] = False
+            st.session_state["adv_lac_var"] = False
         if "albumin_gl" in values:
             alb = float(values["albumin_gl"])
             st.session_state["quick_alb"] = alb
             st.session_state["adv_alb"] = alb
             st.session_state["quick_alb_var"] = True
+            st.session_state["adv_alb_var"] = True
             if alb > 10:
                 st.session_state["quick_alb_unit"] = "g/L"
                 st.session_state["adv_alb_unit"] = "g/L"
@@ -152,6 +171,7 @@ if selected_case != "-- Seçiniz --":
                 st.session_state["adv_alb_unit"] = "g/dL"
         else:
             st.session_state["quick_alb_var"] = False
+            st.session_state["adv_alb_var"] = False
         if "be" in values:
             st.session_state["quick_be_manual"] = float(values["be"])
             st.session_state["adv_be_manual"] = float(values["be"])
@@ -171,80 +191,6 @@ def create_download_csv(inp, out):
     data = output_to_dict(inp, out)
     df = pd.DataFrame([data])
     return df.to_csv(index=False).encode("utf-8")
-
-
-def process_batch(df, mode):
-    """Process batch CSV data"""
-    results = []
-    errors = []
-    total = max(len(df), 1)
-
-    for idx, row in df.iterrows():
-        _progress = min((idx + 1) / total, 1.0)
-        log_batch_progress(idx + 1, total, "processing")
-
-        row_dict = row.to_dict()
-        validation = validate_csv_row(row_dict, idx)
-
-        if not validation.is_valid:
-            error_msg = "; ".join(validation.errors)
-            results.append({"row": idx + 1, "status": "ERROR", "errors": error_msg})
-            errors.append({"row": idx + 1, "errors": error_msg})
-            continue
-
-        try:
-            inp = stewart_input_from_normalized(validation.normalized_values)
-            out, val = analyze_stewart(inp, mode)
-
-            if val.is_valid:
-                result = output_to_dict(inp, out)
-                result.update({
-                    "row": idx + 1,
-                    "status": "OK",
-                    "warnings": "|".join(val.warnings),
-                })
-                results.append(result)
-            else:
-                error_text = "; ".join(val.errors)
-                results.append({"row": idx + 1, "status": "ERROR", "errors": error_text})
-                errors.append({"row": idx + 1, "errors": error_text})
-        except Exception as e:
-            err = str(e)
-            results.append({"row": idx + 1, "status": "ERROR", "errors": err})
-            errors.append({"row": idx + 1, "errors": err})
-            log_analysis_error("batch_row_failed", {"row": idx, "error": err})
-
-    log_batch_progress(total, total, "complete")
-    return results, errors
-
-
-def check_be_sign_error(ph: float, be: float) -> dict:
-    """
-    BE işaret hatası kontrolü.
-    
-    Returns:
-        dict with keys:
-        - has_error: bool
-        - message: str
-        - suggested_be: float (işaret düzeltilmiş)
-    """
-    # pH asidemi gösteriyor ama BE pozitif (alkaloz)
-    if ph < PH_NORMAL_LOW and be > 2:
-        return {
-            "has_error": True,
-            "message": f"⚠️ pH ({ph:.2f}) asidemi gösteriyor ama BE ({be:+.1f}) pozitif. İşaret hatası olabilir!",
-            "suggested_be": -be
-        }
-    
-    # pH alkalemi gösteriyor ama BE negatif (asidoz)
-    if ph > PH_NORMAL_HIGH and be < -2:
-        return {
-            "has_error": True,
-            "message": f"⚠️ pH ({ph:.2f}) alkalemi gösteriyor ama BE ({be:+.1f}) negatif. İşaret hatası olabilir!",
-            "suggested_be": -be
-        }
-    
-    return {"has_error": False, "message": "", "suggested_be": be}
 
 
 def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
@@ -283,6 +229,11 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
     should_stop = False
     
     if verify_mode:
+        # Hesaplanan değer giriş aralığının dışındaysa kutu boş açılır: Streamlit aralık dışı başlangıçta
+        # çöker, sınıra çekilen değer ise cihaz değeriymiş gibi analize girerdi
+        def baslangic(hesaplanan, en_az, en_cok):
+            return hesaplanan if en_az <= hesaplanan <= en_cok else None
+
         st.info("💡 Cihaz değerini girmek tutarlılık kontrolü sağlar. Fark >2 mEq/L ise uyarı alırsınız.")
         
         verify_col1, verify_col2 = st.columns(2)
@@ -292,12 +243,14 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
             if hco3_verify:
                 hco3_manual = st.number_input(
                     "Cihaz HCO₃⁻ (mEq/L)", 
-                    5.0, 50.0, hco3_calc, 0.1,
+                    HCO3_MIN, HCO3_MAX, baslangic(hco3_calc, HCO3_MIN, HCO3_MAX), 0.1,
                     key=f"{mode_prefix}_hco3_manual"
                 )
-                hco3_diff = abs(hco3_manual - hco3_calc)
+                hco3_diff = 0.0 if hco3_manual is None else abs(hco3_manual - hco3_calc)
                 
-                if hco3_diff > 2:
+                if hco3_manual is None:
+                    st.info("Cihaz değeri girilmedi; hesaplanan HCO₃ kullanılacak.")
+                elif hco3_diff > 2:
                     st.error(f"🚨 HCO₃ farkı: {hco3_diff:.1f} mEq/L (hesaplanan: {hco3_calc:.1f})")
                     st.warning("Bu fark önemli. Örnek kalitesi, cihaz kalibrasyonu veya giriş hatası olabilir.")
                 else:
@@ -312,12 +265,16 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
                 with be_col1:
                     be_manual = st.number_input(
                         "Cihaz BE (mEq/L)", 
-                        BE_MIN, BE_MAX, be_calc, 0.1,
+                        BE_MIN, BE_MAX, baslangic(be_calc, BE_MIN, BE_MAX), 0.1,
                         key=f"{mode_prefix}_be_manual"
                     )
                 with be_col2:
                     is_bd = st.checkbox("BD", key=f"{mode_prefix}_is_bd", help="Base Deficit olarak girdiyseniz işaretleyin")
                 
+                if be_manual is None:
+                    st.info("Cihaz değeri girilmedi; hesaplanan BE kullanılacak.")
+                    return hco3_to_use, None, False, should_stop
+
                 # BD ise işareti çevir
                 be_effective = -be_manual if is_bd else be_manual
                 be_diff = abs(be_effective - be_calc)
@@ -326,15 +283,17 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
                 sign_check = check_be_sign_error(ph, be_effective)
                 
                 if sign_check["has_error"]:
-                    st.error(sign_check["message"])
+                    st.warning(sign_check["message"])
+                    st.info("ℹ️ Kronik solunumsal bozuklukta (örn. KOAH) bu birleşim görülebilir. İşaret hatası değilse analize devam edin.")
                     
                     # Net yönlendirme
                     if be_manual > 0:
-                        st.info(f"💡 **Düzeltmek için:** Değeri **{-be_manual:.1f}** olarak değiştirin veya **BD** kutusunu işaretleyin.")
+                        st.info(f"💡 **İşaret hatasıysa:** Değeri **{-be_manual:.1f}** olarak değiştirin veya **BD** kutusunu işaretleyin.")
                     else:
-                        st.info(f"💡 **Düzeltmek için:** Değeri **{-be_manual:.1f}** olarak değiştirin.")
+                        st.info(f"💡 **İşaret hatasıysa:** Değeri **{-be_manual:.1f}** olarak değiştirin.")
                     
-                    should_stop = True
+                    # Karar (Faruk): yalnızca uyarı, analiz ENGELLENMEZ. pH ile BE işareti çelişkisi
+                    # akut/kronik solunumsal bozuklukta fizyolojik olabilir (örn. KOAH: pH 7.28, BE +4).
                 
                 elif be_diff > 2:
                     st.error(f"🚨 BE farkı: {be_diff:.1f} mEq/L (hesaplanan: {be_calc:+.1f})")
@@ -342,7 +301,9 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
                 else:
                     st.success(f"✅ BE tutarlı (fark: {be_diff:.1f} mEq/L)")
                 
-                be_to_use = be_effective
+                # HAM değer döner: BD bayrağıyla birlikte çekirdeğe gider ve işaret orada bir kez
+                # çevrilir. be_effective gönderilirse işaret iki kez çevrilirdi.
+                be_to_use = be_manual
     
     return hco3_to_use, be_to_use, is_bd, should_stop
 
@@ -353,6 +314,7 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
 
 if batch_mode:
     st.header("📊 Batch Analiz")
+    st.caption(UI_TEXTS["electrolyte_source_notice"])
     
     # Sample CSV download
     sample_csv = """ph,pco2,na,cl,k,lactate,albumin_gl,be
@@ -372,7 +334,7 @@ if batch_mode:
     
     if uploaded:
         try:
-            df = pd.read_csv(uploaded)
+            df = read_batch_csv(uploaded)
             st.success(f"✅ {len(df)} satır yüklendi")
             st.dataframe(df.head())
             
@@ -386,6 +348,10 @@ if batch_mode:
                 
                 if results:
                     st.success(f"✅ {len(results)} başarılı analiz")
+                    kontrol = [r["row"] for r in results if r.get("status") == "CHECK"]
+                    if kontrol:
+                        st.warning(f"⚠️ {len(kontrol)} satırda Na/Cl kolonları yer değiştirmiş olabilir "
+                                   f"(satır {', '.join(map(str, kontrol))}); status sütununda CHECK. Değerleri kontrol edin.")
                     result_df = pd.DataFrame(results)
                     st.dataframe(result_df)
                     
@@ -430,7 +396,11 @@ elif mod == "Hızlı (Klinik)":
         st.subheader("Elektrolitler")
         na = st.number_input("Na⁺ (mmol/L)", NA_MIN, NA_MAX, step=0.1, key="quick_na")
         cl = st.number_input("Cl⁻ (mmol/L)", CL_MIN, CL_MAX, step=0.1, key="quick_cl")
+        st.caption(UI_TEXTS["electrolyte_source_notice"])
         
+        k = st.number_input("K⁺ (mmol/L)", K_MIN, K_MAX, step=0.1, key="quick_k") \
+            if st.checkbox("K⁺ var", key="quick_k_var") else None
+
         lac_var = st.checkbox("Laktat var", key="quick_lac_var")
         lactate = st.number_input("Laktat (mmol/L)", LACTATE_MIN, LACTATE_MAX, step=0.1, key="quick_lac") if lac_var else None
         
@@ -454,7 +424,7 @@ elif mod == "Hızlı (Klinik)":
     
     if st.button("🔬 Analiz Et", type="primary", use_container_width=True, disabled=analyze_disabled):
         inp = StewartInput(
-            ph=ph, pco2=pco2, na=na, cl=cl, hco3=hco3, be=be_input,
+            ph=ph, pco2=pco2, na=na, cl=cl, k=k, hco3=hco3, be=be_input,
             is_be_base_deficit=is_bd, lactate=lactate, albumin_gl=albumin_gl
         )
         out, val = analyze_stewart(inp, "quick")
@@ -473,6 +443,7 @@ elif mod == "Hızlı (Klinik)":
         # Headline
         if out.headline:
             render_headline(out.headline, out.mechanism_analysis)
+        st.info(UI_TEXTS["arterial_notice"])
         
         st.divider()
         
@@ -480,13 +451,13 @@ elif mod == "Hızlı (Klinik)":
         render_warnings(out.warnings)
         
         # Basic values
-        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source)
+        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source, k=k)
         
         st.divider()
         
         # Contribution breakdown
         if out.contribution:
-            render_contribution_breakdown(out.contribution, out.mechanism_analysis)
+            render_contribution_breakdown(out.contribution, out.mechanism_analysis, out.mechanism_badges)
         
         st.divider()
         
@@ -494,6 +465,11 @@ elif mod == "Hızlı (Klinik)":
         st.subheader("🔍 SID Değerleri")
         render_sid_table(out, interpret_sid_direction)
         
+        # Anyon açığı normalken de görünür (Faruk, 2026-12-27); değerler şüpheliyken yalnız yüksekse
+        if not out.headline.dominant_mechanism.endswith("kontrol edin.") or any(classify_anion_gap(ag) == "high"
+               for ag in (out.anion_gap, out.anion_gap_corrected) if ag is not None):
+            render_anion_gap(out)
+
         # Compensation
         render_compensation(out)
         
@@ -533,26 +509,47 @@ else:  # Gelişmiş mod
     
     with col2:
         st.subheader("Elektrolitler")
-        na = st.number_input("Na⁺", NA_MIN, NA_MAX, step=0.1, key="adv_na")
-        cl = st.number_input("Cl⁻", CL_MIN, CL_MAX, step=0.1, key="adv_cl")
-        k = st.number_input("K⁺", K_MIN, K_MAX, step=0.1, key="adv_k")
-        lactate = st.number_input("Laktat", LACTATE_MIN, LACTATE_MAX, step=0.1, key="adv_lac")
-    
+        na = st.number_input("Na⁺ (mmol/L)", NA_MIN, NA_MAX, step=0.1, key="adv_na")
+        cl = st.number_input("Cl⁻ (mmol/L)", CL_MIN, CL_MAX, step=0.1, key="adv_cl")
+        st.caption(UI_TEXTS["electrolyte_source_notice"])
+        # İleri parametreler isteğe bağlıdır: işaretlenmeyen değer "girilmedi" sayılır (normal değer varsayılmaz)
+        k = st.number_input("K⁺ (mmol/L)", K_MIN, K_MAX, step=0.1, key="adv_k") \
+            if st.checkbox("K⁺ var", key="adv_k_var") else None
+        lactate = st.number_input("Laktat (mmol/L)", LACTATE_MIN, LACTATE_MAX, step=0.1, key="adv_lac") \
+            if st.checkbox("Laktat var", key="adv_lac_var") else None
+
     with col3:
         st.subheader("İleri Parametreler")
-        ca = st.number_input("Ca²⁺ (iyonize)", CA_MIN, CA_MAX, step=0.01, key="adv_ca",
-                            help="İyonize kalsiyum (mmol/L)")
-        mg = st.number_input("Mg²⁺", MG_MIN, MG_MAX, step=0.01, key="adv_mg")
-        
-        alb_unit = st.selectbox("Albümin birimi", ["g/L", "g/dL"], key="adv_alb_unit")
-        if alb_unit == "g/L":
-            albumin_gl = st.number_input("Albümin", ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, step=0.1, key="adv_alb")
-        else:
-            alb_gdl = st.number_input("Albümin", ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL, step=0.1, key="adv_alb_gdl")
-            albumin_gl = alb_gdl * 10
-        
-        po4 = st.number_input("Fosfat", PO4_MIN, PO4_MAX, step=0.1, key="adv_po4",
-                             help="mmol/L")
+        ca = st.number_input("İyonize Ca²⁺ (mmol/L)", CA_MIN, CA_MAX, step=0.01, key="adv_ca",
+                             help="İyonize kalsiyum; total Ca değil") \
+            if st.checkbox("İyonize Ca²⁺ var", key="adv_ca_var") else None
+
+        mineral_unit = st.selectbox("Mg²⁺ ve fosfat birimi", ["mmol/L", "mg/dL"], key="adv_mineral_unit")
+        mg = None
+        if st.checkbox("Mg²⁺ var", key="adv_mg_var"):
+            if mineral_unit == "mmol/L":
+                mg = st.number_input("Mg²⁺ (mmol/L)", MG_MIN, MG_MAX, step=0.01, key="adv_mg")
+            else:
+                mg_mgdl = st.number_input("Mg²⁺ (mg/dL)", round(MG_MIN * MG_MOLAR_MASS / 10, 2),
+                                          round(MG_MAX * MG_MOLAR_MASS / 10, 2), step=0.1, key="adv_mg_mgdl")
+                mg = round(mgdl_to_mmol(mg_mgdl, MG_MOLAR_MASS), 3)
+        po4 = None
+        if st.checkbox("Fosfat var", key="adv_po4_var"):
+            if mineral_unit == "mmol/L":
+                po4 = st.number_input("Fosfat (mmol/L)", PO4_MIN, PO4_MAX, step=0.1, key="adv_po4")
+            else:
+                po4_mgdl = st.number_input("Fosfat (mg/dL)", round(PO4_MIN * P_MOLAR_MASS / 10, 2),
+                                           round(PO4_MAX * P_MOLAR_MASS / 10, 2), step=0.1, key="adv_po4_mgdl")
+                po4 = round(mgdl_to_mmol(po4_mgdl, P_MOLAR_MASS), 3)
+
+        albumin_gl = None
+        if st.checkbox("Albümin var", key="adv_alb_var"):
+            alb_unit = st.selectbox("Albümin birimi", ["g/L", "g/dL"], key="adv_alb_unit")
+            if alb_unit == "g/L":
+                albumin_gl = st.number_input("Albümin (g/L)", ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, step=0.1, key="adv_alb")
+            else:
+                alb_gdl = st.number_input("Albümin (g/dL)", ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL, step=0.1, key="adv_alb_gdl")
+                albumin_gl = alb_gdl * 10
     
     # === ANALYZE BUTTON ===
     analyze_disabled = should_stop
@@ -583,6 +580,7 @@ else:  # Gelişmiş mod
         # Headline
         if out.headline:
             render_headline(out.headline, out.mechanism_analysis)
+        st.info(UI_TEXTS["arterial_notice"])
         
         st.divider()
         
@@ -590,13 +588,13 @@ else:  # Gelişmiş mod
         render_warnings(out.warnings)
         
         # Basic values
-        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source)
+        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source, k=k)
         
         st.divider()
         
         # Contribution breakdown
         if out.contribution:
-            render_contribution_breakdown(out.contribution, out.mechanism_analysis)
+            render_contribution_breakdown(out.contribution, out.mechanism_analysis, out.mechanism_badges)
         
         st.divider()
         

@@ -19,9 +19,9 @@ from constants import SAMPLE_CASES
 
 
 def _has_sig_warning(cds_notes):
-    """CDS notlari icinde SIG/ölçülmemiş anyon uyarisi var mi?"""
+    """Notlar icinde "ölçülmemiş anyon artmış" uyarisi var mi?"""
     return any(
-        n.category == "A" and "ölçülmemiş anyon" in n.note.lower()
+        n.category == "olculmemis_anyon" and "artmış" in n.note.lower()
         for n in cds_notes
     )
 
@@ -40,7 +40,9 @@ class TestPrimerRespiratuvarBozukluklar:
         assert out.dominant_disorder == "respiratory_alkalosis"
         assert "respiratory_alkalosis" in out.dominant_disorder
         assert "respiratory_alkalosis" in out.disorder_components
-        assert not _has_sig_warning(out.cds_notes)
+        # Kalan anyon açığı 16.2 (≥ 15): solunumsal alkaloza eşlik eden asidoz uyarısı çıkar (Faruk, 2026-12-26)
+        assert _has_sig_warning(out.cds_notes)
+        assert any("salisilat düzeyi" in s for n in out.cds_notes for s in n.lines)
         assert "primer respiratuvar" in out.headline.dominant_mechanism.lower()
 
     def test_akut_respiratuvar_asidoz(self):
@@ -64,7 +66,8 @@ class TestPrimerRespiratuvarBozukluklar:
             ),
             'quick'
         )
-        assert out.dominant_disorder == "mixed_disorder"
+        # pH < 7.40, HCO3 35 beklenen kronik kompanzasyonla (24 + 0.4 × 25 = 34) uyumlu → primer resp. asidoz
+        assert out.dominant_disorder == "respiratory_acidosis"
         assert not _has_sig_warning(out.cds_notes)
         assert "respiratory_acidosis" in out.disorder_components
 
@@ -186,7 +189,9 @@ class TestSIGYorumlamaKurallari:
             'quick'
         )
         assert out.dominant_disorder == "lactic_acidosis"
-        assert not _has_sig_warning(out.cds_notes)
+        # Laktat ile ölçülmemiş anyon notu birlikte çıkar: kalan anyon açığı ≥ 15 (Faruk, 2026-12-26)
+        assert _has_sig_warning(out.cds_notes)
+        assert "laktat" in [n.category for n in out.cds_notes]
         assert out.mechanism_analysis.dominant_mechanism is not None
         assert "laktat" in out.mechanism_analysis.dominant_mechanism.name.lower()
 
@@ -195,7 +200,7 @@ class TestSIGYorumlamaKurallari:
         out, val = analyze_stewart(
             StewartInput(
                 ph=7.20, pco2=30.0, na=140.0, cl=105.0,
-                k=4.0, ca=2.3, mg=0.9,
+                k=4.0, ca=2.3, mg=0.9, po4=1.0,  # tam panel: SIG yalnız tam veriyle yorumlanır
                 lactate=1.0, albumin_gl=40.0
             ),
             'advanced'
@@ -231,7 +236,8 @@ class TestRespiratoryVerdictCompensation:
             po4=0.30,
         )
         assert out.compensation_code in _PRIMARY_RESP_HEADLINE
-        assert out.headline.respiratory_status == "Primer respiratuvar asidoz mevcut"
+        # Klinik denetim Adım 8 (K16): "mevcut" yerine "ile uyumlu"
+        assert out.headline.respiratory_status == "Primer respiratuvar asidoz ile uyumlu"
         assert "respiratuvar asidoz" in out.headline.dominant_mechanism.lower()
         assert "metabolik alkaloz" not in out.headline.dominant_mechanism.lower()
 

@@ -8,27 +8,29 @@ from enum import Enum
 import math
 
 from constants import (
-    PH_MIN, PH_MAX, PH_NORMAL_LOW, PH_NORMAL_HIGH,
+    PH_MIN, PH_MAX, PH_NORMAL_LOW, PH_NORMAL_HIGH, PH_PRIMER_AYRIM,
     PCO2_MIN, PCO2_MAX, PCO2_NORMAL_LOW, PCO2_NORMAL_HIGH, PCO2_NORMAL,
-    HCO3_NORMAL, HCO3_MISMATCH_THRESHOLD,
+    HCO3_NORMAL, HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH, HCO3_MISMATCH_THRESHOLD,
     NA_MIN, NA_MAX, CL_MIN, CL_MAX, K_MIN, K_MAX,
     CA_MIN, CA_MAX, MG_MIN, MG_MAX,
     LACTATE_MIN, LACTATE_MAX, LACTATE_THRESHOLD,
     ALBUMIN_MIN_GL, ALBUMIN_MAX_GL, ALBUMIN_LOW_GL,
     PO4_MIN, PO4_MAX,
-    BE_MIN, BE_MAX, BE_MISMATCH_THRESHOLD,
+    BE_MIN, BE_MAX, BE_MISMATCH_THRESHOLD, HCO3_MIN, HCO3_MAX, HCO3_IMPLAUSIBLE,
     SID_NORMAL_SIMPLE, SID_NORMAL_BASIC, SID_NORMAL_FULL,
-    SID_LOW_THRESHOLD, SID_HIGH_THRESHOLD, SID_THRESHOLD,
+    SID_THRESHOLD,
     SIG_NORMAL, SIG_THRESHOLD, SIG_HIGH, SIG_LOW,
-    CL_NA_RATIO_THRESHOLD,
-    AG_NORMAL_HIGH, AG_HIGH_THRESHOLD,
+    AG_HIGH_THRESHOLD,
+    CDS_UNMEASURED_MODERATE, CDS_UNMEASURED_MARKED, CDS_LACTATE_MARKED, CDS_LACTATE_VERY_HIGH,
+    CDS_CHLORIDE_MARKED, CDS_K_LOW, CDS_K_HIGH, CDS_NA_LOW, CDS_SEVERE_ALKALEMIA_PH, CDS_AG_LOW, K_SEVERE_LOW,
     CLINICAL_SIGNIFICANCE_THRESHOLD,
     HH_CONSTANT, HH_SOLUBILITY,
     BE_COEFFICIENT, BE_HCO3_NORMAL, BE_PH_COEFFICIENT, BE_PH_NORMAL,
     ALBUMIN_PH_COEFFICIENT, ALBUMIN_CONSTANT,
     PO4_PH_COEFFICIENT, PO4_CONSTANT,
-    WINTERS_HCO3_COEFFICIENT, WINTERS_CONSTANT, WINTERS_TOLERANCE,
-    ALKALOSIS_PCO2_COEFFICIENT, ALKALOSIS_PCO2_CONSTANT, ALKALOSIS_TOLERANCE,
+    WINTERS_HCO3_COEFFICIENT, WINTERS_CONSTANT, WINTERS_TOLERANCE, WINTERS_SINIR,
+    ALKALOSIS_PCO2_COEFFICIENT, ALKALOSIS_HCO3_REFERENCE, ALKALOSIS_PCO2_REFERENCE, ALKALOSIS_TOLERANCE,
+    ALKALOSIS_SINIR,
     RESP_ACIDOSIS_ACUTE_COEFFICIENT, RESP_ACIDOSIS_CHRONIC_COEFFICIENT,
     RESP_ALKALOSIS_ACUTE_COEFFICIENT, RESP_ALKALOSIS_CHRONIC_COEFFICIENT,
     COMPENSATION_TOLERANCE,
@@ -36,7 +38,7 @@ from constants import (
     CDS_NOTES, CLASSIC_COMPARISON,
     EXTREME_THRESHOLDS
 )
-from validation import validate_input_dict, validate_csv_row
+from validation import validate_input_dict, validate_csv_row, analyze_na_cl_swap_suspicion, potasyum_uyarisi
 from logger import (
     log_calculation_warning, 
     log_analysis_error, 
@@ -176,17 +178,18 @@ class ClassicComparison:
 @dataclass 
 class CDSNote:
     """Klinik karar destek notu"""
-    category: str  # A, B, C
-    condition: str
-    note: str
-    mechanisms: List[str] = field(default_factory=list)
-    references: List[str] = field(default_factory=list)
+    category: str   # notun kimliği: "laktat", "olculmemis_anyon", ...
+    condition: str  # ekrandaki etiket: "Laktat", "Ölçülmemiş anyon", ...
+    note: str       # ana cümle
+    lines: List[str] = field(default_factory=list)  # nedenler, tetkikler ve uyarılar; her biri ayrı satır
 
 
 class CompensationStatus(str, Enum):
     APPROPRIATE = "appropriate"
     ADDED_RESP_ALKALOSIS = "added_resp_alkalosis"
     ADDED_RESP_ACIDOSIS = "added_resp_acidosis"
+    ADDED_RESP_ALKALOSIS_BORDERLINE = "added_resp_alkalosis_borderline"
+    ADDED_RESP_ACIDOSIS_BORDERLINE = "added_resp_acidosis_borderline"
     PRIMARY_RESP_ACIDOSIS_ACUTE = "primary_resp_acidosis_acute"
     PRIMARY_RESP_ACIDOSIS_SUBACUTE = "primary_resp_acidosis_subacute"
     PRIMARY_RESP_ACIDOSIS_CHRONIC = "primary_resp_acidosis_chronic"
@@ -202,12 +205,14 @@ COMPENSATION_STATUS_TEXT_TR = {
     CompensationStatus.APPROPRIATE: "Uygun respiratuvar kompanzasyon",
     CompensationStatus.ADDED_RESP_ALKALOSIS: "Ek respiratuvar alkaloz",
     CompensationStatus.ADDED_RESP_ACIDOSIS: "Ek respiratuvar asidoz",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Akut respiratuvar asidoz",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Subakut respiratuvar asidoz",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Kronik respiratuvar asidoz",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Akut respiratuvar alkaloz",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Subakut respiratuvar alkaloz",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Kronik respiratuvar alkaloz",
+    CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE: "Sınırda: ek respiratuvar alkaloz bileşeni olabilir",
+    CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE: "Sınırda: ek respiratuvar asidoz bileşeni olabilir",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Akut respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Subakut respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Kronik respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Akut respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Subakut respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Kronik respiratuvar alkaloz ile uyumlu",
     CompensationStatus.NONE: "Belirgin primer bozukluk yok",
 }
 
@@ -260,6 +265,8 @@ class StewartOutput:
     
     # YENİ: Headline (refactored)
     headline: Optional[Headline] = None
+    # Katkı satırlarının rozetleri (_mekanizma_rozetleri); başlık normal ya da "kontrol edin" iken boş
+    mechanism_badges: Dict[str, str] = field(default_factory=dict)
     
     # YENİ: Klasik karşılaştırma
     classic_comparison: Optional[ClassicComparison] = None
@@ -309,7 +316,11 @@ def validate_input(inp: StewartInput) -> ValidationResult:
         errors.append(VALIDATION_MESSAGES["albumin_gl_out_of_range"])
     if inp.po4 is not None and not (PO4_MIN <= inp.po4 <= PO4_MAX):
         errors.append(VALIDATION_MESSAGES["po4_out_of_range"])
-    
+    # BD işaretliyken negatif değer çift işaret giriş hatasıdır (Faruk'un kararı); pH–BE işaret
+    # çelişkisi ise yalnız uyarıdır ve burada denetlenmez
+    if inp.is_be_base_deficit and inp.be is not None and inp.be < 0:
+        errors.append(VALIDATION_MESSAGES["bd_negative"])
+
     return ValidationResult(is_valid=len(errors) == 0, errors=errors, warnings=warnings)
 
 
@@ -322,15 +333,13 @@ def calculate_hco3(ph: float, pco2: float) -> float:
 
 def calculate_be(ph: float, hco3: float) -> float:
     """
-    Siggaard-Andersen denklemi ile Base Excess hesaplama.
+    Standard base excess (SBE; ekstrasellüler sıvı BE'si) hesaplama.
 
-    Formül: BE = 0.9287 × (HCO3 - 24.4 + 14.83 × (pH - 7.4))
+    Formül: SBE = 0.9287 × (HCO3 - 24.4 + 14.83 × (pH - 7.4))
 
-    Bu formül, Van Slyke yaklaşımına göre klinik pratikte daha yaygın
-    kullanılır ve referans laboratuvar cihazlarında standart olarak
-    uygulanmaktadır.
+    Kan gazı cihazının verdiği BE türü (BE-B / BE-ecf) cihaza göre değişebilir.
 
-    Referans: Siggaard-Andersen equation (klinik standart)
+    Referans: Kellum JA. Crit Care 2005 (PMID 16277739), Eqn 4 "standard base excess"
 
     Test: pH=7.40, HCO3=24 → BE≈0
     """
@@ -406,30 +415,53 @@ def calculate_sig(sid_apparent: float, sid_effective: float) -> float:
     return round(sid_apparent - sid_effective, 1)
 
 
-def assess_sig_reliability(lactate: Optional[float], ca: Optional[float], 
-                          mg: Optional[float], albumin_gl: Optional[float]) -> Tuple[str, List[str]]:
-    warnings = []
-    if lactate is None:
-        warnings.append(VALIDATION_MESSAGES["sig_no_lactate"])
-        return "underestimated", warnings
-    if albumin_gl is None:
-        return "unreliable", [VALIDATION_MESSAGES["sig_unreliable"]]
-    if ca is None or mg is None:
-        warnings.append(VALIDATION_MESSAGES["sig_approximate"])
-        return "approximate", warnings
-    return "reliable", []
+def assess_sig_reliability(lactate: Optional[float], ca: Optional[float],
+                          mg: Optional[float], albumin_gl: Optional[float],
+                          k: Optional[float], po4: Optional[float]) -> Tuple[str, List[str], List[str]]:
+    """
+    SIG'in güvenilirliği: SIDa (K, Ca, Mg, laktat) ve SIDe (albümin, fosfat) bileşenlerinin hepsi girildi mi.
+
+    Eksik bileşenin SIG'i kaydırdığı yön (Kellum JA. Crit Care 2005, Eqn 8):
+    - laktat girilmezse SIDa'dan çıkarılmaz → SIG laktat kadar yüksek çıkar
+    - albümin ya da fosfat girilmezse SIDe eksik kalır → SIG yüksek çıkar
+    - K, Ca ya da Mg girilmezse SIDa eksik kalır → SIG düşük çıkar
+
+    Döner: (durum, uyarılar, yön işaretleri). durum: "reliable" | "approximate" | "unreliable" (albümin yok).
+    """
+    yuksek = [ad for ad, deger in (("laktat", lactate), ("albümin", albumin_gl), ("fosfat", po4)) if deger is None]
+    dusuk = [ad for ad, deger in (("K⁺", k), ("Ca²⁺", ca), ("Mg²⁺", mg)) if deger is None]
+    if not yuksek and not dusuk:
+        return "reliable", [], []
+
+    parcalar = []
+    isaretler = []
+    if yuksek:
+        parcalar.append(f"{_ve_ile_birlestir(yuksek)} girilmediği için SIG olduğundan yüksek çıkabilir")
+        isaretler.append("SIG_MAY_BE_HIGH")
+    if dusuk:
+        parcalar.append(f"{_ve_ile_birlestir(dusuk)} girilmediği için SIG olduğundan düşük çıkabilir")
+        isaretler.append("SIG_MAY_BE_LOW")
+    mesaj = "SIG kategorik olarak yorumlanmadı: " + "; ".join(parcalar) + "."
+    durum = "unreliable" if albumin_gl is None else "approximate"
+    return durum, [mesaj], isaretler
 
 
-def interpret_sig_categorical(sig: Optional[float]) -> str:
-    """SIG kategorik yorum"""
+def interpret_sig_categorical(sig: Optional[float], kalan: float) -> str:
+    """
+    SIG kategorik yorum (yalnız tam panel ve metabolik asidoz bağlamında çağrılmalı).
+
+    SIG'in normali laboratuvara göre değiştiği için cümle, notlarla aynı kademeye bağlıdır:
+    kalan = albümine göre düzeltilmiş anyon açığı − laktat.
+    """
     if sig is None:
         return "Hesaplanamadı"
-    if sig > SIG_HIGH:
-        return "Ölçülmemiş anyonlar mevcut (unmeasured anions likely)"
-    elif sig < SIG_LOW:
-        return "Ölçülmemiş katyonlar / artefakt (nadir)"
-    else:
-        return "Normal / klinik olarak önemsiz"
+    if sig < SIG_LOW:
+        return "SIG negatif (nadir); laboratuvar ve hesap farkından kaynaklanabilir"
+    if kalan >= CDS_UNMEASURED_MARKED:
+        return "Belirgin ölçülmemiş anyon"
+    if kalan >= CDS_UNMEASURED_MODERATE:
+        return "Olası ek ölçülmemiş anyon"
+    return "Belirgin ölçülmemiş anyon yok"
 
 
 # === BİLEŞEN ETKİLERİ ===
@@ -501,17 +533,11 @@ def calculate_corrected_anion_gap(ag: float, albumin_gdl: float) -> float:
 
 
 def classify_anion_gap(value: float) -> str:
-    """AG üç kademeli sınıflama (citable eşikler).
+    """AG tek eşikli sınıflama: ≥ AG_HIGH_THRESHOLD "high", altı "not_high".
 
-    ≤AG_NORMAL_HIGH: normal | <AG_HIGH_THRESHOLD: borderline | ≥: high
-    Ref: Sadjadi 2013 (PMID 23776389); Singapore Med J 2026 (PMID 38478728)
+    Ref: Singapore Med J 2026 (PMID 38478728)
     """
-    if value <= AG_NORMAL_HIGH:
-        return "normal"
-    elif value < AG_HIGH_THRESHOLD:
-        return "borderline"
-    else:
-        return "high"
+    return "high" if value >= AG_HIGH_THRESHOLD else "not_high"
 
 
 # === KOMPANZASYON ===
@@ -521,7 +547,8 @@ def calculate_expected_pco2_metabolic_acidosis(hco3: float) -> float:
 
 
 def calculate_expected_pco2_metabolic_alkalosis(hco3: float) -> float:
-    return round(ALKALOSIS_PCO2_COEFFICIENT * hco3 + ALKALOSIS_PCO2_CONSTANT, 0)
+    """Beklenen pCO2 = 0.7 × (HCO3 − 24) + 40 (Sithole 2022)."""
+    return round(ALKALOSIS_PCO2_COEFFICIENT * (hco3 - ALKALOSIS_HCO3_REFERENCE) + ALKALOSIS_PCO2_REFERENCE, 0)
 
 
 def calculate_expected_hco3_respiratory_acidosis(pco2: float, is_chronic: bool = False) -> float:
@@ -536,52 +563,157 @@ def calculate_expected_hco3_respiratory_alkalosis(pco2: float, is_chronic: bool 
     return round(HCO3_NORMAL - coef * delta_pco2, 1)
 
 
-def assess_compensation(ph: float, pco2: float, hco3: float, be: float) -> Tuple[Optional[float], Optional[float], CompensationStatus, str, Optional[float]]:
+_RESP_ASIDOZ_PRIMER = (
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE,
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE,
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC,
+)
+_RESP_ALKALOZ_PRIMER = (
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE,
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE,
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC,
+)
+
+_Kompanzasyon = Tuple[Optional[float], Optional[float], CompensationStatus, str, Optional[float]]
+
+
+def _metabolik_asidoz_kompanzasyonu(pco2: float, hco3: float) -> _Kompanzasyon:
+    expected_pco2 = calculate_expected_pco2_metabolic_acidosis(hco3)
+    diff = pco2 - expected_pco2
+    beklenen = f"; beklenen {expected_pco2:.0f} ± {WINTERS_TOLERANCE}"
+    if pco2 > PCO2_NORMAL_HIGH:
+        # Metabolik asidozun kompanzasyonu pCO2'yi düşürür; normalin üstündeki pCO2 kompanzasyon olamaz
+        return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, "Metabolik asidozda pCO2 normalin üstünde; ek respiratuvar asidoz ile uyumlu" + beklenen, round(diff, 1)
+    if abs(diff) <= WINTERS_TOLERANCE:
+        return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± {WINTERS_TOLERANCE}", round(diff, 1)
+    if abs(diff) <= WINTERS_SINIR:
+        if diff < 0:
+            return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE, f"pCO2 beklenenden {abs(diff):.0f} düşük (sınırda)" + beklenen, round(diff, 1)
+        return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE, f"pCO2 beklenenden {diff:.0f} yüksek (sınırda)" + beklenen, round(diff, 1)
+    if diff < 0:
+        return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, f"pCO2 beklenenden {abs(diff):.0f} düşük" + beklenen, round(diff, 1)
+    return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, f"pCO2 beklenenden {diff:.0f} yüksek" + beklenen, round(diff, 1)
+
+
+def _metabolik_alkaloz_kompanzasyonu(pco2: float, hco3: float) -> _Kompanzasyon:
+    expected_pco2 = calculate_expected_pco2_metabolic_alkalosis(hco3)
+    diff = pco2 - expected_pco2
+    beklenen = f"; beklenen {expected_pco2:.0f} ± {ALKALOSIS_TOLERANCE}"
+    if pco2 < PCO2_NORMAL_LOW:
+        # Metabolik alkalozun kompanzasyonu pCO2'yi yükseltir; normalin altındaki pCO2 kompanzasyon olamaz
+        return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, "Metabolik alkalozda pCO2 normalin altında; ek respiratuvar alkaloz ile uyumlu" + beklenen, round(diff, 1)
+    if abs(diff) <= ALKALOSIS_TOLERANCE:
+        return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± {ALKALOSIS_TOLERANCE}", round(diff, 1)
+    if abs(diff) <= ALKALOSIS_SINIR:
+        if diff < 0:
+            return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE, f"pCO2 beklenenden {abs(diff):.0f} düşük (sınırda)" + beklenen, round(diff, 1)
+        return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE, f"pCO2 beklenenden {diff:.0f} yüksek (sınırda)" + beklenen, round(diff, 1)
+    if diff < 0:
+        return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, f"pCO2 beklenenden {abs(diff):.0f} düşük" + beklenen, round(diff, 1)
+    return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, f"pCO2 beklenenden {diff:.0f} yüksek" + beklenen, round(diff, 1)
+
+
+def _respiratuvar_asidoz_kompanzasyonu(pco2: float, hco3: float) -> _Kompanzasyon:
+    exp_acute = calculate_expected_hco3_respiratory_acidosis(pco2, False)
+    exp_chronic = calculate_expected_hco3_respiratory_acidosis(pco2, True)
+    if hco3 <= exp_acute + COMPENSATION_TOLERANCE:
+        return None, exp_acute, CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE, f"Beklenen HCO3- (akut): {exp_acute:.1f}", round(hco3 - exp_acute, 1)
+    elif hco3 >= exp_chronic - COMPENSATION_TOLERANCE:
+        detay = f"Beklenen HCO3- (kronik): {exp_chronic:.1f}"
+        if hco3 > exp_chronic + COMPENSATION_TOLERANCE:
+            detay += "; HCO3- beklenen kronik kompanzasyonu aşıyor, eşlik eden metabolik alkaloz olabilir"
+        return None, exp_chronic, CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC, detay, round(hco3 - exp_chronic, 1)
+    return None, exp_acute, CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE, f"HCO3- akut ve kronik arasında", None
+
+
+def _respiratuvar_alkaloz_kompanzasyonu(pco2: float, hco3: float) -> _Kompanzasyon:
+    exp_acute = calculate_expected_hco3_respiratory_alkalosis(pco2, False)
+    exp_chronic = calculate_expected_hco3_respiratory_alkalosis(pco2, True)
+    if hco3 >= exp_acute - COMPENSATION_TOLERANCE:
+        return None, exp_acute, CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE, f"Beklenen HCO3- (akut): {exp_acute:.1f}", round(hco3 - exp_acute, 1)
+    elif hco3 <= exp_chronic + COMPENSATION_TOLERANCE:
+        detay = f"Beklenen HCO3- (kronik): {exp_chronic:.1f}"
+        if hco3 < exp_chronic - COMPENSATION_TOLERANCE:
+            detay += "; HCO3- beklenen kronik kompanzasyonun altında, eşlik eden metabolik asidoz olabilir"
+        return None, exp_chronic, CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC, detay, round(hco3 - exp_chronic, 1)
+    return None, exp_acute, CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE, f"HCO3- akut ve kronik arasında", None
+
+
+def _iki_yorum_notu(sonuc: _Kompanzasyon, diger: str) -> _Kompanzasyon:
+    """pH tam 7.40 iken primer bozukluk ayırt edilemez; ikinci yorum ayrıntıya eklenir."""
+    exp_pco2, exp_hco3, kod, detay, fark = sonuc
+    return exp_pco2, exp_hco3, kod, f"{detay}; pH 7.40: {diger} ile de uyumlu", fark
+
+
+def _kompanzasyonu_asiyor(kod: CompensationStatus, fark: Optional[float]) -> bool:
+    """Kronik respiratuvar bozuklukta HCO3- beklenen kompanzasyonun ötesinde mi (eşlik eden metabolik bozukluk)."""
+    if fark is None:
+        return False
+    if kod == CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC:
+        return fark > COMPENSATION_TOLERANCE
+    if kod == CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC:
+        return fark < -COMPENSATION_TOLERANCE
+    return False
+
+
+def assess_compensation(ph: float, pco2: float, hco3: float, be: float) -> _Kompanzasyon:
+    """
+    Primer bozukluk ve kompanzasyon değerlendirmesi — "primer bozukluk ne?" sorusunun tek kaynağı.
+
+    - Asidemi: metabolik asidoz (BE < −2) varsa o primerdir (Winter); yoksa pCO2 yüksekse primer respiratuvar asidoz.
+    - Alkalemi: simetrik.
+    - pH normal aralıkta ve pCO2 ile BE aynı yönde anormal (kompanse tablo): primer bozukluk pH'ın 7.40'a göre
+      tarafından seçilir; pH tam 7.40 ise ikinci yorum ayrıntıya yazılır.
+    """
     is_acidemia = ph < PH_NORMAL_LOW
     is_alkalemia = ph > PH_NORMAL_HIGH
     is_pco2_high = pco2 > PCO2_NORMAL_HIGH
     is_pco2_low = pco2 < PCO2_NORMAL_LOW
     is_met_acidosis = be < -CLINICAL_SIGNIFICANCE_THRESHOLD
     is_met_alkalosis = be > CLINICAL_SIGNIFICANCE_THRESHOLD
-    
-    if is_met_acidosis and (is_acidemia or ph <= PH_NORMAL_HIGH):
-        expected_pco2 = calculate_expected_pco2_metabolic_acidosis(hco3)
-        diff = pco2 - expected_pco2
-        if abs(diff) <= WINTERS_TOLERANCE:
-            return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± 2", round(diff, 1)
-        elif diff < -WINTERS_TOLERANCE:
-            return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, f"pCO2 beklenenden {abs(diff):.0f} düşük", round(diff, 1)
-        else:
-            return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, f"pCO2 beklenenden {diff:.0f} yüksek", round(diff, 1)
-    
-    if is_met_alkalosis and (is_alkalemia or ph >= PH_NORMAL_LOW):
-        expected_pco2 = calculate_expected_pco2_metabolic_alkalosis(hco3)
-        diff = pco2 - expected_pco2
-        if abs(diff) <= ALKALOSIS_TOLERANCE:
-            return expected_pco2, None, CompensationStatus.APPROPRIATE, f"Beklenen pCO2: {expected_pco2:.0f} ± 2", round(diff, 1)
-        elif diff < -ALKALOSIS_TOLERANCE:
-            return expected_pco2, None, CompensationStatus.ADDED_RESP_ALKALOSIS, f"pCO2 beklenenden düşük", round(diff, 1)
-        else:
-            return expected_pco2, None, CompensationStatus.ADDED_RESP_ACIDOSIS, f"pCO2 beklenenden yüksek", round(diff, 1)
-    
-    if is_pco2_high and is_acidemia:
-        exp_acute = calculate_expected_hco3_respiratory_acidosis(pco2, False)
-        exp_chronic = calculate_expected_hco3_respiratory_acidosis(pco2, True)
-        if hco3 <= exp_acute + COMPENSATION_TOLERANCE:
-            return None, exp_acute, CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE, f"Beklenen HCO3- (akut): {exp_acute:.1f}", round(hco3 - exp_acute, 1)
-        elif hco3 >= exp_chronic - COMPENSATION_TOLERANCE:
-            return None, exp_chronic, CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC, f"Beklenen HCO3- (kronik): {exp_chronic:.1f}", round(hco3 - exp_chronic, 1)
-        return None, exp_acute, CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE, f"HCO3- akut ve kronik arasında", None
-    
-    if is_pco2_low and is_alkalemia:
-        exp_acute = calculate_expected_hco3_respiratory_alkalosis(pco2, False)
-        exp_chronic = calculate_expected_hco3_respiratory_alkalosis(pco2, True)
-        if hco3 >= exp_acute - COMPENSATION_TOLERANCE:
-            return None, exp_acute, CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE, f"Beklenen HCO3- (akut): {exp_acute:.1f}", round(hco3 - exp_acute, 1)
-        elif hco3 <= exp_chronic + COMPENSATION_TOLERANCE:
-            return None, exp_chronic, CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC, f"Beklenen HCO3- (kronik): {exp_chronic:.1f}", round(hco3 - exp_chronic, 1)
-        return None, exp_acute, CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE, f"HCO3- akut ve kronik arasında", None
-    
+
+    if is_acidemia:
+        if is_met_acidosis:
+            return _metabolik_asidoz_kompanzasyonu(pco2, hco3)
+        if is_pco2_high:
+            return _respiratuvar_asidoz_kompanzasyonu(pco2, hco3)
+        return None, None, CompensationStatus.NONE, "", None
+
+    if is_alkalemia:
+        if is_met_alkalosis:
+            return _metabolik_alkaloz_kompanzasyonu(pco2, hco3)
+        if is_pco2_low:
+            return _respiratuvar_alkaloz_kompanzasyonu(pco2, hco3)
+        return None, None, CompensationStatus.NONE, "", None
+
+    # pH normal aralıkta
+    if is_pco2_high and is_met_alkalosis:
+        if ph < PH_PRIMER_AYRIM:
+            return _respiratuvar_asidoz_kompanzasyonu(pco2, hco3)
+        if ph == PH_PRIMER_AYRIM:
+            return _iki_yorum_notu(_respiratuvar_asidoz_kompanzasyonu(pco2, hco3),
+                                   "metabolik alkaloz + respiratuvar asidoz")
+        return _metabolik_alkaloz_kompanzasyonu(pco2, hco3)
+
+    if is_pco2_low and is_met_acidosis:
+        if ph > PH_PRIMER_AYRIM:
+            return _respiratuvar_alkaloz_kompanzasyonu(pco2, hco3)
+        if ph == PH_PRIMER_AYRIM:
+            return _iki_yorum_notu(_respiratuvar_alkaloz_kompanzasyonu(pco2, hco3),
+                                   "metabolik asidoz + respiratuvar alkaloz")
+        return _metabolik_asidoz_kompanzasyonu(pco2, hco3)
+
+    if is_met_acidosis:
+        return _metabolik_asidoz_kompanzasyonu(pco2, hco3)
+    if is_met_alkalosis:
+        return _metabolik_alkaloz_kompanzasyonu(pco2, hco3)
+
+    # pH ve BE normal, pCO2 anormal: primer respiratuvar süreç (kapanış B2, Faruk'un kararı)
+    if is_pco2_high:
+        return _respiratuvar_asidoz_kompanzasyonu(pco2, hco3)
+    if is_pco2_low:
+        return _respiratuvar_alkaloz_kompanzasyonu(pco2, hco3)
+
     return None, None, CompensationStatus.NONE, "", None
 
 
@@ -611,20 +743,25 @@ def interpret_albumin_effect(alb_effect: float) -> Tuple[str, str]:
     return "Normal", "normal"
 
 
-def interpret_lactate(lactate: float) -> Tuple[str, str]:
-    if lactate > LACTATE_THRESHOLD: return "Laktik asidoz", "warning"
-    return "Normal", "normal"
+def laktat_dili(be: float) -> str:
+    """Laktat katkısının metni (Faruk'un kuralı): laktat yüksekliği tek başına 'laktik asidoz' değildir.
+
+    BE < −2 → laktat aracılı asidoz ile uyumlu; değilse hiperlaktatemi (asidoz yönlü katkı).
+    """
+    if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+        return "Laktat aracılı asidoz ile uyumlu"
+    return "Hiperlaktatemi (asidoz yönlü katkı)"
 
 
-def interpret_sig(sig: float) -> Tuple[str, str]:
-    if sig > SIG_THRESHOLD: return "Ölçülmemiş anyonlar (HAGMA)", "warning"
-    elif sig < -SIG_THRESHOLD: return "Ölçülmemiş katyonlar", "info"
+def interpret_sig(sig: float, kalan: float) -> Tuple[str, str]:
+    if sig < SIG_LOW: return interpret_sig_categorical(sig, kalan), "info"
+    if kalan >= CDS_UNMEASURED_MODERATE: return interpret_sig_categorical(sig, kalan), "warning"
     return "Normal", "normal"
 
 
 def interpret_residual(residual: float) -> Tuple[str, str]:
-    if residual < -CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan asidoz", "warning"
-    elif residual > CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan alkaloz", "info"
+    if residual < -CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan kalan (asidoz yönlü)", "warning"
+    elif residual > CLINICAL_SIGNIFICANCE_THRESHOLD: return "Açıklanamayan kalan (alkaloz yönlü)", "info"
     return "Normal", "normal"
 
 
@@ -651,7 +788,7 @@ def generate_contribution_breakdown(
     
     # Laktat etkisi
     if lactate_effect is not None and lactate_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
-        acidosis_contributors.append(("Laktat etkisi", lactate_effect, "Laktik asidoz"))
+        acidosis_contributors.append(("Laktat etkisi", lactate_effect, laktat_dili(be)))
     
     # Albümin etkisi
     if albumin_effect is not None:
@@ -662,10 +799,22 @@ def generate_contribution_breakdown(
     
     # Residual/SIG etkisi
     if residual_effect is not None:
+        # Kalan bir model artığıdır (BE − bilinen bileşenler); fizyolojik bulgu gibi adlandırılmaz (K24).
+        # Girilmeyen laktat/albümin kalanın içinde kalır; ölçülmemiş iyon yorumu yalnız tam veride ve
+        # asidoz bağlamında (BE < −2) yapılır (analyze_mechanisms ile aynı kural).
+        girilmeyen = [ad for ad, etki in (("laktat", lactate_effect), ("albümin", albumin_effect)) if etki is None]
+        if girilmeyen:
+            kalan_aciklama = f"Girilmeyen {' ve '.join(girilmeyen)} etkisini de içerir"
+        elif residual_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD and be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+            kalan_aciklama = "Ölçülmemiş anyon birikimi ile uyumlu olabilir"
+        elif residual_effect > CLINICAL_SIGNIFICANCE_THRESHOLD and be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+            kalan_aciklama = "Laboratuvar ve hesap farkından kaynaklanabilir"
+        else:
+            kalan_aciklama = "Model artığı (bilinen bileşenlerin açıklamadığı pay)"
         if residual_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
-            acidosis_contributors.append(("Ölçülmemiş anyonlar", residual_effect, "SIG/Residual pozitif"))
+            acidosis_contributors.append(("Kalan etki", residual_effect, kalan_aciklama))
         elif residual_effect > CLINICAL_SIGNIFICANCE_THRESHOLD:
-            alkalosis_contributors.append(("Ölçülmemiş katyonlar", residual_effect, "SIG/Residual negatif"))
+            alkalosis_contributors.append(("Kalan etki", residual_effect, kalan_aciklama))
     
     # Respiratuvar etki
     respiratory_effect_val = calculate_respiratory_effect(pco2)
@@ -687,7 +836,7 @@ def generate_contribution_breakdown(
     
     # Özet
     if len(acidosis_contributors) > 0 and len(alkalosis_contributors) > 0:
-        summary = "Karşıt etkiler mevcut - bileşenler birbirini kısmen dengeliyor"
+        summary = "Karşıt yönlü etkiler - bileşenler birbirini kısmen dengeliyor"
     elif len(acidosis_contributors) > 0:
         summary = f"{len(acidosis_contributors)} asidoz yönlü etki tespit edildi"
     elif len(alkalosis_contributors) > 0:
@@ -796,11 +945,19 @@ def determine_metabolic_dominance(contributions: Dict[str, Any], flags: List[str
             dominant = mc
         elif mc.level == "significant":
             significant.append(mc)
-        elif mc.level == "contributing":
+        elif mc.level in ("contributing", "minimal"):
+            # Buraya gelen her bileşen |etki| ≥ 2 mEq/L; BE büyükken yüzdesi küçük kalsa da anlamlıdır
+            # ve gösterilir (Adım 8b, karar 4d)
             contributing.append(mc)
 
     if dominant is None and mechanism_contributions:
         dominant = mechanism_contributions[0]
+
+    if be < -CLINICAL_SIGNIFICANCE_THRESHOLD and dominant and dominant.direction == "alkalosis":
+        # Baz açığı varken başlık alkaloz yönünde bir etkiyi söylemez (Faruk, 2026-12-27)
+        dominant = next((m for m in mechanism_contributions if m.direction == "acidosis"), None)
+        significant = [m for m in significant if m is not dominant]
+        contributing = [m for m in contributing if m is not dominant]
 
     pattern_flags: List[str] = []
     if dominant:
@@ -848,23 +1005,25 @@ _RESP_STATUS_MAP = {
     CompensationStatus.APPROPRIATE: "Uygun solunumsal kompanzasyon",
     CompensationStatus.ADDED_RESP_ACIDOSIS: "Eklenmiş respiratuvar asidoz bileşeni",
     CompensationStatus.ADDED_RESP_ALKALOSIS: "Eklenmiş respiratuvar alkaloz bileşeni",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz mevcut",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz mevcut",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz mevcut",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz mevcut",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz mevcut",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz mevcut",
+    CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE: "Kompanzasyon sınırında; ek respiratuvar alkaloz bileşeni olabilir",
+    CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE: "Kompanzasyon sınırında; ek respiratuvar asidoz bileşeni olabilir",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz ile uyumlu",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz ile uyumlu",
     CompensationStatus.NONE: "Solunumsal bileşen normal",
 }
 
 # Primer respiratuvar bozukluk manşet başlıkları
 _PRIMARY_RESP_HEADLINE = {
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz (akut)",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz (subakut)",
-    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz (kronik)",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz (akut)",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz (subakut)",
-    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz (kronik)",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE: "Primer respiratuvar asidoz ile uyumlu (akut)",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE: "Primer respiratuvar asidoz ile uyumlu (subakut)",
+    CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC: "Primer respiratuvar asidoz ile uyumlu (kronik)",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE: "Primer respiratuvar alkaloz ile uyumlu (akut)",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz ile uyumlu (subakut)",
+    CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz ile uyumlu (kronik)",
 }
 
 
@@ -884,10 +1043,8 @@ def analyze_mechanisms(
     Contribution-based mechanism analysis.
     Determines dominant mechanism based on absolute mEq/L contribution, not presence.
 
-    KRİTİK: SIG SADECE şu koşullarda yorumlanır:
-    - BE ≤ -3 VEYA AG (albümine düzeltilmiş) ↑
-    - Laktat normal veya açıklayıcı değil
-    - Primer bozukluk metabolik asidoz
+    KRİTİK: Ölçülmemiş bileşen (kalan) yalnız metabolik asidoz bağlamında (BE < −2) yorumlanır.
+    Laktat yüksek olsa da gösterilir; laktat ve kalan büyüklük sırasıyla listelenir.
     """
 
     mechanisms: List[Dict[str, Any]] = []
@@ -898,17 +1055,17 @@ def analyze_mechanisms(
         mechanisms.append({
             "identifier": "sid",
             "name": "SID etkisi",
-            "description": f"Güçlü iyon (SID) aracılı metabolik {'asidoz' if direction == 'acidosis' else 'alkaloz'}",
+            "description": "Hiperkloremik metabolik asidoz" if direction == "acidosis" else "Hipokloremik metabolik alkaloz",
             "effect": sid_effect,
             "direction": direction,
         })
 
     # Laktat etkisi
-    if lactate_effect is not None and abs(lactate_effect) > 0.5:
+    if lactate_effect is not None and -lactate_effect > LACTATE_THRESHOLD:
         mechanisms.append({
             "identifier": "lactate",
             "name": "Laktat aracılı etki",
-            "description": "Laktat aracılı metabolik asidoz mekanizması",
+            "description": laktat_dili(be),
             "effect": lactate_effect,
             "direction": "acidosis",
         })
@@ -925,24 +1082,27 @@ def analyze_mechanisms(
         })
 
     # ÖLÇÜLMEMİŞ ANYON/KATYON - KOŞULLU YORUMLAMA
-    # SIG yorumlaması için kritik kontroller:
+    # Kalan (BE − Na-Cl − albümin − laktat) laktattan zaten arındırılmıştır; laktatın yüksek olması
+    # kalanı "açıklanmış" yapmaz. Yorum yalnız metabolik asidoz bağlamında (BE < −2) yapılır.
     should_interpret_sig = False
     if residual_effect is not None and abs(residual_effect) > CLINICAL_SIGNIFICANCE_THRESHOLD:
-        # Koşul 1: BE ≤ -3 (metabolik asidoz mevcut)
-        # Koşul 2: Laktat normal veya yüksek değilse
-        # Koşul 3: Primer bozukluk metabolik asidoz (be < -2 ile proxy)
-        is_metabolic_acidosis = be <= -3
-        lactate_not_dominant = lactate_effect is None or abs(lactate_effect) < 2.0
-
-        if is_metabolic_acidosis and lactate_not_dominant:
+        if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
             should_interpret_sig = True
 
     if should_interpret_sig:
         direction = "acidosis" if residual_effect < 0 else "alkalosis"
+        # Girilmeyen laktat/albümin kalanın içinde kalır: o durumda "ölçülmemiş iyon" denmez (B1)
+        eksik = [ad for ad, etki in (("laktat", lactate_effect), ("albümin", albumin_effect)) if etki is None]
+        if eksik:
+            aciklama = f"Kalan etki (girilmeyen {' ve '.join(eksik)} etkisini de içerir)"
+        elif direction == "acidosis":
+            aciklama = "Kalan etki (ölçülmemiş anyon birikimi ile uyumlu olabilir)"
+        else:
+            aciklama = "Kalan etki (laboratuvar ve hesap farkından kaynaklanabilir)"
         mechanisms.append({
             "identifier": "unmeasured",
             "name": "Ölçülmemiş bileşen etkisi",
-            "description": f"Ölçülmemiş {'anyon' if direction == 'acidosis' else 'katyon'} aracılı etki",
+            "description": aciklama,
             "effect": residual_effect,
             "direction": direction,
         })
@@ -963,10 +1123,8 @@ def analyze_mechanisms(
             pattern = (
                 "Patern: ölçülmemiş anyon birikimi ile uyumlu (örn. keton birikimi, toksik metabolitler, organik asitler)."
             )
-        elif dominance_result.dominant.identifier == "sid" and dominance_result.dominant.direction == "acidosis":
-            pattern = "Patern: hiperkloremik (dilüsyonel) güçlü iyon aracılı metabolik asidoz."
         elif dominance_result.dominant.identifier == "lactate":
-            pattern = "Patern: laktat aracılı metabolik asidoz (fizyoloji odaklı, tanı dışı bilgilendirme)."
+            pattern = f"Patern: {laktat_dili(be).lower()}; fizyoloji odaklı, tanı dışı bilgilendirme."
 
     if "masking_present" in dominance_result.pattern_flags:
         pattern = f"{pattern} Karşıt yönlü metabolik etkiler birbirini kısmen maskeleyebilir.".strip()
@@ -986,6 +1144,199 @@ def analyze_mechanisms(
     )
 
 
+# SID_full eksik listesindeki iyon adları -> ekranda yazılan biçim
+_IYON_ADI = {"K+": "K⁺", "Ca2+": "Ca²⁺", "Mg2+": "Mg²⁺"}
+
+
+def _ve_ile_birlestir(adlar: List[str]) -> str:
+    """["K⁺", "Ca²⁺", "Mg²⁺"] -> "K⁺, Ca²⁺ ve Mg²⁺"; tek ad olduğu gibi döner."""
+    if len(adlar) <= 1:
+        return "".join(adlar)
+    return f"{', '.join(adlar[:-1])} ve {adlar[-1]}"
+
+
+def _meq_metni(deger: float) -> str:
+    """Başlıkta etki büyüklüğü: işaretli, bir ondalık, tipografik eksi ("−12.2")."""
+    return f"{deger:+.1f}".replace("-", "\u2212")
+
+
+def _maskelenmis_baslik(component_effects: Optional[Dict[str, Optional[float]]]) -> Optional[str]:
+    """
+    BE normalken karşıt yönde anlamlı (≥ 2 mEq/L) ölçülen bileşenler birbirini dengeliyorsa "Normal"
+    yerine yazılan başlık; yoksa None. Etkiler mekanizma listesinde görünür, başlıkta sayılmaz
+    (Faruk, 2026-12-26). Kalan kullanılmaz: BE normalken diğerlerinin tersine kendiliğinden büyür.
+    """
+    if not component_effects:
+        return None
+    etkiler = [component_effects.get(ad) or 0.0 for ad in ("sid", "albumin", "lactate")]
+    if (min(etkiler) <= -CLINICAL_SIGNIFICANCE_THRESHOLD
+            and max(etkiler) >= CLINICAL_SIGNIFICANCE_THRESHOLD):
+        return "Belirgin asit-baz bozukluğu yok"
+    return None
+
+
+# Hafif anyon açığı/laktat artışı başlıklarının başı; altlarında asidoz satırı yazılmaz
+_HAFIF_GIZLI_BASLIK = "pH ve BE normal;"
+
+
+def _anyon_acigi_basligi(
+    ph: float, be: float, hco3: float, ag: float, ag_corrected: Optional[float],
+    lactate: Optional[float], sid_effect: float, comp_code: CompensationStatus,
+) -> Optional[str]:
+    """pH/BE'nin gösteremediği iki durumun başlığı: karma bozukluk ve gizli asidoz; ikisi de yoksa None."""
+    kalan = _kalan_anyon_acigi(ag, ag_corrected, lactate)
+    if _karma_anyon_alkaloz(kalan, sid_effect, comp_code) and comp_code not in _RESP_ALKALOZ_PRIMER:
+        return "Yüksek anyon açıklı metabolik asidoz ve metabolik alkaloz birlikte."
+    if not _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code):
+        return None
+    kullanilan_ag = ag if ag_corrected is None else ag_corrected
+    laktat_yuksek = lactate is not None and lactate > LACTATE_THRESHOLD
+    if kullanilan_ag < CDS_UNMEASURED_MARKED and (lactate or 0.0) <= CDS_LACTATE_MARKED:
+        # Sınırdaki değer sağlıklı kişide de görülür: "maskelenmiş asidoz" denmez (Faruk, 2026-12-27)
+        if classify_anion_gap(kullanilan_ag) != "high":
+            return f"{_HAFIF_GIZLI_BASLIK} laktat hafif yüksek ({lactate:g} mmol/L), tekrarlanmalı."
+        if laktat_yuksek:
+            return (f"{_HAFIF_GIZLI_BASLIK} anyon açığı ({kullanilan_ag:.1f}) ve laktat ({lactate:g} mmol/L) hafif "
+                    "yüksek, klinikle birlikte değerlendirilmeli.")
+        return (f"{_HAFIF_GIZLI_BASLIK} anyon açığı hafif yüksek ({kullanilan_ag:.1f}), klinikle birlikte "
+                "değerlendirilmeli.")
+    if kalan < CDS_UNMEASURED_MODERATE and laktat_yuksek:
+        return f"pH ve BE normal, ancak laktat yüksek ({lactate:g} mmol/L); asidoz maskelenmiş olabilir"
+    return "pH ve BE normal, ancak yüksek anyon açıklı asidoz maskelenmiş olabilir"
+
+
+def _girilen_be_bozuklugu_gizliyor(ph: float, pco2: float, be_girilen: float) -> bool:
+    """
+    Girilen BE, pH ve pCO2'den hesaplanandan BE_MISMATCH_THRESHOLD'dan çok farklı VE metabolik bozukluğu
+    göstermiyor (|BE| ≤ 2 ya da ters işaretli) mi? Örneğin pH 7.10, pCO2 25 iken BE 0 olamaz.
+
+    Fark tek başına yetmez: ağır asidozda doğru okunmuş tam kan BE'si (BE-B) de hesaplanan SBE'den
+    2'den çok sapabilir (Lang & Zander 2002 formülüyle ~4'e kadar); o hastada yorum sürmelidir.
+    """
+    # Elle girilen HCO3 de yanlış olabilir; karşılaştırma yalnız pH ve pCO2 iledir
+    beklenen = calculate_be(ph, calculate_hco3(ph, pco2))
+    if check_be_consistency(be_girilen, beklenen)[0]:
+        return False
+    if PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH and abs(beklenen) <= CLINICAL_SIGNIFICANCE_THRESHOLD:
+        return True  # pH, pCO2 ve hesaplanan BE normal: girilen değer olmayan bir bozukluk gösteriyor
+    return abs(be_girilen) <= CLINICAL_SIGNIFICANCE_THRESHOLD or be_girilen * beklenen < 0
+
+
+def _uyusmayan_girdiler(ph: float, pco2: float, be: Optional[float], hco3: Optional[float]) -> str:
+    """Girilen BE ve HCO3'ten metabolik durumu yanlış gösterenlerin adı ("BE", "HCO₃", "BE ve HCO₃") ya da ""."""
+    adlar = []
+    if be is not None and _girilen_be_bozuklugu_gizliyor(ph, pco2, be):
+        adlar.append("BE")
+    if hco3 is not None and _girilen_be_bozuklugu_gizliyor(ph, pco2, calculate_be(ph, hco3)):
+        adlar.append("HCO₃")
+    return " ve ".join(adlar)
+
+
+def _sinirda_ph_basligi(ph: float) -> Optional[str]:
+    """
+    pCO2 ve BE normal sınırlardayken pH normal dışıysa başlık cümlesi; pH normalse None.
+    pH < 7.35 asidemi, > 7.45 alkalemidir (MSD Manual, Acid-Base Disorders); "Normal" denmez.
+    """
+    if PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH:
+        return None
+    ad = "asidemi" if ph < PH_NORMAL_LOW else "alkalemi"
+    return f"Hafif {ad}; solunumsal ve metabolik bileşenler tek başına sınırı aşmıyor."
+
+
+def _en_buyuk_pay_cumlesi(
+    be: float,
+    component_effects: Dict[str, Optional[float]],
+    ag_yuksek: bool = False,
+) -> Optional[str]:
+    """
+    Baz açığının (fazlasının) en büyük payı açıklanamayan kalan ise başlık cümlesi; değilse None.
+
+    Karşılaştırma yalnızca baz açığıyla aynı yöndeki etkiler arasında yapılır (karşıt yönlü bir etki
+    açığa "pay" değildir). Laktat ya da albümin girilmediyse kalan onların payını da içerir; bu durumda
+    "ölçülmemiş anyon" denmez, eksik değerler söylenir.
+    """
+    if abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD:
+        return None
+    yon = -1 if be < 0 else 1
+    adaylar = {
+        ad: etki for ad, etki in component_effects.items()
+        if etki is not None and etki * yon >= CLINICAL_SIGNIFICANCE_THRESHOLD
+    }
+    if not adaylar or max(adaylar, key=lambda ad: abs(adaylar[ad])) != "residual":
+        return None
+
+    kalan = adaylar["residual"]
+    giris = "Baz açığının" if be < 0 else "Baz fazlasının"
+    cumle = f"{giris} en büyük payı açıklanamayan kalan ({_meq_metni(kalan)} mEq/L)"
+    eksik = [
+        ad for ad, anahtar in (("laktat", "lactate"), ("albümin", "albumin"))
+        if component_effects.get(anahtar) is None
+    ]
+    if eksik:
+        return f"{cumle}; girilmeyen {' ve '.join(eksik)} etkisini de içerir."
+    if kalan > 0:
+        # "Ölçülmemiş katyon" klinikte kullanılan bir terim değil (Faruk, 2026-12-26); kalan _alkaloz_kalan_notu'nda
+        return f"Metabolik alkaloz ile uyumlu (BE {_meq_metni(be)} mEq/L)."
+    if ag_yuksek:
+        return ("Yüksek anyon açıklı metabolik asidoz ile uyumlu; ölçülmemiş anyonlar baskın "
+                f"({_meq_metni(kalan)} mEq/L).")
+    return f"{cumle}; ölçülmemiş anyonlarla uyumlu olabilir."
+
+
+def _alkaloz_kalan_notu(component_effects: Dict[str, Optional[float]]) -> str:
+    """Alkalozda en büyük pay kalan ise başlığın altındaki not; laktat ya da albümin girilmediyse boş."""
+    if component_effects.get("lactate") is None or component_effects.get("albumin") is None:
+        return ""
+    bilinen = [ad for ad, anahtar in (("klor düşüklüğü", "sid"), ("düşük albümin", "albumin"))
+               if round(component_effects.get(anahtar) or 0, 1) > 0]
+    giris = ""
+    if bilinen:
+        metin = " ve ".join(bilinen)
+        giris = f"{metin[0].upper()}{metin[1:]} bunun bir kısmını açıklıyor. "
+    return (f"{giris}Kalan fark ({_meq_metni(component_effects['residual'])} mEq/L) "
+            "laboratuvar ve hesap farkından kaynaklanabilir.")
+
+
+# Bozukluk bildirmeyen başlıklar; altlarında asidoz/alkaloz yorumu da yazılmaz (Faruk, 2026-12-26)
+_NORMAL_BASLIKLAR = ("Normal asit-baz dengesi", "Normal metabolik durum")
+
+
+_IKI_ASIDOZ_BASLIGI = "Respiratuvar asidoz ve metabolik asidoz birlikte."
+
+
+def _na_cl_suphesi(na: float, cl: float) -> bool:
+    """Na ile Cl yer değiştirmiş olabilir mi? Cl ≥ Na beklenmez; takas denetiminin her düzeyi de sayılır."""
+    return cl >= na or analyze_na_cl_swap_suspicion(na, cl).is_suspicious
+
+
+def _mekanizma_rozetleri(be: float, etkiler: Dict[str, Optional[float]],
+                         mekanizmalar: List[MechanismContribution]) -> Dict[str, str]:
+    """
+    Katkı satırlarının rozeti: {"sid" | "albumin" | "lactate" | "residual": "dominant" | "significant"}.
+
+    "dominant" en çok bir tanedir: BE bozukken, bozukluk yönündeki en büyük etki. Kalan pozitifse (hesap
+    farkı) ya da laktat/albümin girilmediği için onların payını içeriyorsa rozet almaz; en büyük pay oysa
+    hiçbir satır "dominant" sayılmaz.
+    """
+    kalan_yorumlanamaz = ((etkiler["residual"] or 0.0) > 0 or etkiler["lactate"] is None
+                          or etkiler["albumin"] is None)
+    duzey = {("residual" if m.identifier == "unmeasured" else m.identifier): m.level for m in mekanizmalar}
+    anlamli = {ad: e for ad, e in etkiler.items()
+               if e is not None and abs(e) > CLINICAL_SIGNIFICANCE_THRESHOLD}
+    rozetler = {}
+    for ad in anlamli:
+        if ad == "residual" and kalan_yorumlanamaz:
+            continue
+        if duzey.get(ad, "significant") in ("dominant", "significant"):
+            rozetler[ad] = "significant"
+    if abs(be) > CLINICAL_SIGNIFICANCE_THRESHOLD:
+        ayni_yon = [ad for ad, e in anlamli.items() if e * be > 0]
+        en_buyuk = max(ayni_yon, key=lambda ad: abs(anlamli[ad]), default=None)
+        if en_buyuk is not None and not (en_buyuk == "residual" and kalan_yorumlanamaz):
+            rozetler[en_buyuk] = "dominant"
+    return rozetler
+
+
 def generate_headline(
     mechanism_analysis: MechanismAnalysis,
     ph: float,
@@ -993,17 +1344,38 @@ def generate_headline(
     be: float,
     dominant_disorder: str = "",
     compensation_status: CompensationStatus = CompensationStatus.NONE,
+    component_effects: Optional[Dict[str, Optional[float]]] = None,
+    kompanzasyonu_asiyor: bool = False,
+    uyusmayan_girdi: str = "",
+    ag_yuksek: bool = False,
+    anyon_acigi_basligi: Optional[str] = None,
+    na_cl_suphesi: bool = False,
+    gaz_suphesi: bool = False,
+    eslik_eden_anyon_asidozu: bool = False,
+    kalan_anyon: float = 0.0,
+    negatif_ag: Optional[float] = None,
 ) -> Headline:
     """
     Generate mechanism-based headline (non-diagnostic).
 
     KRİTİK: Primer respiratuvar bozuklukları düzgün raporla.
-    Uses contribution percentages, not presence-based detection.
+    Mekanizma sırası mEq/L katkısına göredir; başlıkta etkiler yüzde değil mEq/L olarak yazılır.
+
+    component_effects: {"sid", "albumin", "lactate", "residual"} etkileri (mEq/L). Verilirse ve baz
+    açığının en büyük payı açıklanamayan kalan ise başlık bunu söyler (mekanizma listesi artığı dışarıda
+    bıraksa bile).
+    anyon_acigi_basligi: karma ya da gizli bozukluk cümlesi (_anyon_acigi_basligi); varsa metabolik
+    başlığın yerine geçer.
+    uyusmayan_girdi: pH ve pCO2 ile uyuşmayan elle girilmiş değerin adı (_uyusmayan_girdiler).
+    kalan_anyon: laktat çıkarılınca kalan (düzeltilmiş) anyon açığı.
+    negatif_ag: 0'ın altındaki (düzeltilmiş) anyon açığı; değilse None.
     """
 
     dominant_str = ""
     significant_list = []
     contributing_list = []
+    residual_largest = False
+    laktat_baslikta = False
 
     # ÖNCE PRİMER RESPİRATUVAR BOZUKLUKLARı KONTROL ET
     is_acidemia = ph < PH_NORMAL_LOW
@@ -1012,47 +1384,186 @@ def generate_headline(
     is_resp_alkalosis = pco2 < PCO2_NORMAL_LOW
     is_be_normal = abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
 
-    # Primer respiratuvar bozukluk kontrolü — tek kaynak: comp_status
-    if compensation_status in _PRIMARY_RESP_HEADLINE:
-        significant_list = []
-        if mechanism_analysis.dominant_mechanism:
-            significant_list.append(
-                f"Sekonder/kompansatuar: {mechanism_analysis.dominant_mechanism.description}"
-            )
+    # Na ve Cl yer değiştirmiş görünüyorsa hiçbir yorum yazılmaz: önce değerlere bakılmalı (Faruk, 2026-12-26)
+    if na_cl_suphesi:
         return Headline(
-            dominant_mechanism=_PRIMARY_RESP_HEADLINE[compensation_status],
+            dominant_mechanism="Na ve Cl yer değiştirmiş olabilir; değerleri kontrol edin.",
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status=mechanism_analysis.respiratory_status,
+            pattern_note="",
+        )
+
+    # pH ve pCO2 bağdaşmıyorsa solunumsal durum da yazılmaz: ikisi de bu değerlerden çıkar (Faruk, 2026-12-27)
+    if gaz_suphesi:
+        return Headline(
+            dominant_mechanism="pH ve pCO₂ değerlerini kontrol edin.",
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status="",
+            pattern_note="",
+        )
+
+    # pH normalken "primer respiratuvar alkaloz" sonucu girilen BE/HCO3'e dayanır; o değer yanlışsa yazılmaz.
+    # Hiperkapni pCO2'den bellidir, başlığı kalır.
+    ph_normal = not (is_acidemia or is_alkalemia)
+    dayanaksiz_alkaloz = bool(uyusmayan_girdi) and ph_normal and compensation_status in _RESP_ALKALOZ_PRIMER
+
+    # Primer respiratuvar bozukluk kontrolü — tek kaynak: comp_status
+    if compensation_status in _PRIMARY_RESP_HEADLINE and not dayanaksiz_alkaloz:
+        if eslik_eden_anyon_asidozu and compensation_status in _RESP_ALKALOZ_PRIMER:
+            # Yalnız solunumu söyleyen başlık salisilat/sepsis hastasında yanıltır (Faruk, 2026-12-27)
+            return Headline(
+                dominant_mechanism="Respiratuvar alkaloz ve yüksek anyon açıklı metabolik asidoz birlikte.",
+                significant_mechanisms=[],
+                contributing_mechanisms=[],
+                respiratory_status=mechanism_analysis.respiratory_status,
+                pattern_note="",
+            )
+        resp_basligi = _PRIMARY_RESP_HEADLINE[compensation_status]
+        if compensation_status in _RESP_ASIDOZ_PRIMER and not uyusmayan_girdi:
+            # Hiperkapniye anyon açığı da eşlik ediyorsa başlık ikisini de söyler (Faruk, 2026-12-27)
+            if kalan_anyon >= CDS_UNMEASURED_MARKED:
+                return Headline(
+                    dominant_mechanism="Respiratuvar asidoz ve yüksek anyon açıklı metabolik asidoz birlikte.",
+                    significant_mechanisms=[],
+                    contributing_mechanisms=[],
+                    respiratory_status=mechanism_analysis.respiratory_status,
+                    pattern_note="",
+                )
+            if kalan_anyon >= CDS_UNMEASURED_MODERATE:
+                resp_basligi = "Respiratuvar asidoz; yüksek anyon açıklı metabolik asidoz eşlik ediyor olabilir."
+        significant_list = []
+        dm = mechanism_analysis.dominant_mechanism
+        if dm:
+            # Respiratuvar asidozun kompanzasyonu alkaloz yönlü, respiratuvar alkalozunki asidoz yönlüdür.
+            # Aynı yöndeki bir metabolik mekanizma kompanzasyon değil, eşlik eden bir süreçtir.
+            # Kompanzasyon renaldir (HCO3/klorür) ve Na−Cl (SID) etkisinde görünür; laktat, kalan ve
+            # albümin yönü ne olursa olsun kompanzasyon sayılmaz (Faruk'un kararı, Adım 8b).
+            kompanzasyon_yonu = "alkalosis" if compensation_status in _RESP_ASIDOZ_PRIMER else "acidosis"
+            if dm.identifier != "sid" or dm.direction != kompanzasyon_yonu:
+                etiket = "Eşlik eden"
+            elif kompanzasyonu_asiyor:
+                etiket = "Beklenen kompanzasyonu aşan; eşlik eden metabolik bozukluk olabilir"
+            else:
+                etiket = "Sekonder/kompansatuar"
+            significant_list.append(f"{etiket}: {dm.description}")
+        return Headline(
+            dominant_mechanism=resp_basligi,
             significant_mechanisms=significant_list,
             contributing_mechanisms=[],
             respiratory_status=mechanism_analysis.respiratory_status,
             pattern_note="",
         )
 
+    # Girilen BE bozukluğu gizliyorsa ona dayanan hiçbir metabolik cümle yazılmaz (Faruk, 2026-12-26)
+    if uyusmayan_girdi:
+        if not ph_normal:
+            uyari = (f"{'Asidemi' if is_acidemia else 'Alkalemi'}; girilen {uyusmayan_girdi}, pH ve pCO₂ ile "
+                     "uyuşmuyor, değerleri kontrol edin.")
+        else:
+            uyari = f"Girilen {uyusmayan_girdi}, pH ve pCO₂ ile uyuşmuyor; değerleri kontrol edin."
+        return Headline(
+            dominant_mechanism=uyari,
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status=mechanism_analysis.respiratory_status,
+            pattern_note="",
+        )
+
+    # Metabolik asidozda pCO2 düşmeliydi: 45'in üstü ikinci bir bozukluktur (Faruk, 2026-12-27)
+    iki_asidoz = be < -CLINICAL_SIGNIFICANCE_THRESHOLD and is_resp_acidosis
+
+    # Negatif anyon açığında Na/Cl'ye dayanan yorum yazılmaz; hiperkapni bundan etkilenmez, başlıkta kalır
+    if negatif_ag is not None:
+        return Headline(
+            dominant_mechanism=_IKI_ASIDOZ_BASLIGI if iki_asidoz else (
+                f"Anyon açığı negatif ({_meq_metni(negatif_ag)}); Na ve Cl'yi doğrulayın."),
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status=mechanism_analysis.respiratory_status,
+            pattern_note="",
+        )
+
     # METABOLİK BOZUKLUKLARı RAPORLA (respiratuvar primer değilse)
-    if abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD and not (is_resp_acidosis or is_resp_alkalosis):
-        dominant_str = "Normal asit-baz dengesi"
+    if anyon_acigi_basligi:
+        dominant_str = anyon_acigi_basligi
+        dm = mechanism_analysis.dominant_mechanism
+        if dm is not None:
+            significant_list.append(f"{dm.description} ({_meq_metni(dm.effect_meq)} mEq/L)")
+    elif abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD and not (is_resp_acidosis or is_resp_alkalosis):
+        dominant_str = (_sinirda_ph_basligi(ph) or _maskelenmis_baslik(component_effects)
+                        or _NORMAL_BASLIKLAR[0])
+    elif component_effects is not None and _en_buyuk_pay_cumlesi(be, component_effects, ag_yuksek):
+        dominant_str = _en_buyuk_pay_cumlesi(be, component_effects, ag_yuksek)
+        residual_largest = True
     elif mechanism_analysis.dominant_mechanism:
         dm = mechanism_analysis.dominant_mechanism
-        # Format: "Mechanism (XX% katkı)"
-        dominant_str = f"{dm.description} ({dm.contribution_percent:.0f}% katkı)"
+        # Format: "Mechanism (−11.0 mEq/L)"
+        dominant_str = f"{dm.description} ({_meq_metni(dm.effect_meq)} mEq/L)"
+        laktat = -((component_effects or {}).get("lactate") or 0.0)
+        if dm.identifier == "sid" and dm.direction == "acidosis" and laktat > CDS_LACTATE_MARKED:
+            dominant_str += f" ve laktat yüksekliği ({laktat:g} mmol/L) birlikte."
+            laktat_baslikta = True
     else:
         if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
             dominant_str = "Metabolik asidoz (mekanizma belirlenemedi)"
         elif be > CLINICAL_SIGNIFICANCE_THRESHOLD:
             dominant_str = "Metabolik alkaloz (mekanizma belirlenemedi)"
         else:
-            dominant_str = "Normal metabolik durum"
+            # |BE| tam sınırda (2.0) ya da pCO2 normal dışı
+            solunum_normal = not (is_resp_acidosis or is_resp_alkalosis)
+            dominant_str = (_sinirda_ph_basligi(ph) if solunum_normal else None) or _NORMAL_BASLIKLAR[1]
+
+    # Başlık artığı söylüyorsa mekanizma listesinin baskın mekanizması başlıktan düşer; bilgi kaybolmasın
+    # diye anlamlı mekanizmalara taşınır. Artığın kendisi (ölçülmemiş bileşen) zaten başlık cümlesindedir.
+    if residual_largest:
+        dm = mechanism_analysis.dominant_mechanism
+        if dm is not None and dm.identifier != "unmeasured":
+            significant_list.append(f"{dm.description} ({_meq_metni(dm.effect_meq)} mEq/L)")
+
+    if dominant_str in _NORMAL_BASLIKLAR or dominant_str.startswith(_HAFIF_GIZLI_BASLIK):
+        # "Normal" (ya da hafif artış) başlığının altında bozukluk sayan satır yazılmaz; etkiler mekanizma listesinde görünür
+        return Headline(
+            dominant_mechanism=dominant_str,
+            significant_mechanisms=[],
+            contributing_mechanisms=[],
+            respiratory_status=mechanism_analysis.respiratory_status,
+            pattern_note="",
+        )
 
     # Significant mechanisms
     for sm in mechanism_analysis.significant_mechanisms:
-        significant_list.append(f"{sm.description} ({sm.contribution_percent:.0f}%)")
+        if (residual_largest and sm.identifier == "unmeasured") or (laktat_baslikta and sm.identifier == "lactate"):
+            continue
+        significant_list.append(f"{sm.description} ({_meq_metni(sm.effect_meq)} mEq/L)")
 
     # Contributing mechanisms
     for cm in mechanism_analysis.contributing_mechanisms:
-        if cm.contribution_percent >= 10:  # Only show >10%
-            contributing_list.append(f"{cm.name} ({cm.contribution_percent:.0f}%)")
+        if (residual_largest and cm.identifier == "unmeasured") or (laktat_baslikta and cm.identifier == "lactate"):
+            continue
+        # Listeye giren her bileşen zaten |etki| ≥ 2 mEq/L (determine_metabolic_dominance); yüzde kuralı yok
+        contributing_list.append(f"{cm.name} ({_meq_metni(cm.effect_meq)} mEq/L)")
+
+    # Baskın mekanizma, significant listesinde de yer alabiliyor: aynı satır iki kez yazılmaz
+    significant_list = [s for s in dict.fromkeys(significant_list) if s != dominant_str]
 
     # Pattern note
     pattern_note = mechanism_analysis.pattern_description
+    dm = mechanism_analysis.dominant_mechanism
+    if residual_largest or anyon_acigi_basligi or (dm is not None and dm.identifier == "lactate"):
+        # Başlık artığı, karma ya da gizli bozukluğu söylüyorsa patern cümlesi çelişirdi; laktatta ise
+        # başlığı tekrarlardı. Yalnızca "karşıt etkiler maskeleyebilir" uyarısı kalır
+        maske = "Karşıt yönlü metabolik etkiler birbirini kısmen maskeleyebilir."
+        pattern_note = maske if maske in pattern_note else ""
+        if residual_largest and be > 0:
+            pattern_note = " ".join(filter(None, (_alkaloz_kalan_notu(component_effects), pattern_note)))
+
+    if iki_asidoz:
+        # Metabolik neden başlıktan hemen alttaki satıra iner
+        if "belirlenemedi" not in dominant_str:
+            significant_list.insert(0, dominant_str.removesuffix("."))
+        dominant_str = _IKI_ASIDOZ_BASLIGI
 
     return Headline(
         dominant_mechanism=dominant_str,
@@ -1078,17 +1589,18 @@ def generate_classic_comparison(
     advantage = ""
     
     # HCO3 normal ama SID düşük
-    if 22 <= hco3 <= 26 and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+    if HCO3_NORMAL_LOW <= hco3 <= HCO3_NORMAL_HIGH and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         differences.append(CLASSIC_COMPARISON["hco3_normal_sid_low"])
-        missed.append("SID düşük - güçlü iyon asidozu mevcut")
+        missed.append("SID düşük - güçlü iyon asidozu ile uyumlu")
     
     # BE normal ama SID düşük
     if -2 <= be <= 2 and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         differences.append(CLASSIC_COMPARISON["normal_be_low_sid"])
-        missed.append("Maskelenmiş asidoz")
+        missed.append("Maskelenmiş asidoz olabilir")
     
-    # Albümin maskeleme
-    if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL and albumin_effect is not None:
+    # Albümin maskeleme — yalnız maskelenecek bir asidoz varsa (BE ya da Na−Cl etkisi anlamlı negatif)
+    asidoz_var = be < -CLINICAL_SIGNIFICANCE_THRESHOLD or sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD
+    if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL and albumin_effect is not None and asidoz_var:
         if albumin_effect > CLINICAL_SIGNIFICANCE_THRESHOLD:
             differences.append(CLASSIC_COMPARISON["albumin_masking"])
             missed.append("Hipoalbüminemi maskeleme etkisi")
@@ -1099,14 +1611,17 @@ def generate_classic_comparison(
             differences.append(CLASSIC_COMPARISON["ag_vs_sig"])
             missed.append("AG normal ama SIG yüksek")
     
-    # Karşıt etkiler
-    if albumin_effect is not None and sid_effect != 0:
+    # Karşıt etkiler — ikisi de anlamlı (≥ 2 mEq/L) olmalı
+    if (albumin_effect is not None
+            and abs(albumin_effect) >= CLINICAL_SIGNIFICANCE_THRESHOLD
+            and abs(sid_effect) >= CLINICAL_SIGNIFICANCE_THRESHOLD):
         if (albumin_effect > 0 and sid_effect < 0) or (albumin_effect < 0 and sid_effect > 0):
             differences.append(CLASSIC_COMPARISON["mixed_hidden"])
-            missed.append("Karşıt etkiler birbirini maskelemiş")
+            missed.append("Karşıt etkiler birbirini maskelemiş olabilir")
     
+    # Fark varsa kapanış cümlesi yazılmaz (reklam tonlu; farklar ve "gözden kaçabilecekler" yeterli)
     if differences:
-        advantage = "Stewart-Fencl yaklaşımı, klasik analizde gözden kaçabilecek bozuklukları ortaya çıkardı."
+        advantage = ""
     else:
         advantage = "Bu vakada klasik ve Stewart yaklaşımları benzer sonuç veriyor."
     
@@ -1115,121 +1630,255 @@ def generate_classic_comparison(
 
 # === YENİ: CDS NOT OLUŞTURMA ===
 
+def _kalan_anyon_acigi(ag: float, ag_corrected: Optional[float], lactate: Optional[float]) -> float:
+    """Albümine göre düzeltilmiş anyon açığından (yoksa ölçülenden) laktat çıkarılınca kalan (mmol/L)."""
+    return round((ag if ag_corrected is None else ag_corrected) - (lactate or 0.0), 1)
+
+
+def _karma_anyon_alkaloz(kalan: float, sid_effect: float, comp_code: CompensationStatus) -> bool:
+    """Yüksek anyon açıklı asidoz + metabolik alkaloz. Primer respiratuvar asidozda düşük klor kompanzasyondur."""
+    return (kalan >= CDS_UNMEASURED_MODERATE and sid_effect > CDS_CHLORIDE_MARKED
+            and comp_code not in _RESP_ASIDOZ_PRIMER)
+
+
+def _gizli_asidoz(ph: float, be: float, hco3: float, ag: float, ag_corrected: Optional[float],
+                  lactate: Optional[float], comp_code: CompensationStatus) -> bool:
+    """pH, BE ve HCO3 normalken (düzeltilmiş) anyon açığı yüksek ya da laktat > 2 mi?"""
+    normal = (PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH and abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
+              and HCO3_NORMAL_LOW <= hco3 <= HCO3_NORMAL_HIGH)
+    if not normal or comp_code in _RESP_ASIDOZ_PRIMER or comp_code in _RESP_ALKALOZ_PRIMER:
+        return False
+    yuksek_ag = classify_anion_gap(ag if ag_corrected is None else ag_corrected) == "high"
+    return yuksek_ag or (lactate is not None and lactate > LACTATE_THRESHOLD)
+
+
+def _olculmemis_anyon_notu(kalan: float, lactate: Optional[float], albumin_gl: Optional[float],
+                           asidoz: bool) -> Optional[CDSNote]:
+    M = CDS_NOTES
+    laktat_yok = lactate is None
+    satirlar = [M["albumin_missing"]] if albumin_gl is None else []
+    if kalan < CDS_UNMEASURED_MODERATE:
+        if not asidoz:
+            return None
+        baslik = M["anion_low_no_lactate"] if laktat_yok else M["anion_low"]
+        return CDSNote("olculmemis_anyon", "Ölçülmemiş anyon", baslik, [M["anion_low_caveat"], *satirlar])
+
+    belirgin = kalan >= CDS_UNMEASURED_MARKED
+    laktat_yuksek = lactate is not None and lactate > LACTATE_THRESHOLD
+    # Laktat asıl nedense (şok) böbrek yetmezliği, değilse ketoasidoz önde yazılır (Faruk, 2026-12-27)
+    laktat_belirgin = lactate is not None and lactate > CDS_LACTATE_MARKED
+    baslik = M[f"anion_{'marked' if belirgin else 'moderate'}{'_with_lactate' if laktat_yuksek else ''}"]
+    if laktat_yok:
+        satirlar.insert(0, M["lactate_missing"])
+    if laktat_yok:
+        satirlar.append(M["anion_causes_no_lactate"])
+    else:
+        satirlar.append(M["anion_causes_marked_with_lactate" if belirgin and laktat_belirgin else "anion_causes"])
+    if belirgin:
+        satirlar.append(M["anion_toxins"])
+    elif laktat_yuksek:
+        satirlar.append(M["anion_sepsis"])
+    if belirgin and laktat_belirgin:
+        satirlar.append(M["anion_tests_marked_with_lactate"])
+    else:
+        satirlar.append(M["anion_tests_marked" if belirgin else "anion_tests"].format(
+            laktat="laktat, " if laktat_yok else ""))
+    satirlar.append(M["anion_euglycemic"])
+    satirlar.append(M["anion_marked_caveat"] if belirgin else M["anion_moderate_caveat"])
+    return CDSNote("olculmemis_anyon", "Ölçülmemiş anyon", baslik, satirlar)
+
+
+def _dusuk_anyon_notu(kullanilan_ag: float, duzeltilmis: bool) -> Optional[CDSNote]:
+    """(Düzeltilmiş) anyon açığı 3'ün altındaysa ölçüm denetimi ve nedenler (Faruk'un onayı, 2026-12-27)."""
+    if kullanilan_ag >= CDS_AG_LOW:
+        return None
+    if kullanilan_ag < 0:
+        baslik = f"Anyon açığı negatif ({_meq_metni(kullanilan_ag)}); Na ve Cl'yi doğrulayın."
+        return CDSNote("dusuk_anyon", "Düşük anyon açığı", baslik, [CDS_NOTES["ag_low_causes"]])
+    baslik = f"{'Düzeltilmiş anyon' if duzeltilmis else 'Anyon'} açığı düşük ({kullanilan_ag:.1f})."
+    return CDSNote("dusuk_anyon", "Düşük anyon açığı", baslik, [CDS_NOTES["ag_low_check"], CDS_NOTES["ag_low_causes"]])
+
+
+def _laktat_notu(lactate: Optional[float], asidoz: bool) -> Optional[CDSNote]:
+    if lactate is None or lactate <= LACTATE_THRESHOLD:
+        return None
+    if lactate > CDS_LACTATE_VERY_HIGH:
+        derece, satirlar = "çok", CDS_NOTES["lactate_very_high"]
+    elif lactate > CDS_LACTATE_MARKED:
+        derece, satirlar = "belirgin", CDS_NOTES["lactate_marked"]
+    else:
+        derece, satirlar = "hafif", CDS_NOTES["lactate_mild"]
+    katki = " ve asidoza katkıda bulunuyor" if asidoz else ""
+    return CDSNote("laktat", "Laktat", f"Laktat {derece} yüksek ({lactate:g} mmol/L){katki}.", list(satirlar))
+
+
+def _hiperkloremi_notu(sid_effect: float, kalan: float, na: float, k: Optional[float]) -> Optional[CDSNote]:
+    M = CDS_NOTES
+    if sid_effect >= -CLINICAL_SIGNIFICANCE_THRESHOLD:
+        return None
+    satirlar = []
+    if sid_effect >= -CDS_CHLORIDE_MARKED:
+        baslik = M["chloride_mild"]
+    else:
+        if kalan >= CDS_UNMEASURED_MODERATE:
+            baslik = ("Yüksek anyon açıklı ve hiperkloremik asidoz birlikte "
+                      f"(klor etkisi {_meq_metni(sid_effect)} mEq/L).")
+            satirlar = [M["chloride_with_anion"], M["chloride_tests"]]
+        else:
+            baslik = f"Hiperkloremik asidoz ({_meq_metni(sid_effect)} mEq/L)."
+            satirlar = [M["chloride_causes"], M["chloride_tests"], M["chloride_dka_recovery"]]
+        if k is not None and k > CDS_K_HIGH:
+            satirlar.append(M["chloride_k_high"])
+        elif k is not None and k < CDS_K_LOW:
+            satirlar.append(M["chloride_k_low"])
+    if na < CDS_NA_LOW:
+        satirlar.append(M["chloride_na_low"])
+    return CDSNote("hiperkloremi", "Hiperkloremi", baslik, satirlar)
+
+
+def _alkaloz_ekleri(ph: float, k: Optional[float]) -> List[str]:
+    ekler = []
+    if ph >= CDS_SEVERE_ALKALEMIA_PH:
+        ekler.append(CDS_NOTES["alkalosis_severe"])
+    if k is not None and k < CDS_K_LOW:
+        ekler.append(CDS_NOTES["alkalosis_k_low"])
+    return ekler
+
+
+def _metabolik_alkaloz_notu(sid_effect: float, albumin_effect: Optional[float], kalan: float,
+                            ph: float, k: Optional[float]) -> Optional[CDSNote]:
+    M = CDS_NOTES
+    alb = albumin_effect or 0.0
+    if max(sid_effect, alb) <= CLINICAL_SIGNIFICANCE_THRESHOLD:
+        return None
+    if sid_effect >= alb:
+        baslik = f"Hipokloremik metabolik alkaloz ({_meq_metni(sid_effect)} mEq/L)."
+        satirlar = [*M["alkalosis_chloride"], M["device_gap"]]
+    else:
+        baslik = f"Alkaloz yönündeki etki büyük ölçüde düşük albüminden ({_meq_metni(alb)} mEq/L)."
+        satirlar = [M["alkalosis_albumin"]]
+    if kalan >= CDS_UNMEASURED_MODERATE:
+        satirlar.insert(0, M["alkalosis_anion"])
+    return CDSNote("metabolik_alkaloz", "Metabolik alkaloz", baslik, satirlar + _alkaloz_ekleri(ph, k))
+
+
+def _solunum_notu(ph: float, pco2: float, be: float, lactate: Optional[float], kalan: float,
+                  comp_code: CompensationStatus) -> Optional[CDSNote]:
+    M = CDS_NOTES
+    asidoz = ("solunumsal_asidoz", "Solunumsal asidoz")
+    alkaloz = ("solunumsal_alkaloz", "Solunumsal alkaloz")
+    if comp_code == CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE:
+        return CDSNote(*asidoz, "Akut hiperkapni: alveolar hipoventilasyon.", list(M["resp_acidosis_acute"]))
+    if comp_code in _RESP_ASIDOZ_PRIMER:
+        satirlar = list(M["resp_acidosis_chronic"])
+        if ph < PH_NORMAL_LOW:
+            satirlar.append(M["resp_acidosis_acidemia"])
+        return CDSNote(*asidoz, "Hiperkapniye metabolik kompanzasyon gelişmiş.", satirlar)
+    if comp_code in _RESP_ALKALOZ_PRIMER:
+        satirlar = list(M["resp_alkalosis"])
+        if kalan >= CDS_UNMEASURED_MODERATE:
+            # BE normalken tek dayanak anyon açığıdır: kesin konuşulmaz (Faruk, 2026-12-26)
+            satirlar.insert(0, M["resp_alkalosis_anion"].format(
+                kesinlik="var" if be < -CLINICAL_SIGNIFICANCE_THRESHOLD else "olabilir"))
+        if lactate is not None and LACTATE_THRESHOLD < lactate <= CDS_LACTATE_MARKED:
+            satirlar.append(M["resp_alkalosis_lactate"])
+        if ph >= CDS_SEVERE_ALKALEMIA_PH:
+            satirlar.append(M["resp_alkalosis_severe"])
+        satirlar.append(M["resp_alkalosis_ventilator"])
+        return CDSNote(*alkaloz, "Hiperventilasyon.", satirlar)
+    if comp_code == CompensationStatus.ADDED_RESP_ACIDOSIS:
+        if be < 0:
+            satirlar = [M["resp_acidosis_normal_pco2"]] if pco2 <= PCO2_NORMAL_HIGH else []
+            return CDSNote(*asidoz, "pCO₂ bu asidoz için yüksek; solunumsal yanıt yetersiz.",
+                           [*satirlar, M["resp_acidosis_added"]])
+        return CDSNote(*asidoz, "pCO₂, alkalozun beklenen kompanzasyonundan yüksek.",
+                       [M["resp_acidosis_on_alkalosis"]])
+    if be < 0 and comp_code in (CompensationStatus.ADDED_RESP_ALKALOSIS,
+                                CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
+        return CDSNote(*alkaloz, "pCO₂ bu asidoz için beklenenden düşük olabilir.", [M["resp_alkalosis_added"]])
+    return None
+
+
+# Başlık bu cümleyle başlıyorsa, karşısındaki not ana cümlesi aynı bulguyu yineler
+_BASLIK_NOT_TEKRARI = (
+    ("Hiperkloremik metabolik asidoz", "Hiperkloremik asidoz ("),
+    ("Hipokloremik metabolik alkaloz", "Hipokloremik metabolik alkaloz ("),
+    ("Yüksek anyon açıklı metabolik asidoz ve metabolik alkaloz birlikte", "Yüksek anyon açıklı asidoz ve metabolik alkaloz birlikte"),
+    ("Anyon açığı negatif", "Anyon açığı negatif"),
+)
+
+
+def _basligi_yinelemeyen_notlar(notlar: List[CDSNote], baslik: str) -> List[CDSNote]:
+    """
+    Başlığın söylediği bulguyu notta yinelemez: ana cümle boşalır, not nedenlerle başlar (Faruk, 2026-12-27).
+    Etiketsiz kalan bu not başlığı açıkladığı için en üste alınır.
+    """
+    for i, n in enumerate(notlar):
+        if n.lines and any(baslik.startswith(b) and n.note.startswith(c) for b, c in _BASLIK_NOT_TEKRARI):
+            return [CDSNote(n.category, n.condition, "", n.lines), *notlar[:i], *notlar[i + 1:]]
+    return notlar
+
+
 def generate_cds_notes(
-    sid_simple: float, sid_effect: float,
-    sig: Optional[float], albumin_gl: Optional[float],
-    lactate: Optional[float], ph: float, be: float,
-    hco3: float, na: float, cl: float,
-    pco2: float = 40.0
+    ph: float, pco2: float, be: float, hco3: float,
+    na: float, k: Optional[float],
+    lactate: Optional[float], albumin_gl: Optional[float],
+    sid_effect: float, albumin_effect: Optional[float],
+    ag: float, ag_corrected: Optional[float],
+    comp_code: CompensationStatus,
+    be_uyusmuyor: bool = False,
 ) -> List[CDSNote]:
     """
-    Klinik karar destek notları oluştur
+    Yorum notları (metinler constants.CDS_NOTES; Faruk'un onayı 2026-12-26).
 
-    KRİTİK: SIG SADECE metabolik asidoz bağlamında yorumlanır.
+    Notlar birbirinden bağımsızdır: laktat ile ölçülmemiş anyon birlikte çıkabilir. Girilen BE, pH ve
+    pCO2 ile uyuşmuyorsa BE'ye dayanan notlar (klor, alkaloz, solunum, gizli asidoz) yazılmaz.
     """
+    kalan = _kalan_anyon_acigi(ag, ag_corrected, lactate)
+    asidoz = be < -CLINICAL_SIGNIFICANCE_THRESHOLD and not be_uyusmuyor
+    alkaloz = be > CLINICAL_SIGNIFICANCE_THRESHOLD and not be_uyusmuyor
+    primer_solunumsal = comp_code in _RESP_ASIDOZ_PRIMER or comp_code in _RESP_ALKALOZ_PRIMER
+    # Primer solunumsal bozuklukta BE değişimi kompanzasyon olabilir; "metabolik asidoz" sayılmaz
+    met_asidoz = asidoz and not primer_solunumsal
+    solunum = None if be_uyusmuyor else _solunum_notu(ph, pco2, be, lactate, kalan, comp_code)
+    karma = not be_uyusmuyor and _karma_anyon_alkaloz(kalan, sid_effect, comp_code)
 
-    notes = []
-    cl_na_ratio = cl / na if na > 0 else 0
-
-    # Primer bozukluk kontrolü
-    is_acidemia = ph < PH_NORMAL_LOW
-    is_alkalemia = ph > PH_NORMAL_HIGH
-    is_resp_acidosis = pco2 > PCO2_NORMAL_HIGH
-    is_resp_alkalosis = pco2 < PCO2_NORMAL_LOW
-    is_be_normal = abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
-    is_met_acidosis = be <= -3
-
-    # Primer respiratuvar bozukluk varsa, SIG yorumlama!
-    is_primary_respiratory = (is_acidemia and is_resp_acidosis and is_be_normal) or \
-                             (is_alkalemia and is_resp_alkalosis and is_be_normal)
-    
-    # === A KATEGORİSİ: FİZİKOKİMYASAL ZORUNLULUKLAR ===
-
-    # SID düşük - sadece metabolik bozuklukta önemli
-    if sid_simple < SID_LOW_THRESHOLD and not is_primary_respiratory:
-        cds = CDS_NOTES["sid_low"]
-        notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
-
-    # SID yüksek
-    if sid_simple > SID_HIGH_THRESHOLD and not is_primary_respiratory:
-        cds = CDS_NOTES["sid_high"]
-        notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
-
-    # SIG pozitif - KOŞULLU YORUMLAMA
-    # SADECE metabolik asidoz bağlamında yorumla
-    if sig is not None and sig > SIG_HIGH:
-        lactate_normal = lactate is None or lactate <= LACTATE_THRESHOLD
-        if is_met_acidosis and lactate_normal and not is_primary_respiratory:
-            cds = CDS_NOTES["sig_positive"]
-            notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
-        elif not is_met_acidosis and not is_primary_respiratory:
-            # Hafif SIG artışı ama metabolik asidoz yok - nötr bilgi
-            notes.append(CDSNote(
-                "A",
-                "SIG hafif yüksek ama metabolik asidoz yok",
-                "SIG hesaplandı ancak bu klinik bağlamda baskın bir asidoz mekanizması göstermemektedir.",
-                [],
-                []
-            ))
-
-    # SIG negatif
-    if sig is not None and sig < SIG_LOW:
-        cds = CDS_NOTES["sig_negative"]
-        notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
-
-    # Albümin düşük - sadece metabolik bozuklukta önemli
-    if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL and not is_primary_respiratory:
-        cds = CDS_NOTES["albumin_low"]
-        notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
-
-    # Cl/Na yüksek - sadece metabolik bozuklukta önemli
-    if cl_na_ratio > CL_NA_RATIO_THRESHOLD and not is_primary_respiratory:
-        cds = CDS_NOTES["cl_na_high"]
-        notes.append(CDSNote("A", cds["condition"], cds["note"], [], cds["refs"]))
-    
-    # B Kategorisi: Maskelenme
-    
-    # Normal pH + düşük SID
-    if PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
-        if not is_primary_respiratory:
-            cds = CDS_NOTES["normal_ph_low_sid"]
-            notes.append(CDSNote("B", cds["condition"], cds["note"], [], cds["refs"]))
-
-    # Normal BE + düşük SID
-    if -2 <= be <= 2 and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
-        if not is_primary_respiratory:
-            cds = CDS_NOTES["normal_be_low_sid"]
-            notes.append(CDSNote("B", cds["condition"], cds["note"], [], cds["refs"]))
-
-    # Albümin düşük + laktat yüksek
-    if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL:
+    notlar: List[Optional[CDSNote]] = []
+    if primer_solunumsal:
+        notlar.append(solunum)
+    if karma:
+        notlar.append(CDSNote(
+            "karma", "Karma bozukluk", "Yüksek anyon açıklı asidoz ve metabolik alkaloz birlikte.",
+            [*CDS_NOTES["mixed"], CDS_NOTES["device_gap"], *_alkaloz_ekleri(ph, k)]))
+    elif not be_uyusmuyor and _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code):
+        nedenler = []
+        kullanilan_ag = ag if ag_corrected is None else ag_corrected
+        if classify_anion_gap(kullanilan_ag) == "high":
+            nedenler.append(f"{'' if ag_corrected is None else 'düzeltilmiş '}anyon açığı yüksek ({kullanilan_ag:.1f})")
         if lactate is not None and lactate > LACTATE_THRESHOLD:
-            if not is_primary_respiratory:
-                cds = CDS_NOTES["albumin_low_lactate_high"]
-                notes.append(CDSNote("B", cds["condition"], cds["note"], [], cds["refs"]))
-    
-    # C Kategorisi: Patern → Mekanizma
-    
-    # Hiperkloremik patern - sadece metabolik asidozda
-    if sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD and cl > 105:
-        if is_met_acidosis and not is_primary_respiratory:
-            cds = CDS_NOTES["pattern_hyperchloremic"]
-            notes.append(CDSNote("C", cds["condition"], cds["note"], cds.get("mechanisms", []), cds["refs"]))
-
-    # Ölçülmemiş anyon paternı - KOŞULLU
-    if lactate is not None and lactate <= LACTATE_THRESHOLD and sig is not None and sig > SIG_HIGH:
-        if is_met_acidosis and not is_primary_respiratory:
-            cds = CDS_NOTES["pattern_unmeasured_anion"]
-            notes.append(CDSNote("C", cds["condition"], cds["note"], cds.get("mechanisms", []), cds["refs"]))
-    
-    # Maskelenmiş karışık patern
-    if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL:
-        if PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH and lactate is not None and lactate > LACTATE_THRESHOLD:
-            if not is_primary_respiratory:
-                cds = CDS_NOTES["pattern_masked_mixed"]
-                notes.append(CDSNote("C", cds["condition"], cds["note"], cds.get("mechanisms", []), cds["refs"]))
-    
-    return notes
+            nedenler.append(f"laktat yüksek ({lactate:g} mmol/L)")
+        satirlar = [f"Neden: {', '.join(nedenler)}."]
+        if albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL:
+            satirlar.append(CDS_NOTES["hidden_albumin"])
+        notlar.append(CDSNote("gizli_asidoz", "Gizli asidoz", CDS_NOTES["hidden"], satirlar))
+    notlar.append(_laktat_notu(lactate, met_asidoz))
+    kullanilan_ag = ag if ag_corrected is None else ag_corrected
+    negatif_ag = kullanilan_ag < 0
+    # Uyuşmayan HCO3 anyon açığını da bozar; o hastada önce girilen değer denetlenir
+    dusuk = None if be_uyusmuyor else _dusuk_anyon_notu(kullanilan_ag, ag_corrected is not None)
+    notlar.append(dusuk or _olculmemis_anyon_notu(kalan, lactate, albumin_gl, met_asidoz))
+    if met_asidoz and not negatif_ag:
+        notlar.append(_hiperkloremi_notu(sid_effect, kalan, na, k))
+    if alkaloz and not primer_solunumsal and not karma and not negatif_ag:
+        notlar.append(_metabolik_alkaloz_notu(sid_effect, albumin_effect, kalan, ph, k))
+    if not primer_solunumsal:
+        notlar.append(solunum)
+    if met_asidoz and not negatif_ag and albumin_gl is not None and albumin_gl < ALBUMIN_LOW_GL:
+        notlar.append(CDSNote(
+            "albumin", "Albümin",
+            f"Albümin düşük ({albumin_gl:g} g/L); ölçülen anyon açığı olduğundan küçük görünür.",
+            [CDS_NOTES["albumin_low"]]))
+    return [n for n in notlar if n is not None]
 
 
 # === DOMINANT DISORDER ===
@@ -1237,30 +1886,31 @@ def generate_cds_notes(
 def determine_dominant_disorder(
     ph: float, pco2: float, be: float, sid_effect: float,
     albumin_effect: Optional[float], lactate: Optional[float],
-    residual_effect: Optional[float], sig: Optional[float]
+    residual_effect: Optional[float], sig: Optional[float],
+    hco3: Optional[float] = None,
 ) -> Tuple[str, List[str]]:
     """
-    ZORUNLU KARAR SIRASI:
-    1. pH → asidemi / alkalemi / normal
-    2. Primer bozukluk tayini:
-       - pH + pCO₂ uyumu → primer respiratuvar
-       - pH + HCO₃⁻/BE uyumu → primer metabolik
-       - Uyum yoksa → mikst bozukluk
+    Baskın bozukluk ve bileşenleri.
 
-    Respiratuvar bozukluklar metaboliklerden daha az önemli DEĞİLDİR.
+    Primer bozukluk kararı assess_compensation'dan gelir (tek kaynak); bu fonksiyon yalnızca
+    bileşenleri adlandırır. Metabolik bileşenler mEq/L büyüklüğüne göre sıralanır, böylece
+    components[0] başlıktaki baskın mekanizmayla aynı yöndedir.
+
+    hco3 verilmezse pH ve pCO2'den Henderson-Hasselbalch ile hesaplanır.
     """
 
+    if hco3 is None:
+        hco3 = calculate_hco3(ph, pco2)
+    _, _, comp, _, fark = assess_compensation(ph, pco2, hco3, be)
+    asiyor = _kompanzasyonu_asiyor(comp, fark)
+
     components = []
-    is_acidemia = ph < PH_NORMAL_LOW
-    is_alkalemia = ph > PH_NORMAL_HIGH
     is_ph_normal = PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH
 
     is_resp_acidosis = pco2 > PCO2_NORMAL_HIGH
     is_resp_alkalosis = pco2 < PCO2_NORMAL_LOW
     is_pco2_normal = PCO2_NORMAL_LOW <= pco2 <= PCO2_NORMAL_HIGH
 
-    is_met_acidosis = be < -CLINICAL_SIGNIFICANCE_THRESHOLD
-    is_met_alkalosis = be > CLINICAL_SIGNIFICANCE_THRESHOLD
     is_be_normal = abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
 
     # Metabolik bileşenler (detay için)
@@ -1271,82 +1921,74 @@ def determine_dominant_disorder(
     has_unmeasured = (residual_effect is not None and residual_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD) or \
                      (sig is not None and sig > SIG_THRESHOLD)
 
-    # === KARAR SIRASI (DEĞİŞTİRİLEMEZ) ===
+    # Asidoz ve alkaloz yönlü bileşenler, büyüklüğe göre (mEq/L) azalan sırada
+    asidoz: List[Tuple[str, float]] = []
+    if has_sid_acidosis:
+        asidoz.append(("hyperchloremic_acidosis", abs(sid_effect)))
+    if has_lactic_acidosis:
+        asidoz.append(("lactic_acidosis", lactate))
+    if has_unmeasured:
+        if residual_effect is not None and residual_effect < 0:
+            asidoz.append(("hagma", abs(residual_effect)))
+        else:
+            asidoz.append(("hagma", sig if sig is not None else 0.0))
+    asidoz.sort(key=lambda b: b[1], reverse=True)
+    asidoz_adlari = [ad for ad, _ in asidoz]
 
-    # 1. PRİMER RESPİRATUVAR BOZUKLUKLARı ÖNCE KONTROL ET
+    alkaloz: List[Tuple[str, float]] = []
+    if has_sid_alkalosis:
+        alkaloz.append(("hypochloremic_alkalosis", sid_effect))
+    if has_alb_alkalosis:
+        alkaloz.append(("hypoalbuminemic_alkalosis", albumin_effect))
+    alkaloz.sort(key=lambda b: b[1], reverse=True)
+    alkaloz_adlari = [ad for ad, _ in alkaloz]
 
-    # Primer Respiratuvar Asidoz: pH↓ + pCO2↑ + BE normal/hafif↑
-    if is_acidemia and is_resp_acidosis and is_be_normal:
-        components.append("respiratory_acidosis")
-        # Eğer BE de hafif anormal ise sekonder metabolik var
-        if is_met_acidosis:
-            components.append("hyperchloremic_acidosis")  # veya başka metabolik
+    # 1. PRİMER RESPİRATUVAR (assess_compensation kararı)
+    # HCO3- beklenen kronik kompanzasyonu aşıyorsa eşlik eden metabolik bozukluk vardır → mikst
+    if comp in _RESP_ASIDOZ_PRIMER:
+        components = ["respiratory_acidosis"]
+        if asiyor:
+            components += [ad for ad in alkaloz_adlari if ad == "hypochloremic_alkalosis"] or ["metabolic_alkalosis"]
+            return "mixed_disorder", components
         return "respiratory_acidosis", components
 
-    # Primer Respiratuvar Alkaloz: pH↑ + pCO2↓ + BE normal/hafif↓
-    if is_alkalemia and is_resp_alkalosis and is_be_normal:
-        components.append("respiratory_alkalosis")
-        if is_met_alkalosis:
-            components.append("hypochloremic_alkalosis")
+    if comp in _RESP_ALKALOZ_PRIMER:
+        components = ["respiratory_alkalosis"]
+        if asiyor:
+            components += asidoz_adlari or ["metabolic_acidosis"]
+            return "mixed_disorder", components
         return "respiratory_alkalosis", components
 
-    # Akut Respiratuvar Alkaloz (BE çok hafif, -2.5 ile +2.5 arası, dışında metabolik başlar)
-    if is_alkalemia and is_resp_alkalosis and -2.5 < be < 2.5:
-        components.append("respiratory_alkalosis")
-        return "respiratory_alkalosis", components
+    # 2. PRİMER METABOLİK (assess_compensation kararı)
+    if comp in (CompensationStatus.APPROPRIATE, CompensationStatus.ADDED_RESP_ACIDOSIS,
+                CompensationStatus.ADDED_RESP_ALKALOSIS,
+                CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
+                CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
+        # "Sınırda" kademe "olabilir" düzeyindedir; baskın bozukluğa respiratuvar bileşen eklemez
+        if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+            components = asidoz_adlari + (["hypoalbuminemic_alkalosis"] if has_alb_alkalosis else [])  # maskeleme
+            varsayilan = "metabolic_acidosis"
+        else:
+            components = alkaloz_adlari
+            varsayilan = "metabolic_alkalosis"
+        if not components:
+            components = [varsayilan]
+        metabolik_asidoz = be < -CLINICAL_SIGNIFICANCE_THRESHOLD
+        if comp == CompensationStatus.ADDED_RESP_ACIDOSIS:
+            if metabolik_asidoz:
+                # Aynı yönlü iki asidoz pH'ı birlikte düşürür → mikst
+                return "mixed_disorder", components + ["respiratory_acidosis"]
+            # Metabolik alkaloz + zıt yönlü ek respiratuvar asidoz: baskın metabolik süreç, bileşen eklenir
+            return components[0], components + ["respiratory_acidosis"]
+        if comp == CompensationStatus.ADDED_RESP_ALKALOSIS:
+            if not metabolik_asidoz:
+                # Aynı yönlü iki alkaloz → mikst
+                return "mixed_disorder", components + ["respiratory_alkalosis"]
+            # Metabolik asidoz + zıt yönlü ek respiratuvar alkaloz: baskın metabolik süreç, bileşen eklenir
+            return components[0], components + ["respiratory_alkalosis"]
+        return components[0], components
 
-    # Akut Respiratuvar Asidoz (BE çok hafif, -2.5 ile +2.5 arası, dışında metabolik başlar)
-    if is_acidemia and is_resp_acidosis and -2.5 < be < 2.5:
-        components.append("respiratory_acidosis")
-        return "respiratory_acidosis", components
-
-    # 2. PRİMER METABOLİK BOZUKLUKLARı KONTROL ET
-
-    # Primer Metabolik Asidoz: pH↓ + BE↓ (respiratuvar kompanzasyon olabilir)
-    if is_acidemia and is_met_acidosis:
-        if has_sid_acidosis: components.append("hyperchloremic_acidosis")
-        if has_lactic_acidosis: components.append("lactic_acidosis")
-        if has_unmeasured: components.append("hagma")
-        if has_alb_alkalosis: components.append("hypoalbuminemic_alkalosis")  # maskeleme
-
-        # Respiratuvar bileşen var mı?
-        if is_resp_acidosis:
-            components.append("respiratory_acidosis")
-            return "mixed_disorder", components
-        elif is_resp_alkalosis:
-            # Bu uygun kompanzasyon olabilir, mikst değil
-            pass
-
-        if components:
-            return components[0], components  # dominant metabolik mekanizma
-        return "metabolic_acidosis", ["metabolic_acidosis"]
-
-    # Primer Metabolik Alkaloz: pH↑ + BE↑
-    if is_alkalemia and is_met_alkalosis:
-        if has_sid_alkalosis: components.append("hypochloremic_alkalosis")
-        if has_alb_alkalosis: components.append("hypoalbuminemic_alkalosis")
-
-        if is_resp_alkalosis:
-            components.append("respiratory_alkalosis")
-            return "mixed_disorder", components
-
-        if components:
-            return components[0], components
-        return "metabolic_alkalosis", ["metabolic_alkalosis"]
-
-    # 3. MİKST BOZUKLUKLAR
-
-    # pH normal ama hem respiratuvar hem metabolik anormal
-    if is_ph_normal and (is_resp_acidosis or is_resp_alkalosis) and (is_met_acidosis or is_met_alkalosis):
-        if is_resp_acidosis: components.append("respiratory_acidosis")
-        if is_resp_alkalosis: components.append("respiratory_alkalosis")
-        if has_sid_acidosis: components.append("hyperchloremic_acidosis")
-        if has_sid_alkalosis: components.append("hypochloremic_alkalosis")
-        if has_lactic_acidosis: components.append("lactic_acidosis")
-        if has_unmeasured: components.append("hagma")
-        return "mixed_disorder", components
-
-    # 4. NORMAL veya BELİRSİZ
+    # 3. NORMAL veya BELİRSİZ (assess_compensation bir primer bozukluk bulamadı)
     if is_ph_normal and is_be_normal and is_pco2_normal:
         return "normal", []
 
@@ -1399,12 +2041,9 @@ def _check_and_log_extreme_values(inp: StewartInput) -> None:
         log_extreme_value("cl", inp.cl, "high", "Ciddi hiperkloremi")
     
     # K kontrolü
-    if inp.k is not None:
-        k_thresholds = EXTREME_THRESHOLDS.get("k", {})
-        if "low" in k_thresholds and inp.k < k_thresholds["low"]:
-            log_extreme_value("k", inp.k, "low", "Ciddi hipokalemi - aritmi riski")
-        elif "high" in k_thresholds and inp.k > k_thresholds["high"]:
-            log_extreme_value("k", inp.k, "high", "Ciddi hiperkalemi - kardiyak arrest riski")
+    k_uyarisi = potasyum_uyarisi(inp.k)
+    if k_uyarisi:
+        log_extreme_value("k", inp.k, "low" if inp.k < K_SEVERE_LOW else "high", k_uyarisi)
     
     # Laktat kontrolü
     if inp.lactate is not None:
@@ -1452,12 +2091,18 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     flags = []
     warnings = []
     soft_warnings = []
+    k_uyarisi = potasyum_uyarisi(inp.k)
+    if k_uyarisi:
+        warnings.append(k_uyarisi)
+    if not HCO3_MIN <= hco3_calculated <= HCO3_MAX:
+        warnings.append(VALIDATION_MESSAGES["hco3_unusual"].format(hco3=hco3_calculated))
+        flags.append("HCO3_OUT_OF_RANGE")
     
     if inp.hco3 is not None:
         hco3_used, hco3_source = inp.hco3, "manual"
         is_consistent, diff = check_hco3_consistency(inp.hco3, hco3_calculated)
         if not is_consistent:
-            warnings.append(f"{VALIDATION_MESSAGES['hco3_mismatch']} (Fark: {diff})")
+            warnings.append(VALIDATION_MESSAGES["hco3_mismatch"].format(fark=abs(diff)))
             flags.append("HCO3_MISMATCH")
     else:
         hco3_used, hco3_source = hco3_calculated, "calculated"
@@ -1470,7 +2115,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         be_used, be_source = be_input, "manual"
         is_consistent, diff = check_be_consistency(be_input, be_calculated)
         if not is_consistent:
-            warnings.append(f"{VALIDATION_MESSAGES['be_mismatch']} (Fark: {diff})")
+            warnings.append(VALIDATION_MESSAGES["be_mismatch"].format(fark=abs(diff)))
             flags.append("BE_MISMATCH")
     else:
         be_used, be_source = be_calculated, "calculated"
@@ -1484,10 +2129,13 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     log_sid_calculation(sid_values.sid_simple, sid_values.sid_basic, sid_values.sid_full)
 
     if sid_values.sid_full_status != "complete":
-        missing_list = ", ".join(sid_values.sid_full_missing)
-        warnings.append(
-            f"SID_full yaklaşık: Eksik parametreler ({missing_list}) nedeniyle hesaplama sınırlı"
-        )
+        # Gelişmiş modda eksikler yumuşak uyarılarda tek cümleyle bildirilir
+        if mode == "quick":
+            # Hızlı modda Ca²⁺ ve Mg²⁺ girilemez, K⁺ isteğe bağlıdır: teknik uyarı yerine yönlendirici cümle.
+            # (Laktat eksikliği kendi yumuşak uyarısıyla bildirilir.)
+            iyonlar = [_IYON_ADI[m] for m in sid_values.sid_full_missing if m in _IYON_ADI]
+            if iyonlar:
+                warnings.append(f"{_ve_ile_birlestir(iyonlar)} girilmedi; ileri analiz için Gelişmiş mod gerekir.")
         flags.append("SID_FULL_APPROXIMATE")
         log_calculation_warning("sid_full_approximate", {"missing": sid_values.sid_full_missing})
     
@@ -1508,25 +2156,36 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     # Advanced mod
     sid_effective, sig, sig_reliability, sig_interpretation = None, None, "unknown", ""
     sig_warnings = []
+    # Yorum yapan fonksiyonlara giden SIG: yalnız tam panelde, metabolik asidoz bağlamında ve "kalan" kademesi
+    # ölçülmemiş anyonu desteklerken (ya da SIG negatifken); değilse None.
+    # SIG sayısı (sig) her durumda çıktıda kalır.
+    sig_yorum = None
     
     if mode == "advanced":
         sid_effective, sid_effective_missing = calculate_sid_effective(inp.ph, hco3_used, inp.albumin_gl, inp.po4)
         if sid_effective_missing:
-            warnings.append(
-                "SID_effective yaklaşık: Albümin/Fosfat eksikliği nedeniyle kesinlik azalır"
-            )
             flags.append("SID_EFFECTIVE_APPROXIMATE")
             log_calculation_warning(
                 "sid_effective_approximate", {"missing": sid_effective_missing}
             )
         if sid_values.sid_full is not None:
             sig = calculate_sig(sid_values.sid_full, sid_effective)
-            sig_reliability, sig_warnings = assess_sig_reliability(inp.lactate, inp.ca, inp.mg, inp.albumin_gl)
-            sig_interpretation = interpret_sig_categorical(sig)
+            sig_reliability, sig_warnings, sig_yon_isaretleri = assess_sig_reliability(
+                inp.lactate, inp.ca, inp.mg, inp.albumin_gl, inp.k, inp.po4)
             warnings.extend(sig_warnings)
             if sig_reliability == "approximate": flags.append("SIG_APPROXIMATE")
-            elif sig_reliability == "underestimated": flags.append("SIG_UNDERESTIMATED")
             elif sig_reliability == "unreliable": flags.append("SIG_UNRELIABLE")
+            flags.extend(sig_yon_isaretleri)
+            if sig_reliability != "reliable":
+                sig_interpretation = "Yorumlanmadı: SIG eksik parametrelerle yaklaşık hesaplandı"
+            elif be_used >= -CLINICAL_SIGNIFICANCE_THRESHOLD:
+                sig_interpretation = "Yorumlanmadı: metabolik asidoz yok (SIG yalnız metabolik asidozda yorumlanır)"
+            else:
+                kalan = _kalan_anyon_acigi(ag, ag_corrected, inp.lactate)
+                sig_interpretation = interpret_sig_categorical(sig, kalan)
+                sig_metni, sig_duzeyi = interpret_sig(sig, kalan)
+                if sig_duzeyi != "normal":
+                    sig_yorum = sig
     
     # Kompanzasyon
     expected_pco2, expected_hco3, comp_code, comp_details, obs_exp_diff = assess_compensation(
@@ -1549,7 +2208,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     # Mechanism Analysis (contribution-based)
     mechanism_analysis = analyze_mechanisms(
         be_used, sid_effect, albumin_effect, lactate_effect,
-        residual_effect, sig, inp.pco2, comp_code,
+        residual_effect, sig_yorum, inp.pco2, comp_code,
         ph=inp.ph, anion_gap_corrected=ag_corrected)
     
     # === LOGGING: Mekanizma analizi sonucu ===
@@ -1559,27 +2218,90 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         None  # pattern_flags ayrıca DominanceResult'ta
     )
     
+    na_cl_suphesi = _na_cl_suphesi(inp.na, inp.cl)
+    gaz_suphesi = hco3_calculated > HCO3_IMPLAUSIBLE
+    if gaz_suphesi:
+        mechanism_analysis.respiratory_status = ""
+    uyusmayan_girdi = _uyusmayan_girdiler(
+        inp.ph, inp.pco2, be_used if be_source == "manual" else None, inp.hco3)
+    be_uyusmuyor = bool(uyusmayan_girdi)
+    kullanilan_ag = ag if ag_corrected is None else ag_corrected
+    kalan_anyon = _kalan_anyon_acigi(ag, ag_corrected, inp.lactate)
+
     # Headline (refactored - mechanism-based)
     headline = generate_headline(
         mechanism_analysis, inp.ph, inp.pco2, be_used,
-        compensation_status=comp_code
+        compensation_status=comp_code,
+        component_effects={
+            "sid": sid_effect, "albumin": albumin_effect,
+            "lactate": lactate_effect, "residual": residual_effect,
+        },
+        kompanzasyonu_asiyor=_kompanzasyonu_asiyor(comp_code, obs_exp_diff),
+        uyusmayan_girdi=uyusmayan_girdi,
+        ag_yuksek=classify_anion_gap(ag if ag_corrected is None else ag_corrected) == "high",
+        anyon_acigi_basligi=_anyon_acigi_basligi(
+            inp.ph, be_used, hco3_used, ag, ag_corrected, inp.lactate, sid_effect, comp_code),
+        na_cl_suphesi=na_cl_suphesi,
+        gaz_suphesi=gaz_suphesi,
+        # Notun "asidoz var" dediği koşul (_solunum_notu); BE normalken yalnız "olabilir" denir
+        eslik_eden_anyon_asidozu=(be_used < -CLINICAL_SIGNIFICANCE_THRESHOLD and not be_uyusmuyor
+                                  and kalan_anyon >= CDS_UNMEASURED_MODERATE),
+        kalan_anyon=kalan_anyon,
+        negatif_ag=kullanilan_ag if kullanilan_ag < 0 else None,
     )
+
+    # Başlık "Normal" ya da "değerleri kontrol edin" diyorsa katkı satırları yalnız sayı olarak kalır:
+    # rozet, asidoz/alkaloz adı ve klasik karşılaştırma başlıkla çelişirdi (Faruk, 2026-12-26)
+    baslik_normal = headline.dominant_mechanism in _NORMAL_BASLIKLAR
+    kontrol_gerekli = na_cl_suphesi or gaz_suphesi or kullanilan_ag < 0 or (
+        be_uyusmuyor and headline.dominant_mechanism.endswith("kontrol edin."))
+    yorumsuz = baslik_normal or kontrol_gerekli
+    mechanism_badges = {} if yorumsuz else _mekanizma_rozetleri(
+        be_used, {"sid": sid_effect, "albumin": albumin_effect, "lactate": lactate_effect,
+                  "residual": residual_effect}, mechanism_analysis.all_mechanisms)
+    if yorumsuz:
+        for m in mechanism_analysis.all_mechanisms:
+            m.description = ("Değerler doğrulanmadan yorumlanmaz." if kontrol_gerekli
+                             else "Diğer etkilerle dengeleniyor; tek başına bozukluk göstermez.")
     
     # Classic Comparison
     classic_comparison = generate_classic_comparison(
-        hco3_used, be_used, sid_effect, inp.albumin_gl, albumin_effect, ag, ag_corrected, sig)
-    
+        hco3_used, be_used, sid_effect, inp.albumin_gl, albumin_effect, ag, ag_corrected, sig_yorum)
+    if yorumsuz:
+        # Fark yokken yazılan nötr cümle yalnız normal hastada doğrudur
+        classic_comparison = ClassicComparison(
+            differences=[], missed_by_classic=[],
+            stewart_advantage="Bu vakada klasik ve Stewart yaklaşımları benzer sonuç veriyor." if baslik_normal else "")
+    elif headline.dominant_mechanism.startswith(_HAFIF_GIZLI_BASLIK):
+        # Başlığın "maskelenmiş" demediği hastada karşılaştırma da demez
+        classic_comparison = ClassicComparison(differences=[], missed_by_classic=[], stewart_advantage="")
+
     # CDS Notes
     cds_notes = generate_cds_notes(
-        sid_values.sid_simple, sid_effect, sig, inp.albumin_gl, inp.lactate,
-        inp.ph, be_used, hco3_used, inp.na, inp.cl, pco2=inp.pco2)
+        ph=inp.ph, pco2=inp.pco2, be=be_used, hco3=hco3_used, na=inp.na, k=inp.k,
+        lactate=inp.lactate, albumin_gl=inp.albumin_gl,
+        sid_effect=sid_effect, albumin_effect=albumin_effect,
+        ag=ag, ag_corrected=ag_corrected, comp_code=comp_code, be_uyusmuyor=be_uyusmuyor)
+    if na_cl_suphesi or gaz_suphesi:
+        # Laktat dışındaki notlar şüpheli değerlere (Na, Cl ya da HCO3) dayanır
+        cds_notes = [n for n in cds_notes if n.category == "laktat"]
+    cds_notes = _basligi_yinelemeyen_notlar(cds_notes, headline.dominant_mechanism)
     
     # Yorumlar
     interpretations = []
     ph_interp, _ = interpret_ph(inp.ph)
     if ph_interp != "Normal": interpretations.append(f"pH: {ph_interp}")
     pco2_interp, _ = interpret_pco2(inp.pco2)
-    if pco2_interp != "Normal": interpretations.append(f"pCO2: {pco2_interp}")
+    if pco2_interp != "Normal":
+        yon = "düşük" if inp.pco2 < PCO2_NORMAL_LOW else "yüksek"
+        if comp_code == CompensationStatus.APPROPRIATE:
+            # Uygun kompanzasyonda pCO2 değişimi ayrı bir bozukluk değil, beklenen yanıttır
+            interpretations.append(f"pCO2: {yon} (beklenen kompanzasyon)")
+        elif comp_code in (CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
+                           CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
+            interpretations.append(f"pCO2: {yon} (kompanzasyon sınırında)")
+        else:
+            interpretations.append(f"pCO2: {pco2_interp}")
     
     if mode == "quick":
         sid_interp, _ = interpret_sid_effect(sid_effect)
@@ -1593,9 +2315,8 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
             res_interp, _ = interpret_residual(residual_effect)
             if res_interp != "Normal": interpretations.append(f"{abs(residual_effect):.1f} mEq/L {res_interp}")
     else:
-        if sig is not None:
-            sig_interp, _ = interpret_sig(sig)
-            if sig_interp != "Normal": interpretations.append(f"SIG: {sig:.1f} - {sig_interp}")
+        if sig_yorum is not None:
+            interpretations.append(f"SIG: {sig_yorum:.1f} mEq/L – {sig_metni}")
     
     # Eksik parametreler (yumuşak dil)
     missing_params = []
@@ -1606,17 +2327,18 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         missing_params.append("Laktat")
         soft_warnings.append(SOFT_MESSAGES["missing_lactate"])
     if mode == "advanced":
-        if inp.k is None: soft_warnings.append(SOFT_MESSAGES["missing_k"])
-        if inp.ca is None: soft_warnings.append(SOFT_MESSAGES["missing_ca"])
-        if inp.mg is None: soft_warnings.append(SOFT_MESSAGES["missing_mg"])
-        if inp.po4 is None: soft_warnings.append(SOFT_MESSAGES["missing_po4"])
+        eksikler = [ad for ad, deger in (("K⁺", inp.k), ("Ca²⁺", inp.ca), ("Mg²⁺", inp.mg), ("fosfat", inp.po4))
+                    if deger is None]
+        if eksikler:
+            soft_warnings.append(SOFT_MESSAGES["sid_approximate"].format(eksikler=_ve_ile_birlestir(eksikler)))
         missing_params.extend(sid_values.sid_full_missing)
     
     if missing_params: flags.append("INCOMPLETE_DATA")
     
     # Dominant disorder
     dominant, disorder_components = determine_dominant_disorder(
-        inp.ph, inp.pco2, be_used, sid_effect, albumin_effect, inp.lactate, residual_effect, sig)
+        inp.ph, inp.pco2, be_used, sid_effect, albumin_effect, inp.lactate, residual_effect, sig_yorum,
+        hco3=hco3_used)
     
     # === LOGGING: Analiz tamamlandı ===
     duration_ms = (time.time() - start_time) * 1000
@@ -1644,6 +2366,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         compensation_details=comp_details,
         observed_expected_diff=obs_exp_diff,
         contribution=contribution, mechanism_analysis=mechanism_analysis, headline=headline,
+        mechanism_badges=mechanism_badges,
         classic_comparison=classic_comparison, cds_notes=cds_notes,
         flags=flags, warnings=warnings, soft_warnings=soft_warnings,
         interpretations=interpretations,

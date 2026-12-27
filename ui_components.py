@@ -10,7 +10,8 @@ from dataclasses import dataclass
 
 from constants import (
     SID_NORMAL_SIMPLE, SID_NORMAL_BASIC, SID_NORMAL_FULL,
-    PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES
+    PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES, AG_HIGH_THRESHOLD,
+    HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH, CDS_K_LOW, CDS_K_HIGH
 )
 from core import classify_anion_gap, CompensationStatus
 
@@ -88,7 +89,7 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬇", "text": "Çok Düşük", "severity": "siddetli", "color": "#FF4444"}
         elif value < 18:
             result = {"emoji": "🟠", "arrow": "⬇", "text": "Düşük", "severity": "orta", "color": "#FF8800"}
-        elif value < 22:
+        elif value < HCO3_NORMAL_LOW:
             result = {"emoji": "🟡", "arrow": "⬇", "text": "Hafif Düşük", "severity": "hafif", "color": "#FFCC00"}
         elif value > 40:
             result = {"emoji": "🚨", "arrow": "⬆", "text": "KRİTİK YÜKSEK", "severity": "kritik", "color": "#FF0000"}
@@ -96,7 +97,7 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬆", "text": "Çok Yüksek", "severity": "siddetli", "color": "#FF4444"}
         elif value > 30:
             result = {"emoji": "🟠", "arrow": "⬆", "text": "Yüksek", "severity": "orta", "color": "#FF8800"}
-        elif value > 26:
+        elif value > HCO3_NORMAL_HIGH:
             result = {"emoji": "🟡", "arrow": "⬆", "text": "Hafif Yüksek", "severity": "hafif", "color": "#FFCC00"}
     
     elif param == "be":
@@ -205,7 +206,7 @@ def render_headline(headline, mechanism_analysis=None):
 
 
 def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float,
-                        hco3_source: str, be_source: str):
+                        hco3_source: str, be_source: str, k: Optional[float] = None):
     """
     Render basic blood gas values with SINGLE arrow and severity-based coloring.
     
@@ -268,6 +269,11 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
             unsafe_allow_html=True
         )
     
+    if k is not None:
+        durum = "⬇ Düşük" if k < CDS_K_LOW else "⬆ Yüksek" if k > CDS_K_HIGH else "Normal"
+        st.markdown(f"**K⁺:** {k:.1f} mmol/L · {'🟢' if durum == 'Normal' else '🔴'} {durum} "
+                    f"({CDS_K_LOW:g}–{CDS_K_HIGH:g})")
+
     render_basic_values_definitions()
 
 
@@ -285,7 +291,7 @@ def render_basic_values_definitions():
             st.markdown(PARAM_DEFINITIONS["be"]["long"])
 
 
-def render_contribution_breakdown(contribution, mechanism_analysis=None):
+def render_contribution_breakdown(contribution, mechanism_analysis=None, badges=None):
     """Render metabolic mechanism analysis - mechanism-focused, non-diagnostic"""
     st.markdown("### ⚖️ Metabolik Mekanizma Analizi")
     
@@ -297,9 +303,10 @@ def render_contribution_breakdown(contribution, mechanism_analysis=None):
                 direction_text = "asidoz yönünde" if mc.direction == "acidosis" else "alkaloz yönünde"
                 
                 level_badge = ""
-                if mc.level == "dominant":
+                rozet = (badges or {}).get("residual" if mc.identifier == "unmeasured" else mc.identifier)
+                if rozet == "dominant":
                     level_badge = "**[DOMINANT]**"
-                elif mc.level == "significant":
+                elif rozet == "significant":
                     level_badge = "*[Anlamlı]*"
                 
                 st.markdown(f"  {bar_color} **{mc.name}:** {mc.effect_meq:+.1f} mEq/L ({mc.contribution_percent:.0f}% katkı) - {direction_text} {level_badge}")
@@ -410,10 +417,12 @@ def render_stewart_params(out, interpret_sig_func):
     
     with c3:
         if out.sig is not None:
-            if out.sig > 2:
-                sig_icon = "🔴⬆"
+            if out.sig_interpretation.startswith("Yorumlanmadı"):
+                sig_icon = "⚪"  # SIG yalnız tam panelde ve metabolik asidozda yorumlanır
             elif out.sig < -2:
                 sig_icon = "🔵⬇"
+            elif not out.sig_interpretation.endswith("yok"):
+                sig_icon = "🔴⬆"  # cümle "kalan" kademesinden gelir; SIG'in sabit bir normali yoktur
             else:
                 sig_icon = "🟢"
             st.metric("SIG", f"{out.sig:.1f}")
@@ -432,17 +441,10 @@ def render_stewart_params(out, interpret_sig_func):
 
 
 def _get_anion_gap_status(value: float) -> Tuple[str, str]:
-    """Three-tier AG classification using citable thresholds.
-
-    Returns (icon, text).
-    """
-    level = classify_anion_gap(value)
-    if level == "normal":
-        return "🟢", "Normal"
-    elif level == "borderline":
-        return "🟡", "Sınırda — albümin düzeltmesi ve klinik bağlam önerilir"
-    else:
-        return "🔴⬆", "Yüksek (HAGMA olası)"
+    """AG durumu, tek eşikle (core.classify_anion_gap). Döner: (simge, metin)."""
+    if classify_anion_gap(value) == "high":
+        return "🔴⬆", f"Yüksek (≥ {AG_HIGH_THRESHOLD:g}); ileri değerlendirme gerekir"
+    return "🟢", f"Yüksek değil (< {AG_HIGH_THRESHOLD:g})"
 
 
 def render_anion_gap(out):
@@ -468,7 +470,7 @@ def render_anion_gap(out):
         with col_ag2:
             st.markdown(PARAM_DEFINITIONS["anion_gap_corrected"]["long"])
     
-    st.caption("Hipoalbüminemide düzeltilmiş AG daha güvenilirdir.")
+    st.caption("Hipoalbüminemide düzeltilmiş AG daha güvenilirdir. Normal aralık laboratuvara göre değişir.")
 
 
 def render_compensation(out):
@@ -488,39 +490,21 @@ def render_classic_comparison(classic_comparison):
         with st.expander("🔍 Klasik Yaklaşıma Göre Fark", expanded=False):
             for diff in classic_comparison.differences:
                 st.markdown(f"• {diff}")
-            st.markdown("---")
-            st.markdown(f"**{classic_comparison.stewart_advantage}**")
+            if classic_comparison.stewart_advantage:
+                st.markdown("---")
+                st.markdown(f"**{classic_comparison.stewart_advantage}**")
             if classic_comparison.missed_by_classic:
                 st.warning("Klasik analizde gözden kaçabilecek durumlar: " + ", ".join(classic_comparison.missed_by_classic))
 
 
 def render_cds_notes(cds_notes):
-    """Render Clinical Decision Support notes"""
+    """Yorum notları: her not tek blok (etiket, ana cümle, nedenler ve uyarılar)."""
     if cds_notes:
-        with st.expander("🧠 Klinik Karar Destek Notları", expanded=False):
-            cat_a = [n for n in cds_notes if n.category == "A"]
-            cat_b = [n for n in cds_notes if n.category == "B"]
-            cat_c = [n for n in cds_notes if n.category == "C"]
-            
-            if cat_a:
-                st.markdown("**A. Fizikokimyasal Zorunluluklar:**")
-                for note in cat_a:
-                    st.markdown(f"• {note.note}")
-            
-            if cat_b:
-                st.markdown("**B. Maskelenme ve Karşıt Etkiler:**")
-                for note in cat_b:
-                    st.markdown(f"• {note.note}")
-            
-            if cat_c:
-                st.markdown("**C. Olası Mekanizmalar:**")
-                for note in cat_c:
-                    st.markdown(f"• *{note.condition}* → {note.note}")
-                    if note.mechanisms:
-                        st.markdown("  Bu patern aşağıdaki mekanizmalarla uyumlu olabilir:")
-                        for m in note.mechanisms:
-                            st.markdown(f"    - {m}")
-                        st.caption("  *Klinik korelasyon ve ek test gerektirir.*")
+        with st.expander("🧠 Yorum Notları", expanded=False):
+            for note in cds_notes:
+                st.markdown(f"**{note.condition}: {note.note}**" if note.note else f"**{note.condition}**")
+                if note.lines:
+                    st.markdown("\n".join(f"- {satir}" for satir in note.lines))
 
 
 def render_soft_warnings(soft_warnings):
@@ -534,7 +518,7 @@ def render_soft_warnings(soft_warnings):
 def render_warnings(out_warnings):
     """Render critical warnings"""
     for w in out_warnings:
-        if "mismatch" in w.lower():
+        if "hesaplanandan" in w:
             st.error(f"❌ {w}")
         else:
             st.warning(f"⚠️ {w}")

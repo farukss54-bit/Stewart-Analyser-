@@ -1,0 +1,58 @@
+.notlar {
+  display: flex;
+  flex-direction: column;
+  max-width: 82ch;
+}
+
+.not {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ana {
+  font-weight: 700;
+}
+
+.onemli {
+  color: var(--acid);
+  font-weight: 500;
+}
+
+.gizli {
+  display: none;
+}
+
+.dugme {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-s);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.yalnizTelefon {
+  display: none;
+}
+
+/* Eşik Analiz.module.css ile aynıdır */
+@media (max-width: 700px) {
+  .telefondaGizli {
+    display: none;
+  }
+
+  .yalnizTelefon {
+    display: block;
+  }
+
+  .dugme {
+    min-height: 44px;
+  }
+}
