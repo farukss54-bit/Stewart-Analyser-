@@ -36,7 +36,8 @@ from constants import (
     COMPENSATION_TOLERANCE,
     VALIDATION_MESSAGES, SOFT_MESSAGES, FLAGS,
     CDS_NOTES, CLASSIC_COMPARISON,
-    EXTREME_THRESHOLDS
+    EXTREME_THRESHOLDS,
+    SAMPLE_RANGES, VENOUS_TEXTS, VENOUS_PCO2_RULE_OUT, VENOUS_PCO2_MARGIN, SampleRange
 )
 from validation import validate_input_dict, validate_csv_row, analyze_na_cl_swap_suspicion, potasyum_uyarisi
 from logger import (
@@ -79,6 +80,7 @@ class StewartInput:
     albumin_gl: Optional[float] = None
     po4: Optional[float] = None
     is_be_base_deficit: bool = False
+    sample_type: str = "arterial"
 
 
 @dataclass
@@ -197,6 +199,10 @@ class CompensationStatus(str, Enum):
     PRIMARY_RESP_ALKALOSIS_SUBACUTE = "primary_resp_alkalosis_subacute"
     PRIMARY_RESP_ALKALOSIS_CHRONIC = "primary_resp_alkalosis_chronic"
     NONE = "none"
+    VENOUS_NOT_ASSESSED = "venous_not_assessed"
+    VENOUS_ACIDEMIA = "venous_acidemia"
+    VENOUS_ALKALEMIA = "venous_alkalemia"
+    VENOUS_AMBIGUOUS = "venous_ambiguous"
 
 
 # Koddan Türkçe statü metni — assess_compensation'ın eskiden döndürdüğü
@@ -214,6 +220,10 @@ COMPENSATION_STATUS_TEXT_TR = {
     CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Subakut respiratuvar alkaloz ile uyumlu",
     CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Kronik respiratuvar alkaloz ile uyumlu",
     CompensationStatus.NONE: "Belirgin primer bozukluk yok",
+    CompensationStatus.VENOUS_NOT_ASSESSED: "Venöz kanda kompanzasyon yorumlanmaz",
+    CompensationStatus.VENOUS_ACIDEMIA: "Venöz kanda kompanzasyon yorumlanmaz",
+    CompensationStatus.VENOUS_ALKALEMIA: "Venöz kanda kompanzasyon yorumlanmaz",
+    CompensationStatus.VENOUS_AMBIGUOUS: "Venöz kanda kompanzasyon yorumlanmaz",
 }
 
 
@@ -567,11 +577,14 @@ _RESP_ASIDOZ_PRIMER = (
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_ACUTE,
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_SUBACUTE,
     CompensationStatus.PRIMARY_RESP_ACIDOSIS_CHRONIC,
+    CompensationStatus.VENOUS_ACIDEMIA,
+    CompensationStatus.VENOUS_AMBIGUOUS,
 )
 _RESP_ALKALOZ_PRIMER = (
     CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE,
     CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE,
     CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC,
+    CompensationStatus.VENOUS_ALKALEMIA,
 )
 
 _Kompanzasyon = Tuple[Optional[float], Optional[float], CompensationStatus, str, Optional[float]]
@@ -656,7 +669,55 @@ def _kompanzasyonu_asiyor(kod: CompensationStatus, fark: Optional[float]) -> boo
     return False
 
 
-def assess_compensation(ph: float, pco2: float, hco3: float, be: float) -> _Kompanzasyon:
+def _venoz_kod(ph: float, pco2: float, be: float) -> CompensationStatus:
+    """Periferik venözde durum kodu (3.2), yukarıdan aşağı ilk uyan."""
+    aralik = SAMPLE_RANGES["venous"]
+    if ph < aralik.ph[0] and be >= aralik.be[0]:                        # R4
+        return CompensationStatus.VENOUS_ACIDEMIA
+    if ph > aralik.ph[1] and be <= aralik.be[1] and pco2 < aralik.pco2[0]:  # R5
+        return CompensationStatus.VENOUS_ALKALEMIA
+    if ph <= aralik.ph[1] and be > aralik.be[1] and pco2 > aralik.pco2[1]:  # R6
+        return CompensationStatus.VENOUS_AMBIGUOUS
+    return CompensationStatus.VENOUS_NOT_ASSESSED
+
+
+def _venoz_yanit_yetersiz(pco2: float, be: float, hco3: float) -> bool:
+    """K3 + K11: metabolik asidozda venöz pCO₂ yanıt yetersizliğini düşündürüyor mu?"""
+    if be >= -CLINICAL_SIGNIFICANCE_THRESHOLD:
+        return False
+    beklenen = calculate_expected_pco2_metabolic_acidosis(hco3)
+    return pco2 > VENOUS_PCO2_RULE_OUT or pco2 > beklenen + VENOUS_PCO2_MARGIN
+
+
+def _venoz_pco2_durumu(pco2: float, be: float, hco3: float) -> str:
+    """Venöz solunum satırı (3.4, ilk tablo)."""
+    aralik = SAMPLE_RANGES["venous"]
+    if pco2 <= VENOUS_PCO2_RULE_OUT:
+        if _venoz_yanit_yetersiz(pco2, be, hco3):
+            return VENOUS_TEXTS["resp_insufficient"]
+        return VENOUS_TEXTS["resp_low_pco2"]
+    if pco2 <= aralik.pco2[1]:
+        return VENOUS_TEXTS["resp_mid_pco2"]
+    return VENOUS_TEXTS["resp_high_pco2"]
+
+
+def _venoz_basligi(kod: CompensationStatus, pco2: float, kalan: float) -> Optional[str]:
+    """Venözde R4/R5/R6 başlığı (3.3); VENOUS_NOT_ASSESSED için None."""
+    if kod == CompensationStatus.VENOUS_ACIDEMIA:
+        if kalan >= CDS_UNMEASURED_MODERATE:
+            return VENOUS_TEXTS["headline_acidemia_high_ag"]
+        return VENOUS_TEXTS["headline_acidemia"].format(pco2=pco2)
+    if kod == CompensationStatus.VENOUS_ALKALEMIA:
+        if kalan >= CDS_UNMEASURED_MODERATE:
+            return VENOUS_TEXTS["headline_alkalemia_high_ag"]
+        return VENOUS_TEXTS["headline_alkalemia"].format(pco2=pco2)
+    if kod == CompensationStatus.VENOUS_AMBIGUOUS:
+        return VENOUS_TEXTS["headline_ambiguous"].format(pco2=pco2)
+    return None
+
+
+def assess_compensation(ph: float, pco2: float, hco3: float, be: float,
+                        sample_type: str = "arterial") -> _Kompanzasyon:
     """
     Primer bozukluk ve kompanzasyon değerlendirmesi — "primer bozukluk ne?" sorusunun tek kaynağı.
 
@@ -664,7 +725,11 @@ def assess_compensation(ph: float, pco2: float, hco3: float, be: float) -> _Komp
     - Alkalemi: simetrik.
     - pH normal aralıkta ve pCO2 ile BE aynı yönde anormal (kompanse tablo): primer bozukluk pH'ın 7.40'a göre
       tarafından seçilir; pH tam 7.40 ise ikinci yorum ayrıntıya yazılır.
+    - Venözde kompanzasyon yorumlanmaz; yalnız durum kodu (3.2) döner.
     """
+    if sample_type == "venous":
+        return None, None, _venoz_kod(ph, pco2, be), "", None
+
     is_acidemia = ph < PH_NORMAL_LOW
     is_alkalemia = ph > PH_NORMAL_HIGH
     is_pco2_high = pco2 > PCO2_NORMAL_HIGH
@@ -719,9 +784,9 @@ def assess_compensation(ph: float, pco2: float, hco3: float, be: float) -> _Komp
 
 # === YORUMLAMA ===
 
-def interpret_ph(ph: float) -> Tuple[str, str]:
-    if ph < PH_NORMAL_LOW: return "Asidemi", "critical"
-    elif ph > PH_NORMAL_HIGH: return "Alkalemi", "critical"
+def interpret_ph(ph: float, aralik: SampleRange = SAMPLE_RANGES["arterial"]) -> Tuple[str, str]:
+    if ph < aralik.ph[0]: return "Asidemi", "critical"
+    elif ph > aralik.ph[1]: return "Alkalemi", "critical"
     return "Normal", "normal"
 
 
@@ -773,7 +838,8 @@ def generate_contribution_breakdown(
     lactate_effect: Optional[float],
     residual_effect: Optional[float],
     pco2: float,
-    be: float
+    be: float,
+    sample_type: str = "arterial"
 ) -> ContributionBreakdown:
     """pH'a etki eden kuvvetlerin ayrıştırılması"""
     
@@ -817,13 +883,16 @@ def generate_contribution_breakdown(
             alkalosis_contributors.append(("Kalan etki", residual_effect, kalan_aciklama))
     
     # Respiratuvar etki
-    respiratory_effect_val = calculate_respiratory_effect(pco2)
-    if pco2 > PCO2_NORMAL_HIGH:
-        resp = ("Asidoz yönünde", respiratory_effect_val, f"pCO2 yüksek ({pco2:.0f} mmHg)")
-    elif pco2 < PCO2_NORMAL_LOW:
-        resp = ("Alkaloz yönünde", respiratory_effect_val, f"pCO2 düşük ({pco2:.0f} mmHg)")
+    if sample_type == "venous":
+        resp = ("Yorumlanmaz", 0.0, "venöz kan")
     else:
-        resp = ("Nötr", 0.0, "pCO2 normal")
+        respiratory_effect_val = calculate_respiratory_effect(pco2)
+        if pco2 > PCO2_NORMAL_HIGH:
+            resp = ("Asidoz yönünde", respiratory_effect_val, f"pCO2 yüksek ({pco2:.0f} mmHg)")
+        elif pco2 < PCO2_NORMAL_LOW:
+            resp = ("Alkaloz yönünde", respiratory_effect_val, f"pCO2 düşük ({pco2:.0f} mmHg)")
+        else:
+            resp = ("Nötr", 0.0, "pCO2 normal")
     
     # Net metabolik etki
     net_metabolic = sid_effect
@@ -1014,6 +1083,10 @@ _RESP_STATUS_MAP = {
     CompensationStatus.PRIMARY_RESP_ALKALOSIS_SUBACUTE: "Primer respiratuvar alkaloz ile uyumlu",
     CompensationStatus.PRIMARY_RESP_ALKALOSIS_CHRONIC: "Primer respiratuvar alkaloz ile uyumlu",
     CompensationStatus.NONE: "Solunumsal bileşen normal",
+    CompensationStatus.VENOUS_NOT_ASSESSED: "",
+    CompensationStatus.VENOUS_ACIDEMIA: "",
+    CompensationStatus.VENOUS_ALKALEMIA: "",
+    CompensationStatus.VENOUS_AMBIGUOUS: "",
 }
 
 # Primer respiratuvar bozukluk manşet başlıkları
@@ -1182,12 +1255,13 @@ _HAFIF_GIZLI_BASLIK = "pH ve BE normal;"
 def _anyon_acigi_basligi(
     ph: float, be: float, hco3: float, ag: float, ag_corrected: Optional[float],
     lactate: Optional[float], sid_effect: float, comp_code: CompensationStatus,
+    aralik: SampleRange = SAMPLE_RANGES["arterial"],
 ) -> Optional[str]:
     """pH/BE'nin gösteremediği iki durumun başlığı: karma bozukluk ve gizli asidoz; ikisi de yoksa None."""
     kalan = _kalan_anyon_acigi(ag, ag_corrected, lactate)
     if _karma_anyon_alkaloz(kalan, sid_effect, comp_code) and comp_code not in _RESP_ALKALOZ_PRIMER:
         return "Yüksek anyon açıklı metabolik asidoz ve metabolik alkaloz birlikte."
-    if not _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code):
+    if not _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code, aralik):
         return None
     kullanilan_ag = ag if ag_corrected is None else ag_corrected
     laktat_yuksek = lactate is not None and lactate > LACTATE_THRESHOLD
@@ -1205,7 +1279,8 @@ def _anyon_acigi_basligi(
     return "pH ve BE normal, ancak yüksek anyon açıklı asidoz maskelenmiş olabilir"
 
 
-def _girilen_be_bozuklugu_gizliyor(ph: float, pco2: float, be_girilen: float) -> bool:
+def _girilen_be_bozuklugu_gizliyor(ph: float, pco2: float, be_girilen: float,
+                                   aralik: SampleRange = SAMPLE_RANGES["arterial"]) -> bool:
     """
     Girilen BE, pH ve pCO2'den hesaplanandan BE_MISMATCH_THRESHOLD'dan çok farklı VE metabolik bozukluğu
     göstermiyor (|BE| ≤ 2 ya da ters işaretli) mi? Örneğin pH 7.10, pCO2 25 iken BE 0 olamaz.
@@ -1217,17 +1292,21 @@ def _girilen_be_bozuklugu_gizliyor(ph: float, pco2: float, be_girilen: float) ->
     beklenen = calculate_be(ph, calculate_hco3(ph, pco2))
     if check_be_consistency(be_girilen, beklenen)[0]:
         return False
-    if PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH and abs(beklenen) <= CLINICAL_SIGNIFICANCE_THRESHOLD:
-        return True  # pH, pCO2 ve hesaplanan BE normal: girilen değer olmayan bir bozukluk gösteriyor
-    return abs(be_girilen) <= CLINICAL_SIGNIFICANCE_THRESHOLD or be_girilen * beklenen < 0
+    if aralik.ph[0] <= ph <= aralik.ph[1] and aralik.be[0] <= beklenen <= aralik.be[1]:
+        if aralik == SAMPLE_RANGES["arterial"]:
+            return True  # pH, pCO2 ve hesaplanan BE normal: girilen değer olmayan bir bozukluk gösteriyor
+        # Venözde normal aralıktaki girilen BE, normal pH ve hesaplanan BE ile çelişki sayılmaz
+        return not (aralik.be[0] <= be_girilen <= aralik.be[1])
+    return (aralik.be[0] <= be_girilen <= aralik.be[1]) or be_girilen * beklenen < 0
 
 
-def _uyusmayan_girdiler(ph: float, pco2: float, be: Optional[float], hco3: Optional[float]) -> str:
+def _uyusmayan_girdiler(ph: float, pco2: float, be: Optional[float], hco3: Optional[float],
+                        aralik: SampleRange = SAMPLE_RANGES["arterial"]) -> str:
     """Girilen BE ve HCO3'ten metabolik durumu yanlış gösterenlerin adı ("BE", "HCO₃", "BE ve HCO₃") ya da ""."""
     adlar = []
-    if be is not None and _girilen_be_bozuklugu_gizliyor(ph, pco2, be):
+    if be is not None and _girilen_be_bozuklugu_gizliyor(ph, pco2, be, aralik):
         adlar.append("BE")
-    if hco3 is not None and _girilen_be_bozuklugu_gizliyor(ph, pco2, calculate_be(ph, hco3)):
+    if hco3 is not None and _girilen_be_bozuklugu_gizliyor(ph, pco2, calculate_be(ph, hco3), aralik):
         adlar.append("HCO₃")
     return " ve ".join(adlar)
 
@@ -1241,6 +1320,14 @@ def _sinirda_ph_basligi(ph: float) -> Optional[str]:
         return None
     ad = "asidemi" if ph < PH_NORMAL_LOW else "alkalemi"
     return f"Hafif {ad}; solunumsal ve metabolik bileşenler tek başına sınırı aşmıyor."
+
+
+def _venoz_sinirda_ph_basligi(ph: float, pco2: float, be: float) -> Optional[str]:
+    """Venözde pH > 7.43, BE normal ve pCO₂ ≥ 38 iken hafif alkalemi başlığı (3.3); değilse None."""
+    aralik = SAMPLE_RANGES["venous"]
+    if ph > aralik.ph[1] and aralik.be[0] <= be <= aralik.be[1] and pco2 >= aralik.pco2[0]:
+        return VENOUS_TEXTS["headline_mild_alkalemia"]
+    return None
 
 
 def _en_buyuk_pay_cumlesi(
@@ -1310,7 +1397,8 @@ def _na_cl_suphesi(na: float, cl: float) -> bool:
 
 
 def _mekanizma_rozetleri(be: float, etkiler: Dict[str, Optional[float]],
-                         mekanizmalar: List[MechanismContribution]) -> Dict[str, str]:
+                         mekanizmalar: List[MechanismContribution],
+                         aralik: SampleRange = SAMPLE_RANGES["arterial"]) -> Dict[str, str]:
     """
     Katkı satırlarının rozeti: {"sid" | "albumin" | "lactate" | "residual": "dominant" | "significant"}.
 
@@ -1329,7 +1417,7 @@ def _mekanizma_rozetleri(be: float, etkiler: Dict[str, Optional[float]],
             continue
         if duzey.get(ad, "significant") in ("dominant", "significant"):
             rozetler[ad] = "significant"
-    if abs(be) > CLINICAL_SIGNIFICANCE_THRESHOLD:
+    if not (aralik.be[0] <= be <= aralik.be[1]):
         ayni_yon = [ad for ad, e in anlamli.items() if e * be > 0]
         en_buyuk = max(ayni_yon, key=lambda ad: abs(anlamli[ad]), default=None)
         if en_buyuk is not None and not (en_buyuk == "residual" and kalan_yorumlanamaz):
@@ -1354,6 +1442,7 @@ def generate_headline(
     eslik_eden_anyon_asidozu: bool = False,
     kalan_anyon: float = 0.0,
     negatif_ag: Optional[float] = None,
+    sample_type: str = "arterial",
 ) -> Headline:
     """
     Generate mechanism-based headline (non-diagnostic).
@@ -1378,11 +1467,12 @@ def generate_headline(
     laktat_baslikta = False
 
     # ÖNCE PRİMER RESPİRATUVAR BOZUKLUKLARı KONTROL ET
-    is_acidemia = ph < PH_NORMAL_LOW
-    is_alkalemia = ph > PH_NORMAL_HIGH
-    is_resp_acidosis = pco2 > PCO2_NORMAL_HIGH
-    is_resp_alkalosis = pco2 < PCO2_NORMAL_LOW
-    is_be_normal = abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
+    aralik = SAMPLE_RANGES["venous"] if sample_type == "venous" else SAMPLE_RANGES["arterial"]
+    is_acidemia = ph < aralik.ph[0]
+    is_alkalemia = ph > aralik.ph[1]
+    is_resp_acidosis = False if sample_type == "venous" else pco2 > PCO2_NORMAL_HIGH
+    is_resp_alkalosis = False if sample_type == "venous" else pco2 < PCO2_NORMAL_LOW
+    is_be_normal = aralik.be[0] <= be <= aralik.be[1]
 
     # Na ve Cl yer değiştirmiş görünüyorsa hiçbir yorum yazılmaz: önce değerlere bakılmalı (Faruk, 2026-12-26)
     if na_cl_suphesi:
@@ -1471,6 +1561,18 @@ def generate_headline(
             pattern_note="",
         )
 
+    # Venözde R4/R5/R6 başlığı: Na/Cl, pH–pCO₂ ve girilen BE/HCO₃ denetimlerinden sonra (3.3)
+    if sample_type == "venous":
+        venoz_baslik = _venoz_basligi(compensation_status, pco2, kalan_anyon)
+        if venoz_baslik is not None:
+            return Headline(
+                dominant_mechanism=venoz_baslik,
+                significant_mechanisms=[],
+                contributing_mechanisms=[],
+                respiratory_status=mechanism_analysis.respiratory_status,
+                pattern_note="",
+            )
+
     # Metabolik asidozda pCO2 düşmeliydi: 45'in üstü ikinci bir bozukluktur (Faruk, 2026-12-27)
     iki_asidoz = be < -CLINICAL_SIGNIFICANCE_THRESHOLD and is_resp_acidosis
 
@@ -1486,13 +1588,18 @@ def generate_headline(
         )
 
     # METABOLİK BOZUKLUKLARı RAPORLA (respiratuvar primer değilse)
+    # Arteriyelde |BE| < 2 (sınır 2.0 ayrı ele alınır); venözde BE'nin kendisi aralığa göre normal mi?
+    be_normal_baslik = (aralik.be[0] <= be <= aralik.be[1] if sample_type == "venous"
+                        else abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD)
+    sinirda_baslik = (_venoz_sinirda_ph_basligi(ph, pco2, be) if sample_type == "venous"
+                      else _sinirda_ph_basligi(ph))
     if anyon_acigi_basligi:
         dominant_str = anyon_acigi_basligi
         dm = mechanism_analysis.dominant_mechanism
         if dm is not None:
             significant_list.append(f"{dm.description} ({_meq_metni(dm.effect_meq)} mEq/L)")
-    elif abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD and not (is_resp_acidosis or is_resp_alkalosis):
-        dominant_str = (_sinirda_ph_basligi(ph) or _maskelenmis_baslik(component_effects)
+    elif be_normal_baslik and not (is_resp_acidosis or is_resp_alkalosis):
+        dominant_str = (sinirda_baslik or _maskelenmis_baslik(component_effects)
                         or _NORMAL_BASLIKLAR[0])
     elif component_effects is not None and _en_buyuk_pay_cumlesi(be, component_effects, ag_yuksek):
         dominant_str = _en_buyuk_pay_cumlesi(be, component_effects, ag_yuksek)
@@ -1513,7 +1620,7 @@ def generate_headline(
         else:
             # |BE| tam sınırda (2.0) ya da pCO2 normal dışı
             solunum_normal = not (is_resp_acidosis or is_resp_alkalosis)
-            dominant_str = (_sinirda_ph_basligi(ph) if solunum_normal else None) or _NORMAL_BASLIKLAR[1]
+            dominant_str = (sinirda_baslik if solunum_normal else None) or _NORMAL_BASLIKLAR[1]
 
     # Başlık artığı söylüyorsa mekanizma listesinin baskın mekanizması başlıktan düşer; bilgi kaybolmasın
     # diye anlamlı mekanizmalara taşınır. Artığın kendisi (ölçülmemiş bileşen) zaten başlık cümlesindedir.
@@ -1580,21 +1687,22 @@ def generate_classic_comparison(
     hco3: float, be: float, sid_effect: float,
     albumin_gl: Optional[float], albumin_effect: Optional[float],
     anion_gap: float, anion_gap_corrected: Optional[float],
-    sig: Optional[float]
+    sig: Optional[float],
+    aralik: SampleRange = SAMPLE_RANGES["arterial"],
 ) -> ClassicComparison:
     """Klasik yaklaşıma göre fark analizi"""
-    
+
     differences = []
     missed = []
     advantage = ""
-    
+
     # HCO3 normal ama SID düşük
-    if HCO3_NORMAL_LOW <= hco3 <= HCO3_NORMAL_HIGH and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+    if aralik.hco3[0] <= hco3 <= aralik.hco3[1] and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         differences.append(CLASSIC_COMPARISON["hco3_normal_sid_low"])
         missed.append("SID düşük - güçlü iyon asidozu ile uyumlu")
-    
+
     # BE normal ama SID düşük
-    if -2 <= be <= 2 and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+    if aralik.be[0] <= be <= aralik.be[1] and sid_effect < -CLINICAL_SIGNIFICANCE_THRESHOLD:
         differences.append(CLASSIC_COMPARISON["normal_be_low_sid"])
         missed.append("Maskelenmiş asidoz olabilir")
     
@@ -1642,10 +1750,11 @@ def _karma_anyon_alkaloz(kalan: float, sid_effect: float, comp_code: Compensatio
 
 
 def _gizli_asidoz(ph: float, be: float, hco3: float, ag: float, ag_corrected: Optional[float],
-                  lactate: Optional[float], comp_code: CompensationStatus) -> bool:
+                  lactate: Optional[float], comp_code: CompensationStatus,
+                  aralik: SampleRange = SAMPLE_RANGES["arterial"]) -> bool:
     """pH, BE ve HCO3 normalken (düzeltilmiş) anyon açığı yüksek ya da laktat > 2 mi?"""
-    normal = (PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH and abs(be) <= CLINICAL_SIGNIFICANCE_THRESHOLD
-              and HCO3_NORMAL_LOW <= hco3 <= HCO3_NORMAL_HIGH)
+    normal = (aralik.ph[0] <= ph <= aralik.ph[1] and aralik.be[0] <= be <= aralik.be[1]
+              and aralik.hco3[0] <= hco3 <= aralik.hco3[1])
     if not normal or comp_code in _RESP_ASIDOZ_PRIMER or comp_code in _RESP_ALKALOZ_PRIMER:
         return False
     yuksek_ag = classify_anion_gap(ag if ag_corrected is None else ag_corrected) == "high"
@@ -1888,6 +1997,7 @@ def determine_dominant_disorder(
     albumin_effect: Optional[float], lactate: Optional[float],
     residual_effect: Optional[float], sig: Optional[float],
     hco3: Optional[float] = None,
+    sample_type: str = "arterial",
 ) -> Tuple[str, List[str]]:
     """
     Baskın bozukluk ve bileşenleri.
@@ -1901,7 +2011,7 @@ def determine_dominant_disorder(
 
     if hco3 is None:
         hco3 = calculate_hco3(ph, pco2)
-    _, _, comp, _, fark = assess_compensation(ph, pco2, hco3, be)
+    _, _, comp, _, fark = assess_compensation(ph, pco2, hco3, be, sample_type=sample_type)
     asiyor = _kompanzasyonu_asiyor(comp, fark)
 
     components = []
@@ -1943,6 +2053,17 @@ def determine_dominant_disorder(
     alkaloz.sort(key=lambda b: b[1], reverse=True)
     alkaloz_adlari = [ad for ad, _ in alkaloz]
 
+    # 0. VENÖZ: R4/R5/R6 belirlenemez; normal ise normal, değilse metabolik dal (respiratuvar bileşen yok)
+    if sample_type == "venous":
+        venoz_aralik = SAMPLE_RANGES["venous"]
+        if comp in (CompensationStatus.VENOUS_ACIDEMIA, CompensationStatus.VENOUS_ALKALEMIA,
+                    CompensationStatus.VENOUS_AMBIGUOUS):
+            return "undetermined", []
+        if venoz_aralik.be[0] <= be <= venoz_aralik.be[1]:
+            if venoz_aralik.ph[0] <= ph <= venoz_aralik.ph[1]:
+                return "normal", []
+            return "undetermined", []
+
     # 1. PRİMER RESPİRATUVAR (assess_compensation kararı)
     # HCO3- beklenen kronik kompanzasyonu aşıyorsa eşlik eden metabolik bozukluk vardır → mikst
     if comp in _RESP_ASIDOZ_PRIMER:
@@ -1960,10 +2081,16 @@ def determine_dominant_disorder(
         return "respiratory_alkalosis", components
 
     # 2. PRİMER METABOLİK (assess_compensation kararı)
-    if comp in (CompensationStatus.APPROPRIATE, CompensationStatus.ADDED_RESP_ACIDOSIS,
-                CompensationStatus.ADDED_RESP_ALKALOSIS,
-                CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
-                CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
+    metabolik_kodlar = (
+        CompensationStatus.APPROPRIATE, CompensationStatus.ADDED_RESP_ACIDOSIS,
+        CompensationStatus.ADDED_RESP_ALKALOSIS,
+        CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
+        CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE,
+    )
+    # Venözde BE anormal ve R4/R5/R6 dışı (VENOUS_NOT_ASSESSED) metabolik dalla sürer
+    if sample_type == "venous" and comp == CompensationStatus.VENOUS_NOT_ASSESSED:
+        metabolik_kodlar = metabolik_kodlar + (CompensationStatus.VENOUS_NOT_ASSESSED,)
+    if comp in metabolik_kodlar:
         # "Sınırda" kademe "olabilir" düzeyindedir; baskın bozukluğa respiratuvar bileşen eklemez
         if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
             components = asidoz_adlari + (["hypoalbuminemic_alkalosis"] if has_alb_alkalosis else [])  # maskeleme
@@ -2187,9 +2314,11 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
                 if sig_duzeyi != "normal":
                     sig_yorum = sig
     
+    aralik = SAMPLE_RANGES["venous"] if inp.sample_type == "venous" else SAMPLE_RANGES["arterial"]
+
     # Kompanzasyon
     expected_pco2, expected_hco3, comp_code, comp_details, obs_exp_diff = assess_compensation(
-        inp.ph, inp.pco2, hco3_used, be_used)
+        inp.ph, inp.pco2, hco3_used, be_used, sample_type=inp.sample_type)
     comp_status_text = COMPENSATION_STATUS_TEXT_TR[comp_code]
     
     # === LOGGING: Kompanzasyon değerlendirmesi ===
@@ -2203,7 +2332,8 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     
     # Contribution Breakdown
     contribution = generate_contribution_breakdown(
-        sid_effect, albumin_effect, lactate_effect, residual_effect, inp.pco2, be_used)
+        sid_effect, albumin_effect, lactate_effect, residual_effect, inp.pco2, be_used,
+        sample_type=inp.sample_type)
     
     # Mechanism Analysis (contribution-based)
     mechanism_analysis = analyze_mechanisms(
@@ -2220,10 +2350,13 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     
     na_cl_suphesi = _na_cl_suphesi(inp.na, inp.cl)
     gaz_suphesi = hco3_calculated > HCO3_IMPLAUSIBLE
+    if inp.sample_type == "venous":
+        # Venöz solunum satırı başlık kurulmadan önce yazılır (3.4)
+        mechanism_analysis.respiratory_status = _venoz_pco2_durumu(inp.pco2, be_used, hco3_used)
     if gaz_suphesi:
         mechanism_analysis.respiratory_status = ""
     uyusmayan_girdi = _uyusmayan_girdiler(
-        inp.ph, inp.pco2, be_used if be_source == "manual" else None, inp.hco3)
+        inp.ph, inp.pco2, be_used if be_source == "manual" else None, inp.hco3, aralik)
     be_uyusmuyor = bool(uyusmayan_girdi)
     kullanilan_ag = ag if ag_corrected is None else ag_corrected
     kalan_anyon = _kalan_anyon_acigi(ag, ag_corrected, inp.lactate)
@@ -2240,7 +2373,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         uyusmayan_girdi=uyusmayan_girdi,
         ag_yuksek=classify_anion_gap(ag if ag_corrected is None else ag_corrected) == "high",
         anyon_acigi_basligi=_anyon_acigi_basligi(
-            inp.ph, be_used, hco3_used, ag, ag_corrected, inp.lactate, sid_effect, comp_code),
+            inp.ph, be_used, hco3_used, ag, ag_corrected, inp.lactate, sid_effect, comp_code, aralik),
         na_cl_suphesi=na_cl_suphesi,
         gaz_suphesi=gaz_suphesi,
         # Notun "asidoz var" dediği koşul (_solunum_notu); BE normalken yalnız "olabilir" denir
@@ -2248,6 +2381,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
                                   and kalan_anyon >= CDS_UNMEASURED_MODERATE),
         kalan_anyon=kalan_anyon,
         negatif_ag=kullanilan_ag if kullanilan_ag < 0 else None,
+        sample_type=inp.sample_type,
     )
 
     # Başlık "Normal" ya da "değerleri kontrol edin" diyorsa katkı satırları yalnız sayı olarak kalır:
@@ -2258,7 +2392,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     yorumsuz = baslik_normal or kontrol_gerekli
     mechanism_badges = {} if yorumsuz else _mekanizma_rozetleri(
         be_used, {"sid": sid_effect, "albumin": albumin_effect, "lactate": lactate_effect,
-                  "residual": residual_effect}, mechanism_analysis.all_mechanisms)
+                  "residual": residual_effect}, mechanism_analysis.all_mechanisms, aralik)
     if yorumsuz:
         for m in mechanism_analysis.all_mechanisms:
             m.description = ("Değerler doğrulanmadan yorumlanmaz." if kontrol_gerekli
@@ -2266,7 +2400,8 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     
     # Classic Comparison
     classic_comparison = generate_classic_comparison(
-        hco3_used, be_used, sid_effect, inp.albumin_gl, albumin_effect, ag, ag_corrected, sig_yorum)
+        hco3_used, be_used, sid_effect, inp.albumin_gl, albumin_effect, ag, ag_corrected, sig_yorum,
+        aralik)
     if yorumsuz:
         # Fark yokken yazılan nötr cümle yalnız normal hastada doğrudur
         classic_comparison = ClassicComparison(
@@ -2289,19 +2424,20 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     
     # Yorumlar
     interpretations = []
-    ph_interp, _ = interpret_ph(inp.ph)
+    ph_interp, _ = interpret_ph(inp.ph, aralik)
     if ph_interp != "Normal": interpretations.append(f"pH: {ph_interp}")
-    pco2_interp, _ = interpret_pco2(inp.pco2)
-    if pco2_interp != "Normal":
-        yon = "düşük" if inp.pco2 < PCO2_NORMAL_LOW else "yüksek"
-        if comp_code == CompensationStatus.APPROPRIATE:
-            # Uygun kompanzasyonda pCO2 değişimi ayrı bir bozukluk değil, beklenen yanıttır
-            interpretations.append(f"pCO2: {yon} (beklenen kompanzasyon)")
-        elif comp_code in (CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
-                           CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
-            interpretations.append(f"pCO2: {yon} (kompanzasyon sınırında)")
-        else:
-            interpretations.append(f"pCO2: {pco2_interp}")
+    if inp.sample_type != "venous":
+        pco2_interp, _ = interpret_pco2(inp.pco2)
+        if pco2_interp != "Normal":
+            yon = "düşük" if inp.pco2 < PCO2_NORMAL_LOW else "yüksek"
+            if comp_code == CompensationStatus.APPROPRIATE:
+                # Uygun kompanzasyonda pCO2 değişimi ayrı bir bozukluk değil, beklenen yanıttır
+                interpretations.append(f"pCO2: {yon} (beklenen kompanzasyon)")
+            elif comp_code in (CompensationStatus.ADDED_RESP_ACIDOSIS_BORDERLINE,
+                               CompensationStatus.ADDED_RESP_ALKALOSIS_BORDERLINE):
+                interpretations.append(f"pCO2: {yon} (kompanzasyon sınırında)")
+            else:
+                interpretations.append(f"pCO2: {pco2_interp}")
     
     if mode == "quick":
         sid_interp, _ = interpret_sid_effect(sid_effect)
@@ -2338,7 +2474,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     # Dominant disorder
     dominant, disorder_components = determine_dominant_disorder(
         inp.ph, inp.pco2, be_used, sid_effect, albumin_effect, inp.lactate, residual_effect, sig_yorum,
-        hco3=hco3_used)
+        hco3=hco3_used, sample_type=inp.sample_type)
     
     # === LOGGING: Analiz tamamlandı ===
     duration_ms = (time.time() - start_time) * 1000

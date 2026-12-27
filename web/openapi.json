@@ -730,7 +730,11 @@
           "primary_resp_alkalosis_acute",
           "primary_resp_alkalosis_subacute",
           "primary_resp_alkalosis_chronic",
-          "none"
+          "none",
+          "venous_not_assessed",
+          "venous_acidemia",
+          "venous_alkalemia",
+          "venous_ambiguous"
         ],
         "title": "CompensationStatus"
       },
