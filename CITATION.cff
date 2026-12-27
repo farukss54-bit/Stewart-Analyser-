@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Stewart Analyser"
+abstract: "Education-focused web application for blood gas evaluation with the Stewart-Fencl physicochemical approach."
+authors:
+  - family-names: "Akyıldız"
+    given-names: "Selman Faruk"
+license: MIT
+repository-code: "https://github.com/farukss54-bit/Stewart-Analyser-"
+url: "https://n7fyxlln7scrqcnsbssn9w.streamlit.app/"
+keywords:
+  - acid-base
+  - blood gas analysis
+  - Stewart approach
+  - strong ion difference

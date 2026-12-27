@@ -47,3 +47,16 @@ def test_bayt_dosyasi_da_okunur():
 def test_potasyum_uyarisi_toplu_analizde_de_var():
     s = _satirlar("ph,pco2,na,cl,k\n7.40,40,140,104,6.8\n")[0]
     assert s["warnings"].count("ciddi hiperkalemi") == 1
+
+
+@pytest.mark.parametrize("metin", [
+    "ph;pco2;na;cl;lactate\n7,25;25;136;100;8,5\n",      # Türkçe Excel
+    "\ufeffph;pco2;na;cl;lactate\r\n7,25;25;136;100;8,5;\r\n",
+    "ph;pco2;na;cl;lactate\n7.25;25;136;100;8.5\n",
+])
+def test_noktali_virgullu_dosya(metin):
+    for kaynak in (metin, io.BytesIO(metin.encode("utf-8"))):
+        s = process_batch(read_batch_csv(kaynak), "quick")[0][0]
+        assert (s["status"], s["ph"], s["lactate"]) == ("OK", 7.25, 8.5)
+    satir = client.post("/api/batch", json={"csv": metin, "mode": "quick"}).json()["rows"][0]
+    assert (satir["ph"], satir["status"]) == (7.25, "OK")

@@ -26,7 +26,7 @@ export default function AnyonAcigi({ sonuc, esik }: Props) {
       <h2 id="ag-baslik" className={styles.h2}>
         Anyon açığı
       </h2>
-      <div className={styles.kutu}>
+      <div className={`${styles.kutu} ${ag.yuksek ? styles.yuksek : ""}`}>
         <dl className={styles.sayilar}>
           <div className={styles.sayi}>
             <dt>Ölçülen</dt>

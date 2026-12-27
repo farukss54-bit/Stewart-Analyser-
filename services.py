@@ -25,7 +25,10 @@ def read_batch_csv(kaynak):
     """
     icerik = kaynak if isinstance(kaynak, str) else kaynak.read()
     ac = io.StringIO if isinstance(icerik, str) else io.BytesIO
-    df = pd.read_csv(ac(icerik))
+    # Türkçe Excel alanları noktalı virgülle ayırır; ondalık virgülü validation.sanitize_numeric çevirir
+    basliklar = (icerik if isinstance(icerik, str) else icerik.decode("utf-8", "replace")).lstrip().split("\n", 1)[0]
+    ayirac = ";" if basliklar.count(";") > basliklar.count(",") else ","
+    df = pd.read_csv(ac(icerik), sep=ayirac)
     if isinstance(df.index, pd.RangeIndex):
         return df
     fazla = df.index.nlevels
@@ -34,7 +37,7 @@ def read_batch_csv(kaynak):
                          "ya da nokta kullanın.")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", pd.errors.ParserWarning)
-        return pd.read_csv(ac(icerik), index_col=False)
+        return pd.read_csv(ac(icerik), sep=ayirac, index_col=False)
 
 
 def process_batch(df, mode):

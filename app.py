@@ -28,7 +28,7 @@ from constants import (
     ALBUMIN_MIN_GDL, ALBUMIN_MAX_GDL, ALBUMIN_NORMAL_GDL,
     PO4_MIN, PO4_MAX, PO4_NORMAL,
     P_MOLAR_MASS, MG_MOLAR_MASS,
-    BE_MIN, BE_MAX,
+    BE_MIN, BE_MAX, HCO3_MIN, HCO3_MAX,
     UI_TEXTS, SAMPLE_CASES, REFERENCES
 )
 from validation import mgdl_to_mmol
@@ -229,6 +229,11 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
     should_stop = False
     
     if verify_mode:
+        # Hesaplanan değer giriş aralığının dışındaysa kutu boş açılır: Streamlit aralık dışı başlangıçta
+        # çöker, sınıra çekilen değer ise cihaz değeriymiş gibi analize girerdi
+        def baslangic(hesaplanan, en_az, en_cok):
+            return hesaplanan if en_az <= hesaplanan <= en_cok else None
+
         st.info("💡 Cihaz değerini girmek tutarlılık kontrolü sağlar. Fark >2 mEq/L ise uyarı alırsınız.")
         
         verify_col1, verify_col2 = st.columns(2)
@@ -238,12 +243,14 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
             if hco3_verify:
                 hco3_manual = st.number_input(
                     "Cihaz HCO₃⁻ (mEq/L)", 
-                    5.0, 50.0, hco3_calc, 0.1,
+                    HCO3_MIN, HCO3_MAX, baslangic(hco3_calc, HCO3_MIN, HCO3_MAX), 0.1,
                     key=f"{mode_prefix}_hco3_manual"
                 )
-                hco3_diff = abs(hco3_manual - hco3_calc)
+                hco3_diff = 0.0 if hco3_manual is None else abs(hco3_manual - hco3_calc)
                 
-                if hco3_diff > 2:
+                if hco3_manual is None:
+                    st.info("Cihaz değeri girilmedi; hesaplanan HCO₃ kullanılacak.")
+                elif hco3_diff > 2:
                     st.error(f"🚨 HCO₃ farkı: {hco3_diff:.1f} mEq/L (hesaplanan: {hco3_calc:.1f})")
                     st.warning("Bu fark önemli. Örnek kalitesi, cihaz kalibrasyonu veya giriş hatası olabilir.")
                 else:
@@ -258,12 +265,16 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
                 with be_col1:
                     be_manual = st.number_input(
                         "Cihaz BE (mEq/L)", 
-                        BE_MIN, BE_MAX, be_calc, 0.1,
+                        BE_MIN, BE_MAX, baslangic(be_calc, BE_MIN, BE_MAX), 0.1,
                         key=f"{mode_prefix}_be_manual"
                     )
                 with be_col2:
                     is_bd = st.checkbox("BD", key=f"{mode_prefix}_is_bd", help="Base Deficit olarak girdiyseniz işaretleyin")
                 
+                if be_manual is None:
+                    st.info("Cihaz değeri girilmedi; hesaplanan BE kullanılacak.")
+                    return hco3_to_use, None, False, should_stop
+
                 # BD ise işareti çevir
                 be_effective = -be_manual if is_bd else be_manual
                 be_diff = abs(be_effective - be_calc)

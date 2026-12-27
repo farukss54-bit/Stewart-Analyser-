@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { KAPALI_BASLANGICLAR, katkilar, notBloklari, ozetSatirlari, type Sonuc } from "./sonuc";
+import { anyonAcigi, KAPALI_BASLANGICLAR, katkilar, notBloklari, ozetSatirlari, type Sonuc } from "./sonuc";
 
 // Uydurma hastalar; etkiler çekirdeğin gerçek çıktısından
 function hasta(be: number, sid: number, albumin: number | null, laktat: number | null, kalan: number, baslik = ""): Sonuc {
@@ -124,5 +124,16 @@ describe("ozetSatirlari", () => {
       { ad: "Metabolik bileşen", deger: "Eşlik eden: Laktat aracılı asidoz" },
       { ad: "Solunumsal yanıt", deger: "Uygun solunumsal kompanzasyon" },
     ]);
+  });
+});
+
+describe("anyonAcigi.yuksek (kırmızı renk)", () => {
+  it.each([
+    [8.6, 10.1, false],
+    [10, 15, true],
+    [22, null, true],
+  ])("ölçülen %s, düzeltilmiş %s → %s", (olculen, duzeltilmis, beklenen) => {
+    const s = { ...hasta(-5, -5, 0, 0, 0), anion_gap: olculen, anion_gap_corrected: duzeltilmis } as Sonuc;
+    expect(anyonAcigi(s, 15).yuksek).toBe(beklenen);
   });
 });

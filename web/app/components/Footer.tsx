@@ -8,7 +8,8 @@ export default function Footer() {
       <Referanslar />
       <p>
         Bu araç fizyolojik mekanizmaları tanımlar; tanı veya tedavi önerisi değildir. Eğitim
-        amaçlıdır, klinik kararlar uzman hekim değerlendirmesi gerektirir.
+        amaçlıdır, klinik kararlar uzman hekim değerlendirmesi gerektirir. Bu aracın klinik doğrulaması
+        henüz yapılmamıştır.
       </p>
       <SurumEtiketi />
     </footer>

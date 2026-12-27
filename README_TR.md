@@ -227,7 +227,7 @@ AGENTS.md dosyasını okuyarak proje kurallarını, mimarisini ve sık karşıla
 
 ## ⚕️ Yasal Uyarı
 
-Bu uygulama **eğitim amaçlıdır** ve fizyolojik mekanizmaları tanımlar. Tanı koymaz, tedavi önerisi vermez. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir.
+Bu uygulama **eğitim amaçlıdır** ve fizyolojik mekanizmaları tanımlar. Tanı koymaz, tedavi önerisi vermez. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir. **Bu aracın klinik doğrulaması henüz yapılmamıştır.**
 
 ---
 

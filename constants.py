@@ -602,6 +602,10 @@ CDS_NOTES = {
         "Ağır hipoperfüzyonu öncelikle düşündürür.",
         "Olası nedenler: septik ya da kardiyojenik şok, arrest sonrası dönem.",
         "Kaçırılmaması gereken: mezenter iskemisi, metformin, siyanür zehirlenmesi.",
+        # Brindley 2007 (PMID 17420492): glikolat Radiometer 700'de laktatı yalancı yükseltir, denenen öteki dört
+        # cihazda çok az. O hastada kalan anyon açığı küçük görünür. > 10 sınırı kaynaktan değil, bu kademeden gelir.
+        "Kaçırılmaması gereken: etilen glikol zehirlenmesi bazı kan gazı cihazlarında laktatı yalancı yüksek "
+        "gösterebilir. Şüphe varsa laktat merkez laboratuvarda tekrarlanmalı, osmol açığına bakılmalı.",
         "Laktat tekrarı seyri gösterir.",
     ],
 
@@ -795,7 +799,7 @@ geliştirilmiş, fizyolojiye dayalı bir eğitim ve yorum aracıdır; tanı koym
 - **Maskelenmiş bozuklukları** (örn. hipoalbüminemi + asidoz) ortaya çıkarır  
 - Her bileşenin **ayrı ayrı katkısını** gösterir
 """,
-    "disclaimer": "⚕️ Fizyolojiye dayalı eğitim ve yorum aracıdır; tanı koymaz, klinik karar vermez. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir.",
+    "disclaimer": "⚕️ Fizyolojiye dayalı eğitim ve yorum aracıdır; tanı koymaz, klinik karar vermez. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir. Bu aracın klinik doğrulaması henüz yapılmamıştır.",
     "disclaimer_short": "Eğitim amaçlıdır. Klinik karar için uzman değerlendirmesi gerekir.",
     # Kanın türü sorulmaz; pH/pCO2 aralıkları ve kompanzasyon arteriyeldir. Venöz-arteriyel pCO2 farkının
     # uyum sınırları ±20 mmHg'ye varır (Kelly 2010, PMID 21143397). İki arayüz de bu metni kullanır.

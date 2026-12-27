@@ -552,6 +552,8 @@ export interface AnyonAcigiDegerleri {
   olculen: number;
   /** Albümin girilmediyse null */
   duzeltilmis: number | null;
+  /** Yorumlanan değer (düzeltilmiş, yoksa ölçülen) eşikte ya da üstünde mi? Kırmızı yalnız o zaman kullanılır */
+  yuksek: boolean;
   esik: number;
   /** Çubuk ölçeği: en az 0–30 */
   olcek: { min: number; max: number };
@@ -575,6 +577,7 @@ export function anyonAcigi(
   return {
     olculen,
     duzeltilmis,
+    yuksek: (duzeltilmis ?? olculen) >= esik,
     esik,
     olcek: { min: 0, max: Math.max(30, Math.ceil((Math.max(...noktalar) + 3) / 5) * 5) },
     metin: anyonAcigiMetni(olculen, duzeltilmis, esik),

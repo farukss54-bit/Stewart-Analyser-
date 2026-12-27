@@ -227,7 +227,7 @@ Read the AGENTS.md file to learn about project rules, architecture, and common p
 
 ## ⚕️ Legal Disclaimer
 
-This application is **for educational purposes only** and describes physiological mechanisms. It does not diagnose or recommend treatment. All clinical decisions require expert physician evaluation.
+This application is **for educational purposes only** and describes physiological mechanisms. It does not diagnose or recommend treatment. All clinical decisions require expert physician evaluation. **This tool has not yet been clinically validated.**
 
 ---
 
