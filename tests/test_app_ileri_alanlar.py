@@ -33,6 +33,8 @@ def test_ileri_parametreler_varsayilan_olarak_girilmedi():
 
 def test_girilmeyen_parametreler_analizde_uyari_uretir():
     at = _gelismis()
+    at.radio(key="sample_type").set_value("Arteriyel")
+    at.run()
     at.button[0].click()
     at.run()
     metin = " ".join(str(w.value) for w in at.markdown) + " ".join(str(w.value) for w in at.caption)

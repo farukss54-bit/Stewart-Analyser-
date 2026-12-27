@@ -35,6 +35,9 @@ def _analiz(mod: str, ph: float, pco2: float, cihaz_be: float, bd: bool) -> AppT
     else:
         on = "quick"
 
+    at.radio(key="sample_type").set_value("Arteriyel")
+    at.run()
+
     at.number_input(key=f"{on}_ph").set_value(ph)
     at.number_input(key=f"{on}_pco2").set_value(pco2)
     at.run()

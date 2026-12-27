@@ -76,7 +76,9 @@ with st.expander("ℹ️ Bu araç hakkında", expanded=False):
 
 # Disclaimer
 st.caption(f"⚕️ {UI_TEXTS['disclaimer_short']}")
-st.info(UI_TEXTS["arterial_notice"])
+
+# Arayüz etiketleri → çekirdek örnek türü kodu; "Arteriyel"/"Venöz" çevirisi yalnız burada yapılır
+SAMPLE_TYPE_CHOICES = {"Arteriyel": "arterial", "Venöz": "venous"}
 
 
 # =============================================================================
@@ -133,6 +135,8 @@ if selected_case != "-- Seçiniz --":
     st.sidebar.caption(f"💡 {case['teaching_point']}")
     if st.sidebar.button("🔄 Değerleri Yükle", use_container_width=True):
         values = case["values"]
+        # Hazır vaka arteriyel değerlerdir; önceki seçim "Venöz" kalmışsa arteriyel olur
+        st.session_state["sample_type"] = "Arteriyel"
         # Temel parametreler (hem quick hem advanced)
         for key in ["ph", "pco2", "na", "cl"]:
             if key in values:
@@ -193,11 +197,13 @@ def create_download_csv(inp, out):
     return df.to_csv(index=False).encode("utf-8")
 
 
-def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
+def render_derived_values_section(ph: float, pco2: float, mode_prefix: str,
+                                  sample_type: str = "arterial"):
     """
     Türetilmiş değerler (HCO₃ ve BE) için ortak UI bileşeni.
     Her iki modda da aynı mantığı kullanır.
-    
+    sample_type: BE işaret denetiminin normal sınırlarını belirler.
+
     Returns:
         tuple: (hco3_to_use, be_to_use, is_be_base_deficit, should_stop)
     """
@@ -280,7 +286,7 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
                 be_diff = abs(be_effective - be_calc)
                 
                 # İşaret hatası kontrolü
-                sign_check = check_be_sign_error(ph, be_effective)
+                sign_check = check_be_sign_error(ph, be_effective, sample_type)
                 
                 if sign_check["has_error"]:
                     st.warning(sign_check["message"])
@@ -309,11 +315,32 @@ def render_derived_values_section(ph: float, pco2: float, mode_prefix: str):
 
 
 # =============================================================================
+# SAMPLE TYPE SELECTION
+# =============================================================================
+
+sample_type = None
+if not batch_mode:
+    sample_type_label = st.radio(
+        "Kan örneği",
+        list(SAMPLE_TYPE_CHOICES),
+        index=None,
+        horizontal=True,
+        key="sample_type",
+    )
+    sample_type = SAMPLE_TYPE_CHOICES.get(sample_type_label)
+    if sample_type is None:
+        st.info("Kan örneğinin türünü seçin.")
+    else:
+        st.info(UI_TEXTS[f"{sample_type}_notice"])
+
+
+# =============================================================================
 # BATCH MODE
 # =============================================================================
 
 if batch_mode:
     st.header("📊 Batch Analiz")
+    st.info(UI_TEXTS["batch_sample_type_notice"])
     st.caption(UI_TEXTS["electrolyte_source_notice"])
     
     # Sample CSV download
@@ -390,7 +417,8 @@ elif mod == "Hızlı (Klinik)":
         pco2 = st.number_input("pCO₂ (mmHg)", PCO2_MIN, PCO2_MAX, step=0.1, key="quick_pco2")
         
         # Türetilmiş değerler bölümü
-        hco3, be_input, is_bd, should_stop = render_derived_values_section(ph, pco2, "quick")
+        hco3, be_input, is_bd, should_stop = render_derived_values_section(
+            ph, pco2, "quick", sample_type or "arterial")
     
     with col2:
         st.subheader("Elektrolitler")
@@ -417,15 +445,16 @@ elif mod == "Hızlı (Klinik)":
             albumin_gl = None
     
     # === ANALYZE BUTTON ===
-    analyze_disabled = should_stop
-    
+    analyze_disabled = should_stop or sample_type is None
+
     if should_stop:
         st.error("🚫 İşaret hatası düzeltilmeden analiz yapılamaz. Lütfen yukarıdaki uyarıyı kontrol edin.")
-    
+
     if st.button("🔬 Analiz Et", type="primary", use_container_width=True, disabled=analyze_disabled):
         inp = StewartInput(
             ph=ph, pco2=pco2, na=na, cl=cl, k=k, hco3=hco3, be=be_input,
-            is_be_base_deficit=is_bd, lactate=lactate, albumin_gl=albumin_gl
+            is_be_base_deficit=is_bd, lactate=lactate, albumin_gl=albumin_gl,
+            sample_type=sample_type
         )
         out, val = analyze_stewart(inp, "quick")
         
@@ -443,28 +472,29 @@ elif mod == "Hızlı (Klinik)":
         # Headline
         if out.headline:
             render_headline(out.headline, out.mechanism_analysis)
-        st.info(UI_TEXTS["arterial_notice"])
-        
+        st.info(UI_TEXTS[f"{sample_type}_notice"])
+
         st.divider()
-        
+
         # Warnings
         render_warnings(out.warnings)
-        
+
         # Basic values
-        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source, k=k)
-        
+        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source,
+                            k=k, sample_type=sample_type)
+
         st.divider()
-        
+
         # Contribution breakdown
         if out.contribution:
             render_contribution_breakdown(out.contribution, out.mechanism_analysis, out.mechanism_badges)
-        
+
         st.divider()
-        
+
         # SID table
         st.subheader("🔍 SID Değerleri")
         render_sid_table(out, interpret_sid_direction)
-        
+
         # Anyon açığı normalken de görünür (Faruk, 2026-12-27); değerler şüpheliyken yalnız yüksekse
         if not out.headline.dominant_mechanism.endswith("kontrol edin.") or any(classify_anion_gap(ag) == "high"
                for ag in (out.anion_gap, out.anion_gap_corrected) if ag is not None):
@@ -505,7 +535,8 @@ else:  # Gelişmiş mod
         pco2 = st.number_input("pCO₂", PCO2_MIN, PCO2_MAX, step=0.1, key="adv_pco2")
         
         # Türetilmiş değerler bölümü
-        hco3, be_input, is_bd, should_stop = render_derived_values_section(ph, pco2, "adv")
+        hco3, be_input, is_bd, should_stop = render_derived_values_section(
+            ph, pco2, "adv", sample_type or "arterial")
     
     with col2:
         st.subheader("Elektrolitler")
@@ -552,17 +583,18 @@ else:  # Gelişmiş mod
                 albumin_gl = alb_gdl * 10
     
     # === ANALYZE BUTTON ===
-    analyze_disabled = should_stop
-    
+    analyze_disabled = should_stop or sample_type is None
+
     if should_stop:
         st.error("🚫 İşaret hatası düzeltilmeden analiz yapılamaz. Lütfen yukarıdaki uyarıyı kontrol edin.")
-    
+
     if st.button("🔬 Gelişmiş Analiz", type="primary", use_container_width=True, disabled=analyze_disabled):
         inp = StewartInput(
             ph=ph, pco2=pco2, na=na, cl=cl, k=k,
             ca=ca, mg=mg, lactate=lactate,
             albumin_gl=albumin_gl, po4=po4,
-            hco3=hco3, be=be_input, is_be_base_deficit=is_bd
+            hco3=hco3, be=be_input, is_be_base_deficit=is_bd,
+            sample_type=sample_type
         )
         out, val = analyze_stewart(inp, "advanced")
         
@@ -580,28 +612,29 @@ else:  # Gelişmiş mod
         # Headline
         if out.headline:
             render_headline(out.headline, out.mechanism_analysis)
-        st.info(UI_TEXTS["arterial_notice"])
-        
+        st.info(UI_TEXTS[f"{sample_type}_notice"])
+
         st.divider()
-        
+
         # Warnings
         render_warnings(out.warnings)
-        
+
         # Basic values
-        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source, k=k)
-        
+        render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source,
+                            k=k, sample_type=sample_type)
+
         st.divider()
-        
+
         # Contribution breakdown
         if out.contribution:
             render_contribution_breakdown(out.contribution, out.mechanism_analysis, out.mechanism_badges)
-        
+
         st.divider()
-        
+
         # SID table
         st.subheader("🔍 SID Değerleri")
         render_sid_table(out, interpret_sid_direction)
-        
+
         # Stewart parameters (advanced only)
         render_stewart_params(out, None)
         

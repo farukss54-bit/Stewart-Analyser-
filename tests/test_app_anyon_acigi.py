@@ -19,6 +19,8 @@ def _hizli_analiz(ph, pco2, na, cl) -> AppTest:
     for ad, deger in (("ph", ph), ("pco2", pco2), ("na", na), ("cl", cl)):
         at.number_input(key=f"quick_{ad}").set_value(float(deger))
     at.run()
+    at.radio(key="sample_type").set_value("Arteriyel")
+    at.run()
     next(b for b in at.button if "Analiz" in b.label).click()
     at.run()
     assert not at.exception
