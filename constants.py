@@ -2,6 +2,8 @@
 # Stewart Asit-Baz Analizi - Sabitler, CDS Notları ve Hazır Vakalar
 # Literatür Referanslı Threshold Dokümantasyonu
 
+from typing import NamedTuple
+
 # =============================================================================
 # 📚 LİTERATÜR REFERANSLARI
 # =============================================================================
@@ -495,6 +497,120 @@ REFERENCE_RANGES = {
     "lactate": (0.5, 2.0),          # Normal laktat
 }
 
+# =============================================================================
+# 🩸 KAN ÖRNEĞİ TÜRÜ: ARTERİYEL / PERİFERİK VENÖZ
+# =============================================================================
+# Kararlar K1–K11, Faruk (2026-12-27). Yalnız periferik venöz kapsanır (K9); santral venöz ve
+# kapiller kapsam dışıdır. AG 15, kalan AG 15/20, laktat 2/4/10, K, albümin, SID ve ±2 etki
+# anlamlılığı eşiği iki türde aynıdır; değişen yalnız pH, pCO₂, HCO₃ ve BE'nin sınıflanmasıdır.
+
+class SampleRange(NamedTuple):
+    """Bir örnek türünde pH, pCO₂, HCO₃ ve BE'nin normal aralıkları (alt, üst; sınırlar dahil)."""
+    ph: tuple[float, float]
+    pco2: tuple[float, float]
+    hco3: tuple[float, float]
+    be: tuple[float, float]
+
+SAMPLE_RANGES: dict[str, SampleRange] = {
+    # Arteriyel aralıklar mevcut sabitlerden kurulur; sayı yeniden yazılmaz.
+    "arterial": SampleRange(
+        ph=(PH_NORMAL_LOW, PH_NORMAL_HIGH),
+        pco2=(PCO2_NORMAL_LOW, PCO2_NORMAL_HIGH),
+        hco3=(HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH),
+        be=(-CLINICAL_SIGNIFICANCE_THRESHOLD, CLINICAL_SIGNIFICANCE_THRESHOLD),
+    ),
+    # Venöz aralıklar: Ress 2021 (DOI 10.1515/cclm-2020-1224), 134 sağlıklı kişi, periferik venöz,
+    # aç, turnike ≤ 1 dk, 15 dk içinde ölçüm, tek cihaz (ABL827). Kaynaktaki BE aralığı
+    # −1.9…+4.5; alt sınır −2'ye yuvarlandı. Yazarlar her laboratuvarın aralığı kendi
+    # hastalarında (örn. 20 kişi) sınamasını önerir.
+    "venous": SampleRange(
+        ph=(7.30, 7.43),
+        pco2=(38.0, 58.0),
+        hco3=(22.0, 30.0),
+        be=(-2.0, 4.5),
+    ),
+}
+
+# Venöz pCO₂ ≤ 45 mmHg: arteriyel hiperkapni olasılığı düşük (K2). 45, Byrne 2025 Cochrane
+# derlemesinde (DOI 10.1002/14651858.CD010841.pub2) sınanan venöz eşiğin ta kendisidir: 6 çalışma,
+# 805 kişi, duyarlılık %98.1 (%90.9–99.6), özgüllük %53.6; kesinlik düşük/çok düşük. Hasta başı
+# cihaz kullanan bir çalışmada (Ibrahim 2011) duyarlılık %84. Kelly 2010 (DOI
+# 10.1111/j.1742-6723.2010.01344.x): 45 sınırı laboratuvar cihazıyla %100, hasta başı cihazla %79
+# duyarlı. Woods 2015 (DOI 10.1136/emermed-2014-204599.2): KOAH atağında normal venöz pCO₂
+# hiperkapniyi dışlar. Dürüstçe: 45'in altında hiperkapni tümüyle dışlanmaz; hasta başı cihazlarda
+# daha çok kaçar (bir çalışmada kaçırmamak için sınır 30'a inmiş). Bu yüzden metin "olası değil"
+# değil "olasılığı düşük" der (K2).
+VENOUS_PCO2_RULE_OUT = 45.0
+
+# K11 (Faruk, 2026-12-27): BE < −2 ve venöz pCO₂ > beklenen arteriyel pCO₂ + 20 ise de yanıt
+# yetersizliği kuşkusu çıkar; K3 uyarısı 45'in altına genişler. 20, venöz-arteriyel pCO₂ sapmasının
+# ±20 mmHg'ye varabildiğini bildiren Kelly 2010'dan (DOI 10.1111/j.1742-6723.2010.01344.x) alındı.
+VENOUS_PCO2_MARGIN = 20.0
+
+# Venöz metinler (K10, Faruk 2026-12-27; şartnamedeki cümleler aynen). R4–R6, K3 ve K11 klinik
+# mantıktır; doğrudan sınayan bir çalışma yoktur. K11'deki 20 mmHg, Kelly 2010'daki ±20 mmHg
+# sapmadan alındı. Venözde "respiratuvar asidoz/alkaloz" tanı adı geçmez.
+VENOUS_TEXTS: dict[str, str] = {
+    # --- 3.3 Başlık ---
+    # R4: pH < 7.30 ve BE ≥ −2
+    "headline_acidemia": (
+        "Asidemi metabolik olarak açıklanmıyor (venöz pCO₂ {pco2:g} mmHg); "
+        "hiperkapni için arteriyel gaz alınmalı."),
+    # R4 ve kalan AG ≥ 15
+    "headline_acidemia_high_ag": (
+        "Asidemi ve yüksek anyon açığı birlikte; hiperkapni de olabilir, arteriyel gaz alınmalı."),
+    # R5: pH > 7.43, BE ≤ +4.5 ve pCO₂ < 38
+    "headline_alkalemia": (
+        "Alkalemi metabolik olarak açıklanmıyor (venöz pCO₂ {pco2:g} mmHg); "
+        "hiperventilasyon olabilir, arteriyel gazla doğrulanmalı."),
+    # R5 ve kalan AG ≥ 15
+    "headline_alkalemia_high_ag": (
+        "Alkalemi ve yüksek anyon açığı birlikte; hiperventilasyon ve metabolik asidoz birlikte olabilir."),
+    # R6: pH ≤ 7.43, BE > +4.5 ve pCO₂ > 58
+    "headline_ambiguous": (
+        "Baz fazlası ve yüksek venöz pCO₂ ({pco2:g} mmHg) birlikte; "
+        "kronik hiperkapni ya da metabolik alkaloz olabilir, arteriyel gaz alınmalı."),
+    # pH > 7.43, BE normal, pCO₂ ≥ 38, başka bulgu yok
+    "headline_mild_alkalemia": "Hafif alkalemi; venöz değerlerle nedeni ayrılamıyor.",
+
+    # --- 3.4 Solunum satırı (respiratory_status) ---
+    # Venöz pCO₂ ≤ 45 ama yanıt yetersizliği kuşkusu var (K3 + K11)
+    "resp_insufficient": (
+        "Venöz pCO₂ bu asidoz için yüksek olabilir; arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz."),
+    # Venöz pCO₂ ≤ 45, kuşku yok (K2: "olası değil" değil "olasılığı düşük")
+    "resp_low_pco2": (
+        "Venöz pCO₂ 45 mmHg ya da altında; arteriyel hiperkapni olasılığı düşük, klinik kuşku varsa "
+        "arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz."),
+    # 45 < venöz pCO₂ ≤ 58
+    "resp_mid_pco2": "Venöz pCO₂ ile hiperkapni dışlanamaz; kompanzasyon yorumlanmaz.",
+    # venöz pCO₂ > 58
+    "resp_high_pco2": (
+        "Venöz pCO₂ yüksek; hiperkapni için arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz."),
+
+    # --- 3.4 Venöz solunum notu (en çok bir; category="venoz_solunum") ---
+    # R4
+    "note_acidemia": "Hiperkapni olabilir; arteriyel gazla doğrulanmalı.",
+    # R5
+    "note_alkalemia": "Hiperventilasyon olabilir; arteriyel gazla doğrulanmalı.",
+    # Yanıt yetersizliği kuşkusu (K3 + K11)
+    "note_insufficient": "Venöz pCO₂ bu asidoz için yüksek olabilir ({pco2:g} mmHg).",
+    "note_insufficient_line": (
+        "Kaçırılmaması gereken: solunum kası yorgunluğu ya da hipoventilasyon; arteriyel gaz alınmalı."),
+    # pH normal, BE < −2, pCO₂ < 38
+    "note_chronic_hyperventilation": "Baz açığı kronik hiperventilasyonun kompanzasyonu da olabilir.",
+    # pH normal ve BE > +4.5, ya da R6
+    "note_chronic_hypercapnia": "Baz fazlası kronik hiperkapninin kompanzasyonu da olabilir.",
+    "note_arterial_gas_needed": "Ayrım için arteriyel gaz gerekir.",
+    # pCO₂ > 58
+    "note_high_pco2": "Venöz pCO₂ yüksek ({pco2:g} mmHg).",
+    "note_high_pco2_line": "Hiperkapni için arteriyel gaz alınmalı.",
+    # Laktat notu çıkıyorsa (laktat > 2) sonuna eklenir. van Tienhoven 2019
+    # (DOI 10.1016/j.ajem.2019.01.034): venöz laktat ≤ 2 arteriyel laktat yüksekliğini dışlar (duyarlılık
+    # %97–100); > 2 ise klinik duruma göre arteriyelle doğrulanmalı.
+    "note_lactate": (
+        "Venöz laktat arteriyelden yüksek çıkabilir; klinik duruma göre arteriyel örnekle doğrulanmalı."),
+}
+
 # === YUMUŞAK MESAJLAR (Yargılamayan dil) ===
 SOFT_MESSAGES = {
     "missing_albumin": "Albümin değeri girilmediği için hipoalbüminemi etkisi değerlendirilemedi.",
@@ -801,9 +917,16 @@ geliştirilmiş, fizyolojiye dayalı bir eğitim ve yorum aracıdır; tanı koym
 """,
     "disclaimer": "⚕️ Fizyolojiye dayalı eğitim ve yorum aracıdır; tanı koymaz, klinik karar vermez. Tüm klinik kararlar uzman hekim değerlendirmesi gerektirir. Bu aracın klinik doğrulaması henüz yapılmamıştır.",
     "disclaimer_short": "Eğitim amaçlıdır. Klinik karar için uzman değerlendirmesi gerekir.",
-    # Kanın türü sorulmaz; pH/pCO2 aralıkları ve kompanzasyon arteriyeldir. Venöz-arteriyel pCO2 farkının
-    # uyum sınırları ±20 mmHg'ye varır (Kelly 2010, PMID 21143397). İki arayüz de bu metni kullanır.
-    "arterial_notice": "Yorumlar arteriyel kan içindir. Venöz kanda pCO₂ ve kompanzasyon yorumu güvenilir değildir.",
+    # Örnek türü arayüzde seçilir (K7); arteriyel seçiliyken bu not görünür. Venöz-arteriyel pCO₂
+    # farkı ±20 mmHg'ye varır (Kelly 2010, DOI 10.1111/j.1742-6723.2010.01344.x). İki arayüz de bu
+    # metni kullanır. Metin K10'da onaylandı (Faruk, 2026-12-27).
+    "arterial_notice": "Yorumlar arteriyel kan içindir. Örnek venözse “Venöz” seçilmeli; venöz pCO₂ ile kompanzasyon yorumlanamaz.",
+    # Yalnız periferik venöz için (K9). Şok ve karma bozuklukta veri sınırlıdır (Kelly 2010);
+    # Prasad 2023 (DOI 10.1186/s12245-023-00486-0) hipotansif 250 hastada iyi uyum bildirir, ama
+    # pCO₂ uyum sınırı yine ±10 mmHg'dir.
+    "venous_notice": "Periferik venöz kan için geçerlidir; santral venöz örnekte kullanılmamalı. Şokta ve karma bozuklukta venöz değerler yanıltabilir.",
+    # CSV sütunu kuralı (K8, Faruk 2026-12-27).
+    "batch_sample_type_notice": "Venöz örnekler için dosyaya sample_type sütunu ekleyin (arterial ya da venous). Sütun yoksa bütün satırlar arteriyel sayılır.",
     # Aynı hastalarda Na-Cl ve AG kan gazı cihazında ~3 mEq/L düşük bulunmuştur (Morimatsu 2003, PMID 12717128);
     # başka bir cihazda fark küçüktür (Allardet-Servent 2017, PMID 28072822), bu yüzden sabit düzeltme yapılmaz.
     "electrolyte_source_notice": "Na ve Cl'yi aynı cihazdan girin. Kan gazı cihazında Na−Cl farkı ve anyon açığı merkez laboratuvardan farklı çıkabilir.",
