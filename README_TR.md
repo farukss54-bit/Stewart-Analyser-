@@ -36,6 +36,7 @@ Klasik asit-baz analizinin (Henderson-Hasselbalch, anyon gap) ötesinde, **güç
 | **Gelişmiş** | Tam Stewart analizi: SIDa, SIDe, SIG, Atot. Tam mekanizma analizi. |
 
 ### Girdi Yöntemleri
+- 🩸 **Kan örneği türü** — Tek hasta analizinden önce Arteriyel ya da Venöz seçilir; varsayılanı yoktur
 - ✏️ **Manuel giriş** — Hızlı veya gelişmiş form
 - 📂 **Batch CSV** — Toplu analiz, satır satır validasyon
 - 📚 **Hazır Vakalar** — Eğitim amaçlı vakalar
@@ -177,27 +178,44 @@ pytest --cov=. --cov-report=html
 
 ## 📖 Kullanım
 
+### Kan Örneği Türü
+Tek hasta analizinden önce kan örneği türü seçilir: **Arteriyel** ya da **Venöz**. Varsayılanı yoktur; tür seçilmeden Analiz düğmesi kapalı kalır. Hazır vaka yüklenince tür Arteriyel olur. Toplu analizde tür formdan seçilmez; bunun yerine `sample_type` sütunu kullanılır (bkz. Batch Analiz).
+
+**Venöz mod** periferik venöz kan normal aralıklarını kullanır: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 ile +4.5 mEq/L. Diğer eşikler ve ±2 mEq/L etki eşiği arteriyel modla aynıdır; arteriyel davranış değişmez.
+
+**Venöz modun sınırları:**
+- Yalnız **periferik venöz** kan içindir; santral venöz örnekte kullanılmaz. Kapiller örnekler kapsam dışıdır.
+- Şokta ve karma bozuklukta venöz değerler yanıltabilir.
+- Kompanzasyon yorumlanmaz.
+- Venöz pCO₂ ile solunumsal tanı (respiratuvar asidoz/alkaloz) konmaz; araç olası hiperkapni ya da hiperventilasyonu belirtir ve gerektiğinde arteriyel gaz ister.
+- Venöz modun klinik doğrulaması yapılmamıştır.
+
 ### Hızlı Mod
 1. Sidebar'dan "Hızlı (Klinik)" seç
-2. pH, pCO₂, Na, Cl gir
-3. İsteğe bağlı: laktat, albümin
-4. "Analiz Et" butonuna tıkla
+2. Kan örneği türünü seç: "Arteriyel" ya da "Venöz"
+3. pH, pCO₂, Na, Cl gir
+4. İsteğe bağlı: laktat, albümin
+5. "Analiz Et" butonuna tıkla
 
 ### Gelişmiş Mod
 1. Sidebar'dan "Gelişmiş" seç
-2. Elindeki parametreleri gir (K, iyonize Ca, Mg, fosfat, laktat ve albümin isteğe bağlıdır; Mg ve fosfat mmol/L ya da mg/dL girilebilir)
-3. SIG hesaplaması ve tam mekanizma analizi gör. SIG sayı olarak her zaman gösterilir; yorumu yalnızca bu altı parametrenin hepsi girildiğinde ve metabolik asidoz varken (BE < −2) yapılır
+2. Kan örneği türünü seç: "Arteriyel" ya da "Venöz"
+3. Elindeki parametreleri gir (K, iyonize Ca, Mg, fosfat, laktat ve albümin isteğe bağlıdır; Mg ve fosfat mmol/L ya da mg/dL girilebilir)
+4. SIG hesaplaması ve tam mekanizma analizi gör. SIG sayı olarak her zaman gösterilir; yorumu yalnızca bu altı parametrenin hepsi girildiğinde ve metabolik asidoz varken (BE < −2) yapılır
 
 ### Hazır Vakalar
-1. Sidebar'dan "📚 Hazır Vakalar" bölümünden vaka seç
+1. Sidebar'dan "📚 Hazır Vakalar" bölümünden vaka seç (hazır vakalar arteriyeldir; yükleme kan örneği türünü Arteriyel yapar)
 2. "🔄 Değerleri Yükle" butonuna tıkla
 3. Eğitim notunu ve klasik karşılaştırmayı incele
 
 ### Batch Analiz
 1. CSV dosyası yükle (her satır bir hasta)
-2. Otomatik validasyon ve analiz
-3. `status` sütununa bak: `OK`, `CHECK` (analiz edildi ama Na/Cl kolonları yer değiştirmiş ya da iyonize yerine total Ca girilmiş olabilir; değerleri kontrol et) ya da `ERROR` (analiz edilmedi)
-4. Sonuçları indir
+2. İsteğe bağlı `sample_type` sütunu: `arterial` ya da `venous` (`arteriyel`, `venöz` ve `venoz` de kabul edilir; büyük/küçük harf ve kenar boşlukları önemsizdir)
+   - Sütun yoksa bütün satırlar arteriyel sayılır.
+   - Sütun varken hücre boş ya da tanınmıyorsa satır hata verir (`ERROR`; hata `sample_type`'ı anar).
+3. Otomatik validasyon ve analiz
+4. `status` sütununa bak: `OK`, `CHECK` (analiz edildi ama Na/Cl kolonları yer değiştirmiş ya da iyonize yerine total Ca girilmiş olabilir; değerleri kontrol et) ya da `ERROR` (analiz edilmedi)
+5. Sonuçları indir; başarılı satırlarda sonuç CSV'sinde `sample_type` sütunu da yer alır
 
 ---
 

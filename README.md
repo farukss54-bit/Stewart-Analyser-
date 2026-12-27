@@ -36,6 +36,7 @@ Beyond classical acid-base analysis (Henderson-Hasselbalch, anion gap), this too
 | **Advanced** | Full Stewart analysis: SIDa, SIDe, SIG, Atot. Complete mechanism analysis. |
 
 ### Input Methods
+- 🩸 **Blood sample type** — Arterial or Venous must be selected before analyzing a single patient; there is no default
 - ✏️ **Manual entry** — Quick or advanced form
 - 📂 **Batch CSV** — Bulk analysis with row-by-row validation
 - 📚 **Sample Cases** — Educational cases
@@ -177,27 +178,44 @@ pytest --cov=. --cov-report=html
 
 ## 📖 Usage
 
+### Blood Sample Type
+Before a single-patient analysis, choose the blood sample type: **Arterial** or **Venous**. There is no default; the Analyze button stays disabled until a type is selected. Loading a sample case sets the type to Arterial. In batch analysis no type is chosen in the form; use the `sample_type` column instead (see Batch Analysis).
+
+**Venous mode** uses peripheral venous reference ranges: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 to +4.5 mEq/L. Other thresholds and the ±2 mEq/L effect threshold are the same as in arterial mode; arterial behaviour is unchanged.
+
+**Limits of venous mode:**
+- It is intended for **peripheral venous** blood only; it is not to be used for central venous samples. Capillary samples are out of scope.
+- Venous values may be misleading in shock and in mixed disorders.
+- Compensation is not interpreted.
+- No respiratory diagnosis (respiratory acidosis/alkalosis) is made from venous pCO₂; the tool notes possible hypercapnia or hyperventilation and asks for an arterial blood gas where needed.
+- The venous mode has not been clinically validated.
+
 ### Quick Mode
 1. Select "Quick (Clinical)" from sidebar
-2. Enter pH, pCO₂, Na, Cl
-3. Optional: lactate, albumin
-4. Click "Analyze"
+2. Choose the blood sample type: "Arterial" or "Venous"
+3. Enter pH, pCO₂, Na, Cl
+4. Optional: lactate, albumin
+5. Click "Analyze"
 
 ### Advanced Mode
 1. Select "Advanced" from sidebar
-2. Enter the available parameters (K, ionized Ca, Mg, phosphate, lactate and albumin are optional; Mg and phosphate accept mmol/L or mg/dL)
-3. View SIG calculation and full mechanism analysis. SIG is always shown as a number, but it is interpreted only when all six optional parameters are entered and metabolic acidosis is present (BE < −2)
+2. Choose the blood sample type: "Arterial" or "Venous"
+3. Enter the available parameters (K, ionized Ca, Mg, phosphate, lactate and albumin are optional; Mg and phosphate accept mmol/L or mg/dL)
+4. View SIG calculation and full mechanism analysis. SIG is always shown as a number, but it is interpreted only when all six optional parameters are entered and metabolic acidosis is present (BE < −2)
 
 ### Sample Cases
-1. Select a case from "📚 Sample Cases" in sidebar
+1. Select a case from "📚 Sample Cases" in sidebar (sample cases are arterial; loading one sets the blood sample type to Arterial)
 2. Click "🔄 Load Values" button
 3. Review educational notes and classic comparison
 
 ### Batch Analysis
 1. Upload a CSV file (one row per patient)
-2. Automatic validation and analysis
-3. Check the `status` column: `OK`, `CHECK` (analyzed, but the Na/Cl columns may be swapped or Ca may be total rather than ionized; verify the values) or `ERROR` (not analyzed)
-4. Download results
+2. Optional `sample_type` column: `arterial` or `venous` (`arteriyel`, `venöz` and `venoz` are also accepted; case and surrounding spaces are ignored)
+   - If the column is absent, all rows are treated as arterial.
+   - If the column is present and a cell is empty or unrecognised, that row fails with an `ERROR` mentioning `sample_type`.
+3. Automatic validation and analysis
+4. Check the `status` column: `OK`, `CHECK` (analyzed, but the Na/Cl columns may be swapped or Ca may be total rather than ionized; verify the values) or `ERROR` (not analyzed)
+5. Download results; for successful rows the result CSV also includes a `sample_type` column
 
 ---
 

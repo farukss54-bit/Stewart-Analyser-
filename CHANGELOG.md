@@ -1,5 +1,24 @@
 # Sürüm notları
 
+## [Yayımlanmadı]
+
+### Kan örneği türü (arteriyel / venöz)
+- Analizden önce kan örneği türü seçilir (Arteriyel ya da Venöz); tek hasta analizinde varsayılan tür yoktur,
+  tür seçilmeden analiz yapılamaz. Hazır vaka yüklemek seçimi Arteriyel yapar.
+- Venöz mod yalnız periferik venöz kan içindir; santral venöz örnekte kullanılmaz (kapiller de kapsam dışıdır).
+  Şokta ve karma bozuklukta venöz değerler yanıltabilir. Venöz modun klinik doğrulaması yapılmamıştır.
+- Venöz normal aralıklar: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 ile +4.5 mEq/L.
+  Diğer eşikler ve ±2 mEq/L etki eşiği iki türde aynıdır.
+- Venözde kompanzasyon yorumlanmaz; venöz pCO₂ ile solunumsal tanı (respiratuvar asidoz/alkaloz) konmaz.
+  Araç olası hiperkapni ya da hiperventilasyonu belirtir ve gerektiğinde arteriyel gaz ister.
+- Toplu CSV'de isteğe bağlı `sample_type` sütunu (`arterial` ya da `venous`; `arteriyel`, `venöz`, `venoz` de
+  kabul edilir). Sütun yoksa bütün satırlar arteriyel sayılır; sütun varken hücre boş ya da tanınmıyorsa satır
+  hata verir.
+- Tek analiz sonuç CSV'sinin sonuna `sample_type` sütunu eklendi; başarılı satırlarda toplu analiz sonuç
+  dosyasında da `sample_type` sütunu yer alır.
+- API (`/api/analyze` ve `/api/derived` isteklerinde `sample_type`; `/api/meta` venöz aralıkları ve bildirimleri
+  döner), Streamlit ve web arayüzü örnek türünü destekler.
+
 ## [4.0.0] - 2026-12-27
 
 **Bu sürüm aynı hastayı 3.5.0'dan farklı yorumlayabilir.** Eşikler, başlıklar ve yorum notları değişti.
