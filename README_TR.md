@@ -168,6 +168,7 @@ pytest --cov=. --cov-report=html
 │   ├── AGENTS.md       # Ajan rehberi (AI geliştiriciler için)
 │   ├── SUNUCU_KURULUMU.md    # Ev sunucusu kurulum rehberi
 │   └── BE_FORMUL_RAPORU.txt  # BE formül doğrulama raporu
+├── CHANGELOG.md        # Sürüm notları
 ├── README.md           # İngilizce sürüm
 └── README_TR.md        # Bu dosya
 ```

@@ -169,6 +169,7 @@ pytest --cov=. --cov-report=html
 │   ├── SUNUCU_KURULUMU.md    # Home server setup guide (Turkish)
 │   └── BE_FORMUL_RAPORU.txt  # BE formula verification report
 ├── README.md           # This file
+├── CHANGELOG.md        # Release notes (Turkish)
 └── README_TR.md        # Turkish version
 ```
 
