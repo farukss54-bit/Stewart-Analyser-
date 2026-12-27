@@ -21,6 +21,7 @@ import {
   type Gorunum,
   type Hatalar,
   type Mod,
+  type OrnekTuru,
 } from "../lib/form";
 import { girilmeyenCumlesi, type Sonuc } from "../lib/sonuc";
 import { useTuretilmis } from "../lib/useTuretilmis";
@@ -58,6 +59,7 @@ export default function Analiz() {
   const sinirlar = meta.tur === "hazir" ? meta.meta.limits : undefined;
 
   const [mod, setMod] = useState<Mod>("hizli");
+  const [ornekTuru, setOrnekTuru] = useState<OrnekTuru | null>(null);
   const [gorunum, setGorunum] = useState<Gorunum>("tekli");
   const [degerler, setDegerler] = useState<Degerler>(BOS_DEGERLER);
   const [albuminBirimi, setAlbuminBirimi] = useState<AlbuminBirimi>("g/L");
@@ -76,7 +78,7 @@ export default function Analiz() {
     Object.entries(tumHatalar).filter(([ad]) => dokunulan[ad as AlanAnahtari]),
   ) as Hatalar;
 
-  const turetilmisIstek = turetilmisIstegi(degerler, cihaz, sinirlar);
+  const turetilmisIstek = turetilmisIstegi(degerler, cihaz, sinirlar, ornekTuru);
   const turetilmis = useTuretilmis(turetilmisIstek);
 
   const cihazBeVar = turetilmisIstek?.be_device !== undefined;
@@ -87,6 +89,7 @@ export default function Analiz() {
   const hataVar = Object.keys(tumHatalar).length > 0;
   const analizEtkin =
     meta.tur === "hazir" &&
+    ornekTuru !== null &&
     eksik.length === 0 &&
     !hataVar &&
     !cihazBekliyor &&
@@ -100,12 +103,13 @@ export default function Analiz() {
     setAnaliz((onceki) => (onceki.tur === "bos" ? onceki : { tur: "bekliyor", mesaj }));
   }
 
-  // Yeni hasta: önceki hastanın hiçbir değeri formda kalmaz (seçili birimler korunur)
+  // Yeni hasta: önceki hastanın hiçbir değeri formda kalmaz (seçili birimler korunur, tür sıfırlanır)
   function temizle() {
     sonIstek.current?.abort();
     setAnaliz({ tur: "bos" });
     setDegerler(BOS_DEGERLER);
     setCihaz(BOS_CIHAZ);
+    setOrnekTuru(null);
     setDokunulan({});
     ilkAlanaGit();
   }
@@ -114,11 +118,18 @@ export default function Analiz() {
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-alan="ph"]')?.focus());
   }
 
-  // Mod değişince önceki sonuç gizlenir (başka modun sonucu başka alanlara dayanır); girilen değerler korunur
+  // Mod değişince önceki sonuç gizlenir (başka modun sonucu başka alanlara dayanır); girilen değerler ve tür korunur
   function modDegisti(yeni: Mod) {
     if (yeni === mod) return;
     sonucuGizle("Mod değişti. Yeniden analiz edin.");
     setMod(yeni);
+  }
+
+  // Tür değişince önceki sonuç gizlenir ve süren istek iptal edilir; aynı türe yeniden basmak sonucu gizlemez
+  function ornekDegisti(yeni: OrnekTuru) {
+    if (yeni === ornekTuru) return;
+    sonucuGizle("Kan örneği değişti. Yeniden analiz edin.");
+    setOrnekTuru(yeni);
   }
 
   function degerDegisti(ad: AlanAdi, deger: string) {
@@ -141,6 +152,8 @@ export default function Analiz() {
     setAlbuminBirimi("g/L");
     setMineralBirimi("mmol/L");
     setCihaz(yuklenen.cihaz);
+    // Hazır vakalar arteriyel değerlerdir; önceki seçim "Venöz" kalmışsa arteriyel olur
+    setOrnekTuru("arterial");
     setDokunulan({});
     setGorunum("tekli");
     setVakaPaneliAcik(false);
@@ -192,7 +205,7 @@ export default function Analiz() {
     Object.values(degerler).some((d) => d.trim() !== "") && JSON.stringify(degerler) !== JSON.stringify(yuklenenVaka);
 
   async function gonder() {
-    const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi);
+    const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi, ornekTuru);
     if (istek === null) return;
 
     sonIstek.current?.abort();
@@ -215,13 +228,14 @@ export default function Analiz() {
     if (hataVar) return "Hata gösteren alanları düzeltin.";
     if (cihazDenetlenemedi) return "Cihaz değerleri denetlenemedi. API’ye ulaşılamıyor.";
     if (cihazBekliyor) return "Cihaz değerleri denetleniyor…";
+    if (ornekTuru === null) return "Kan örneğinin türünü seçin.";
     if (eksik.length > 0) {
       const dolu = ZORUNLU_SAYISI - eksik.length;
       return `Zorunlu ${ZORUNLU_SAYISI} alandan ${dolu}’${SAYI_EKI[dolu]} dolu. Eksik: ${eksik.map((a) => a.etiket).join(", ")}.`;
     }
     if (mod === "gelismis") {
       // Girilmeyen isteğe bağlı değerler SIG'in kesinliğini azaltır
-      const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi);
+      const istek = analizIstegi(degerler, albuminBirimi, cihaz, sinirlar, mod, mineralBirimi, ornekTuru);
       const girilmeyen = istek && girilmeyenCumlesi(istek);
       if (girilmeyen) return `${girilmeyen}; SIG yaklaşık hesaplanacak.`;
       return "Fizyolojik mekanizmaları tanımlar; tanı veya tedavi önerisi değildir.";
@@ -249,6 +263,7 @@ export default function Analiz() {
       <div className={styles.govde} hidden={gorunum !== "tekli"}>
         <GirisPaneli
           mod={mod}
+          ornekTuru={ornekTuru}
           degerler={degerler}
           albuminBirimi={albuminBirimi}
           mineralBirimi={mineralBirimi}
@@ -265,6 +280,7 @@ export default function Analiz() {
           onBirim={birimDegisti}
           onMineralBirim={mineralBirimiDegisti}
           onCihaz={cihazDegisti}
+          onOrnekTuru={ornekDegisti}
           onGonder={gonder}
           onTemizle={temizle}
         />

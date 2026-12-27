@@ -5,6 +5,8 @@ export type AlanAdi = "ph" | "pco2" | "na" | "cl" | "lactate" | "albumin" | "k" 
 export type Mod = "hizli" | "gelismis";
 /** Ekranın iki görünümü: tek vaka formu ya da toplu CSV analizi */
 export type Gorunum = "tekli" | "toplu";
+/** Kan örneği türü. Seçim yoksa null: arayüz varsayılan bir tür varsaymaz */
+export type OrnekTuru = "arterial" | "venous";
 export type AlbuminBirimi = "g/L" | "g/dL";
 /** Gelişmiş moddaki Mg²⁺ ve fosfatın birimi (iyonize Ca her zaman mmol/L) */
 export type MineralBirimi = "mmol/L" | "mg/dL";
@@ -192,11 +194,16 @@ function cihazDegeri(metin: string, sinir: { min: number; max: number } | undefi
   return d;
 }
 
-/** pH ve pCO₂ geçerli değilse null: türetilmiş değerler hesaplanamaz. */
+/**
+ * pH ve pCO₂ geçerli değilse null: türetilmiş değerler hesaplanamaz.
+ * Venözde sample_type gönderilir (BE işaret denetimi venöz aralığı kullanır); arteriyelde ve
+ * tür seçilmediğinde alan gönderilmez, istek yine kurulur (API'nin varsayılanı arteriyeldir).
+ */
 export function turetilmisIstegi(
   degerler: Degerler,
   cihaz: Cihaz,
   sinirlar: Sinirlar | undefined,
+  ornekTuru: OrnekTuru | null = "arterial",
 ): DerivedRequest | null {
   const ph = sayi(degerler.ph);
   const pco2 = sayi(degerler.pco2);
@@ -204,6 +211,7 @@ export function turetilmisIstegi(
   if (alanHatasi("pH", degerler.ph, sinirlar?.ph) || alanHatasi("pCO₂", degerler.pco2, sinirlar?.pco2)) return null;
 
   const istek: DerivedRequest = { ph, pco2 };
+  if (ornekTuru === "venous") istek.sample_type = "venous";
   if (cihaz.acik) {
     const hco3 = cihazDegeri(cihaz.hco3, sinirlar?.hco3);
     const be = cihazDegeri(cihaz.be, sinirlar?.be);
@@ -219,6 +227,8 @@ export function turetilmisIstegi(
 /**
  * Analiz isteği. Cihaz BE'si HAM girildiği gibi gönderilir, BD işareti ayrı bayraktır:
  * işareti çekirdek bir kez çevirir. Çevrilmiş değeri göndermek işareti iki kez çevirirdi.
+ * Tür seçilmediyse (null) istek kurulmaz: varsayılan tür yoktur. Venözde sample_type gönderilir,
+ * arteriyelde alan gönderilmez (API'nin varsayılanı arteriyeldir).
  */
 export function analizIstegi(
   degerler: Degerler,
@@ -227,7 +237,9 @@ export function analizIstegi(
   sinirlar: Sinirlar | undefined,
   mod: Mod = "hizli",
   mineralBirimi: MineralBirimi = "mmol/L",
+  ornekTuru: OrnekTuru | null = "arterial",
 ): AnalyzeRequest | null {
+  if (ornekTuru === null) return null;
   const ph = sayi(degerler.ph);
   const pco2 = sayi(degerler.pco2);
   const na = sayi(degerler.na);
@@ -235,6 +247,7 @@ export function analizIstegi(
   if (ph === undefined || pco2 === undefined || na === undefined || cl === undefined) return null;
 
   const istek: AnalyzeRequest = { ph, pco2, na, cl, mode: mod === "gelismis" ? "advanced" : "quick", albumin_unit: birim };
+  if (ornekTuru === "venous") istek.sample_type = "venous";
   const lactate = sayi(degerler.lactate);
   const albumin = sayi(degerler.albumin);
   if (lactate !== undefined) istek.lactate = lactate;

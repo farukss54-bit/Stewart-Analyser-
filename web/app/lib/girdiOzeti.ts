@@ -6,7 +6,15 @@ import { sayiYaz } from "./bicim";
  * Girilmeyen değerler yazılmaz; bu satır yalnızca hekimin ne girdiğini hatırlatır.
  */
 export function girdiOzeti(istek: AnalyzeRequest): string {
-  const parcalar: string[] = [`pH ${istek.ph.toFixed(2)}`, `pCO₂ ${istek.pco2} mmHg`, `Na⁺ ${istek.na}`, `Cl⁻ ${istek.cl}`];
+  // Tür bilgisi bu satırda da görünür: dar ekranda form gizlendiğinde hekim türü buradan okur
+  const basla = istek.sample_type === "venous" ? ["Venöz kan"] : [];
+  const parcalar: string[] = [
+    ...basla,
+    `pH ${istek.ph.toFixed(2)}`,
+    `pCO₂ ${istek.pco2} mmHg`,
+    `Na⁺ ${istek.na}`,
+    `Cl⁻ ${istek.cl}`,
+  ];
   const ekle = (ad: string, deger: number | null | undefined, birim = "") => {
     if (deger !== null && deger !== undefined) parcalar.push(`${ad} ${deger}${birim}`);
   };

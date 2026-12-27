@@ -1,5 +1,7 @@
 import type { components } from "./api-types";
+import type { Meta } from "./api";
 import { sayiYaz } from "./bicim";
+import type { OrnekTuru } from "./form";
 
 export type Sonuc = components["schemas"]["StewartOutput"];
 type CekirdekMekanizma = components["schemas"]["MechanismContribution"];
@@ -147,11 +149,19 @@ function kontrolIsteniyor(sonuc: Sonuc): boolean {
 /**
  * Katkı grafiği: bozukluğa katkıda bulunan ve onu hafif gösteren etkiler ayrı gruplarda (Faruk'un onayladığı
  * düzen, 2026-12-26). BE normalse ya da değerler şüpheliyse asidoz/alkaloz denmez, yalnız yön söylenir.
+ * beAraligi verilirse (venözde API'den gelen BE aralığı) toplam bu aralıktayken normal sayılır;
+ * verilmezse bugünkü ±esik kuralı geçerlidir. Mekanizma satırlarının esik ölçütü değişmez.
  */
-export function katkilar(sonuc: Sonuc, esik: number, gelismis = false): Katkilar {
+export function katkilar(
+  sonuc: Sonuc,
+  esik: number,
+  gelismis = false,
+  beAraligi?: { low: number; high: number },
+): Katkilar {
   const toplam = toplamEtki(sonuc);
   const supheli = degerlerSupheli(sonuc);
-  const bozukluk = supheli || Math.abs(toplam) <= esik ? null : toplam < 0 ? "asit" : "baz";
+  const beNormal = beAraligi ? toplam >= beAraligi.low && toplam <= beAraligi.high : Math.abs(toplam) <= esik;
+  const bozukluk = supheli || beNormal ? null : toplam < 0 ? "asit" : "baz";
 
   const satirlar = mekanizmaSatirlari(sonuc, esik, gelismis)
     .filter((s) => Math.abs(s.etki) >= 0.05)
@@ -277,6 +287,19 @@ function isaretli(sayi: number): string {
 export function normalMetni(aralik: { low: number; high: number }): string {
   if (aralik.low < 0) return `Normal ${isaretli(aralik.low)}…${isaretli(aralik.high)}`;
   return `Normal ${aralik.low}–${aralik.high}`;
+}
+
+/**
+ * Sonuç ekranında kullanılacak normal aralıklar. Venözde yalnız pH, pCO₂, HCO₃ ve BE venöz
+ * aralıktan gelir; AG, K⁺, SID vb. iki türde aynıdır. Yeni nesne döner, meta yerinde değiştirilmez.
+ */
+export function araliklarSec(meta: Meta, tur: OrnekTuru): Meta["reference_ranges"] {
+  if (tur === "arterial") return meta.reference_ranges;
+  const araliklar = { ...meta.reference_ranges };
+  for (const kod of ["ph", "pco2", "hco3", "be"] as const) {
+    araliklar[kod] = meta.venous_reference_ranges[kod];
+  }
+  return araliklar;
 }
 
 // ---------------------------------------------------------------------------

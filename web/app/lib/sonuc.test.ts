@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { Meta } from "./api";
 import {
+  araliklarSec,
   beKaynagi,
   degerDurumu,
   DEGERLER,
   gosterilenDeger,
+  katkilar,
   klasikKarsilastirma,
   mekanizmaSatirlari,
   normalMetni,
@@ -331,5 +334,80 @@ describe("toplamEtki", () => {
 
   it("mekanizma analizi yoksa kullanılan BE'ye döner", () => {
     expect(toplamEtki(sonuc({ mechanism_analysis: null }))).toBe(-10.4);
+  });
+});
+
+// /api/meta yanıtının bir kısmı (venöz değerler constants.SAMPLE_RANGES["venous"] ile aynı)
+const META: Meta = {
+  version: "4.0.0",
+  limits: { ph: { min: 6.5, max: 7.9 } },
+  reference_ranges: {
+    ph: { low: 7.35, high: 7.45 },
+    pco2: { low: 35, high: 45 },
+    hco3: { low: 22, high: 28 },
+    be: { low: -2, high: 2 },
+    k: { low: 3.5, high: 5 },
+    sid_simple: { low: 38, high: 42 },
+  },
+  venous_reference_ranges: {
+    ph: { low: 7.3, high: 7.43 },
+    pco2: { low: 38, high: 58 },
+    hco3: { low: 22, high: 30 },
+    be: { low: -2, high: 4.5 },
+  },
+  clinical_significance_threshold: 2,
+  anion_gap_screening_threshold: 15,
+  arterial_notice: "arteriyel bildirim",
+  venous_notice: "venöz bildirim",
+  batch_sample_type_notice: "toplu bildirim",
+  electrolyte_source_notice: "elektrolit bildirimi",
+};
+
+describe("araliklarSec", () => {
+  it("arteriyelde aralıkları aynen verir", () => {
+    expect(araliklarSec(META, "arterial")).toEqual(META.reference_ranges);
+  });
+
+  it("venözde pH, pCO₂, HCO₃ ve BE'yi venöz aralıktan alır, kalanına dokunmaz", () => {
+    const a = araliklarSec(META, "venous");
+    expect(a.ph).toEqual({ low: 7.3, high: 7.43 });
+    expect(a.pco2).toEqual({ low: 38, high: 58 });
+    expect(a.hco3).toEqual({ low: 22, high: 30 });
+    expect(a.be).toEqual({ low: -2, high: 4.5 });
+    expect(a.k).toEqual(META.reference_ranges.k);
+    expect(a.sid_simple).toEqual(META.reference_ranges.sid_simple);
+    expect(a).not.toBe(META.reference_ranges);
+  });
+
+  it("meta nesnesini yerinde değiştirmez", () => {
+    araliklarSec(META, "venous");
+    expect(META.reference_ranges.be).toEqual({ low: -2, high: 2 });
+    expect(META.reference_ranges.ph).toEqual({ low: 7.35, high: 7.45 });
+    expect(META.reference_ranges.pco2).toEqual({ low: 35, high: 45 });
+    expect(META.reference_ranges.hco3).toEqual({ low: 22, high: 28 });
+  });
+});
+
+describe("katkilar: venöz BE aralığı", () => {
+  const BE_ARALIGI = { low: -2, high: 4.5 };
+  const toplamli = (t: number): Sonuc => sonuc({ be_used: t, mechanism_analysis: null });
+  const baslik = (t: number, aralik = BE_ARALIGI) => katkilar(toplamli(t), ESIK, false, aralik).baslik;
+
+  it("aralık verilmezse bugünkü ±esik kuralı geçerlidir", () => {
+    expect(katkilar(toplamli(3.3), ESIK).baslik).toBe("Alkaloza ne katkıda bulunuyor?");
+  });
+
+  it("venöz aralıkta toplam +3.3 iken asidoz/alkaloz denmez", () => {
+    expect(baslik(3.3)).toBe("Hangi etki ne yönde?");
+  });
+
+  it("sınır değerler (−2 ve +4.5) dahil normal sayılır", () => {
+    expect(baslik(-2)).toBe("Hangi etki ne yönde?");
+    expect(baslik(4.5)).toBe("Hangi etki ne yönde?");
+  });
+
+  it("aralığın dışında alkaloz/asidoz adlandırılır", () => {
+    expect(baslik(4.6)).toBe("Alkaloza ne katkıda bulunuyor?");
+    expect(baslik(-2.1)).toBe("Asidoza ne katkıda bulunuyor?");
   });
 });

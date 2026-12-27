@@ -11,13 +11,15 @@ interface Props {
   esik: number;
   /** Gelişmiş mod: ölçülmemiş anyonlar SIG satırında ayrıca değerlendirilir */
   gelismis?: boolean;
+  /** Örnek türünün BE normal aralığı; verilirse toplam bu aralıktayken asidoz/alkaloz denmez */
+  beAraligi?: { low: number; high: number };
 }
 
 /** Katkı grafiği: bozukluğa katkıda bulunan ve onu hafif gösteren etkiler ayrı gruplarda */
-export default function MekanizmaListesi({ sonuc, esik, gelismis }: Props) {
+export default function MekanizmaListesi({ sonuc, esik, gelismis, beAraligi }: Props) {
   // Yalnız telefonda kapalı gelir; bilgisayarda hep açıktır (CSS)
   const [acik, setAcik] = useState(false);
-  const k = katkilar(sonuc, esik, gelismis);
+  const k = katkilar(sonuc, esik, gelismis, beAraligi);
 
   return (
     <section aria-labelledby="katki-baslik">

@@ -9,6 +9,7 @@ import {
   type Degerler,
   type Hatalar,
   type Mod,
+  type OrnekTuru,
 } from "../lib/form";
 import ArteriyelNotu from "./ArteriyelNotu";
 import CihazNotu from "./CihazNotu";
@@ -19,6 +20,8 @@ import TuretilmisDegerler from "./TuretilmisDegerler";
 
 interface Props {
   mod: Mod;
+  /** Seçilen kan örneği türü; hiçbiri seçilmediyse null */
+  ornekTuru: OrnekTuru | null;
   degerler: Degerler;
   albuminBirimi: AlbuminBirimi;
   /** Gelişmiş moddaki Mg²⁺ ve fosfatın birimi */
@@ -37,12 +40,17 @@ interface Props {
   onBirim: (birim: AlbuminBirimi) => void;
   onMineralBirim: (birim: MineralBirimi) => void;
   onCihaz: (cihaz: Cihaz) => void;
+  onOrnekTuru: (tur: OrnekTuru) => void;
   onGonder: () => void;
   onTemizle: () => void;
 }
 
 const BIRIMLER: AlbuminBirimi[] = ["g/L", "g/dL"];
 const MINERAL_BIRIMLERI: MineralBirimi[] = ["mmol/L", "mg/dL"];
+const ORNEK_TURLERI: { tur: OrnekTuru; etiket: string }[] = [
+  { tur: "arterial", etiket: "Arteriyel" },
+  { tur: "venous", etiket: "Venöz" },
+];
 
 function alanBirimi(ad: AlanAdi, varsayilan: string, albumin: AlbuminBirimi, mineral: MineralBirimi): string {
   if (ad === "albumin") return albumin;
@@ -58,7 +66,24 @@ export default function GirisPaneli(p: Props) {
 
   return (
     <form className={`${styles.panel} ${p.analizYapildi ? styles.sonucVar : ""}`} aria-label="Girilen değerler" noValidate onSubmit={gonder}>
-      <ArteriyelNotu />
+      {/* Seçim zorunlu ve varsayılansız: biri seçilene kadar analiz düğmesi etkin olmaz */}
+      <div className={styles.ornekSecici}>
+        <span className={styles.ornekEtiketi}>Kan örneği</span>
+        <div className={styles.birimSecici} role="group" aria-label="Kan örneği">
+          {ORNEK_TURLERI.map((o) => (
+            <button
+              key={o.tur}
+              type="button"
+              className={o.tur === p.ornekTuru ? styles.secili : ""}
+              aria-pressed={o.tur === p.ornekTuru}
+              onClick={() => p.onOrnekTuru(o.tur)}
+            >
+              {o.etiket}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ArteriyelNotu ornekTuru={p.ornekTuru} />
       {gruplar(p.mod).map((grup) => {
         const albuminGrubu = grup.alanlar.some((a) => a.ad === "albumin");
         const mineralGrubu = grup.alanlar.some((a) => a.ad === "mg" || a.ad === "po4");
