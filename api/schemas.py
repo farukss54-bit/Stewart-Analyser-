@@ -51,9 +51,12 @@ class MetaResponse(BaseModel):
     version: str
     limits: dict[str, Limit]
     reference_ranges: dict[str, ReferenceRange]
+    venous_reference_ranges: dict[str, ReferenceRange]
     clinical_significance_threshold: float
     anion_gap_screening_threshold: float
     arterial_notice: str
+    venous_notice: str
+    batch_sample_type_notice: str
     electrolyte_source_notice: str
 
 
@@ -84,6 +87,7 @@ class AnalyzeRequest(BaseModel):
     mg_unit: Literal["mmol/L", "mg/dL"] = "mmol/L"
     po4_unit: Literal["mmol/L", "mg/dL"] = "mmol/L"
     mode: Literal["quick", "advanced"] = "quick"
+    sample_type: Literal["arterial", "venous"] = "arterial"
 
 
 class AnalyzeResponse(BaseModel):
@@ -124,6 +128,7 @@ class BatchRow(BaseModel):
     pco2: float | None = None
     be_used: float | None = None
     headline: str | None = None
+    sample_type: str | None = None
 
 
 class BatchResponse(BaseModel):
@@ -148,6 +153,7 @@ class DerivedRequest(BaseModel):
     hco3_device: Hco3Sinirli | None = None
     be_device: BeSinirli | None = None
     is_base_deficit: bool = False
+    sample_type: Literal["arterial", "venous"] = "arterial"
 
 
 class Consistency(BaseModel):

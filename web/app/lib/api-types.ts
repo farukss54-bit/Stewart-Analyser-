@@ -244,6 +244,12 @@ export interface components {
              * @enum {string}
              */
             mode?: "quick" | "advanced";
+            /**
+             * Sample Type
+             * @default arterial
+             * @enum {string}
+             */
+            sample_type?: "arterial" | "venous";
         };
         /**
          * AnalyzeResponse
@@ -318,6 +324,8 @@ export interface components {
             be_used?: number | null;
             /** Headline */
             headline?: string | null;
+            /** Sample Type */
+            sample_type?: string | null;
         };
         /**
          * CDSNote
@@ -418,6 +426,12 @@ export interface components {
              * @default false
              */
             is_base_deficit?: boolean;
+            /**
+             * Sample Type
+             * @default arterial
+             * @enum {string}
+             */
+            sample_type?: "arterial" | "venous";
         };
         /** DerivedResponse */
         DerivedResponse: {
@@ -540,12 +554,20 @@ export interface components {
             reference_ranges: {
                 [key: string]: components["schemas"]["ReferenceRange"];
             };
+            /** Venous Reference Ranges */
+            venous_reference_ranges: {
+                [key: string]: components["schemas"]["ReferenceRange"];
+            };
             /** Clinical Significance Threshold */
             clinical_significance_threshold: number;
             /** Anion Gap Screening Threshold */
             anion_gap_screening_threshold: number;
             /** Arterial Notice */
             arterial_notice: string;
+            /** Venous Notice */
+            venous_notice: string;
+            /** Batch Sample Type Notice */
+            batch_sample_type_notice: string;
             /** Electrolyte Source Notice */
             electrolyte_source_notice: string;
         };

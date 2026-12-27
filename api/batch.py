@@ -49,6 +49,7 @@ def _satir(result: dict) -> BatchRow:
         pco2=_sayi(result.get("pco2")),
         be_used=_sayi(result.get("be_used")),
         headline=result.get("headline_dominant") or None,
+        sample_type=result.get("sample_type"),
     )
 
 

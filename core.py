@@ -2610,6 +2610,12 @@ def dict_to_input(d: Dict) -> StewartInput:
             return None
         return float(val)
     
+    sample_type = "arterial"
+    if "sample_type" in d:
+        sample_type = parse_sample_type(d.get("sample_type"))
+        if sample_type is None:
+            raise ValueError("sample_type arterial ya da venous olmalı")
+
     return StewartInput(
         ph=float(d.get("ph", 7.4)), pco2=float(d.get("pco2", 40)),
         na=float(d.get("na", 140)), cl=float(d.get("cl", 100)),
@@ -2618,7 +2624,7 @@ def dict_to_input(d: Dict) -> StewartInput:
         k=safe_float(d.get("k")), ca=safe_float(d.get("ca")),
         mg=safe_float(d.get("mg")), lactate=safe_float(d.get("lactate")),
         albumin_gl=safe_float(d.get("albumin_gl")), po4=safe_float(d.get("po4")),
-        sample_type=parse_sample_type(d.get("sample_type")) or "arterial",
+        sample_type=sample_type,
     )
 
 

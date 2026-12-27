@@ -503,8 +503,9 @@ def sanitize_csv_row(row: Dict[str, Any]) -> Dict[str, Any]:
 
     for key, value in row.items():
         key_lower = key.lower() if isinstance(key, str) else key
-        # Yalnız sample_type başlığının kenar boşluğu atılır ("sample_type ", " Sample_Type")
-        if isinstance(key_lower, str) and key_lower.strip() == "sample_type":
+        # Yalnız sample_type başlığının varyantları tek ada çevrilir ("sample_type ", " Sample_Type",
+        # "Sample Type", "sample-type"); diğer başlıkların davranışı değişmez
+        if isinstance(key_lower, str) and re.sub(r"[\s-]+", "_", key_lower.strip()) == "sample_type":
             key_lower = "sample_type"
 
         if key_lower in NUMERIC_FIELDS:

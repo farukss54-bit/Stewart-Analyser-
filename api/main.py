@@ -58,6 +58,7 @@ from constants import (
     REFERENCE_RANGES,
     REFERENCES,
     SAMPLE_CASES,
+    SAMPLE_RANGES,
     SID_NORMAL_BASIC,
     SID_NORMAL_FULL,
     SID_NORMAL_RANGE,
@@ -142,14 +143,22 @@ def meta() -> MetaResponse:
         **{ad: (normal - SID_NORMAL_RANGE, normal + SID_NORMAL_RANGE) for ad, normal in SID_REFERENCE_RANGES.items()},
     }
     reference_ranges = {name: ReferenceRange(low=lo, high=hi) for name, (lo, hi) in ranges.items()}
+    # Venöz aralıklar constants.SAMPLE_RANGES["venous"]'tan kurulur (pH, pCO2, HCO3, BE); sayı burada yazılmaz
+    venous_reference_ranges = {
+        name: ReferenceRange(low=lo, high=hi)
+        for name, (lo, hi) in SAMPLE_RANGES["venous"]._asdict().items()
+    }
 
     return MetaResponse(
         version=app.version,
         limits=limits,
         reference_ranges=reference_ranges,
+        venous_reference_ranges=venous_reference_ranges,
         clinical_significance_threshold=CLINICAL_SIGNIFICANCE_THRESHOLD,
         anion_gap_screening_threshold=AG_HIGH_THRESHOLD,
         arterial_notice=UI_TEXTS["arterial_notice"],
+        venous_notice=UI_TEXTS["venous_notice"],
+        batch_sample_type_notice=UI_TEXTS["batch_sample_type_notice"],
         electrolyte_source_notice=UI_TEXTS["electrolyte_source_notice"],
     )
 
@@ -174,7 +183,7 @@ def derived(req: DerivedRequest) -> DerivedResponse:
         consistent, diff = check_be_consistency(be_effective, be_calc)
         response.be_effective = be_effective
         response.be_check = Consistency(consistent=consistent, diff=diff)
-        response.sign_check = SignCheck(**check_be_sign_error(req.ph, be_effective))
+        response.sign_check = SignCheck(**check_be_sign_error(req.ph, be_effective, req.sample_type))
 
     return response
 
@@ -205,6 +214,7 @@ def _run_analysis(req: AnalyzeRequest):
         albumin_gl=albumin_gl,
         po4=po4,
         is_be_base_deficit=req.is_be_base_deficit,
+        sample_type=req.sample_type,
     )
     out, validation = analyze_stewart(inp, req.mode)
     return inp, out, validation

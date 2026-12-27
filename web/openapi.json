@@ -398,6 +398,15 @@
             ],
             "title": "Mode",
             "default": "quick"
+          },
+          "sample_type": {
+            "type": "string",
+            "enum": [
+              "arterial",
+              "venous"
+            ],
+            "title": "Sample Type",
+            "default": "arterial"
           }
         },
         "type": "object",
@@ -607,6 +616,17 @@
               }
             ],
             "title": "Headline"
+          },
+          "sample_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Type"
           }
         },
         "type": "object",
@@ -879,6 +899,15 @@
             "type": "boolean",
             "title": "Is Base Deficit",
             "default": false
+          },
+          "sample_type": {
+            "type": "string",
+            "enum": [
+              "arterial",
+              "venous"
+            ],
+            "title": "Sample Type",
+            "default": "arterial"
           }
         },
         "type": "object",
@@ -1160,6 +1189,13 @@
             "type": "object",
             "title": "Reference Ranges"
           },
+          "venous_reference_ranges": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReferenceRange"
+            },
+            "type": "object",
+            "title": "Venous Reference Ranges"
+          },
           "clinical_significance_threshold": {
             "type": "number",
             "title": "Clinical Significance Threshold"
@@ -1172,6 +1208,14 @@
             "type": "string",
             "title": "Arterial Notice"
           },
+          "venous_notice": {
+            "type": "string",
+            "title": "Venous Notice"
+          },
+          "batch_sample_type_notice": {
+            "type": "string",
+            "title": "Batch Sample Type Notice"
+          },
           "electrolyte_source_notice": {
             "type": "string",
             "title": "Electrolyte Source Notice"
@@ -1182,9 +1226,12 @@
           "version",
           "limits",
           "reference_ranges",
+          "venous_reference_ranges",
           "clinical_significance_threshold",
           "anion_gap_screening_threshold",
           "arterial_notice",
+          "venous_notice",
+          "batch_sample_type_notice",
           "electrolyte_source_notice"
         ],
         "title": "MetaResponse"

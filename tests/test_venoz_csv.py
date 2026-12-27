@@ -74,6 +74,17 @@ def test_sanitize_yalniz_sample_type_basligini_kirpar():
     assert "pco2" in satir
 
 
+# --- sample_type başlığı: boşluk ve tire varyantları (Görev 4 denetimi) ---
+
+@pytest.mark.parametrize("baslik", ["Sample Type", "sample type", "sample-type"])
+def test_tur_sutunu_bosluk_ve_tire_varyantlariyla_taninir(baslik):
+    assert sanitize_csv_row({baslik: "Venöz"}) == {"sample_type": "Venöz"}
+
+def test_diger_basliklar_icin_bosluk_ve_tire_donusumu_yok():
+    satir = sanitize_csv_row({"sample types": "Venöz", "Pco-Type": "48", " ph": "7.40"})
+    assert satir == {"sample types": "Venöz", "pco-type": "48", " ph": "7.40"}
+
+
 # --- Anahtarın varlığı değeri değil ---
 
 @pytest.mark.parametrize("hucre", [float("nan"), None, ""])
@@ -126,6 +137,18 @@ def test_dict_to_input_turu_korur_ve_alan_yoksa_arteriyel():
     assert dict_to_input(satir).sample_type == "venous"
     satir.pop("sample_type")
     assert dict_to_input(satir).sample_type == "arterial"
+
+
+# --- dict_to_input: tanınmayan tür sessizce arteriyel sayılmaz (Görev 4 denetimi) ---
+
+@pytest.mark.parametrize("deger", ["kapiller", "", None, 1])
+def test_dict_to_input_taninmayan_tur_value_error(deger):
+    with pytest.raises(ValueError) as hata:
+        dict_to_input({"ph": 7.36, "pco2": 48, "na": 140, "cl": 104, "sample_type": deger})
+    assert str(hata.value) == "sample_type arterial ya da venous olmalı"
+
+def test_dict_to_input_alan_yoksa_arteriyel():
+    assert dict_to_input({"ph": 7.36, "pco2": 48, "na": 140, "cl": 104}).sample_type == "arterial"
 
 
 # --- İndirilen sonuç dosyası geri yüklenince tür korunur ---
