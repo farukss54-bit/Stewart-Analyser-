@@ -170,14 +170,14 @@ class TestQuickModeSidWarning:
     def test_quick_mode_uses_the_friendly_sentence(self):
         inp = StewartInput(ph=7.30, pco2=31, na=141, cl=114, lactate=2.8, albumin_gl=25)
         out, _ = analyze_stewart(inp, "quick")
-        assert "K⁺, Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir." in out.warnings
+        assert out.warnings == []
         assert not any("SID_full yaklaşık" in w for w in out.warnings)
         assert "SID_FULL_APPROXIMATE" in out.flags
 
     def test_only_the_missing_ions_are_named(self):
         inp = StewartInput(ph=7.30, pco2=31, na=141, cl=114, k=4.1, lactate=2.8, albumin_gl=25)
         out, _ = analyze_stewart(inp, "quick")
-        assert "Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir." in out.warnings
+        assert out.warnings == []
 
     def test_advanced_mode_lists_missing_ions_in_one_sentence(self):
         inp = StewartInput(ph=7.30, pco2=31, na=141, cl=114, lactate=2.8, albumin_gl=25)

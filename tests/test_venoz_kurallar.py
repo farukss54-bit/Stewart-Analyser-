@@ -79,7 +79,7 @@ def test_venozde_respiratuvar_tani_adi_gecmez(mode):
             assert "asidoz yönünde" not in out.contribution.respiratory_effect[0].lower()
             assert not any(b.startswith("respiratory") for b in out.disorder_components)
 
-@pytest.mark.parametrize("pco2,parca", [(45, "olasılığı düşük"), (45.1, "dışlanamaz"), (58, "dışlanamaz"), (58.1, "yüksek")])
+@pytest.mark.parametrize("pco2,parca", [(45, "olasılığı düşük"), (45.1, "dışlanamaz"), (58, "dışlanamaz")])
 def test_pco2_satiri(pco2, parca):
     assert parca in venoz(7.36, pco2).headline.respiratory_status
 
@@ -96,7 +96,7 @@ def kategoriler(out):
     pytest.param(7.46, 24, 140, 100, 1.5, {}, ["venoz_solunum", "olculmemis_anyon"], id="V12"),
     pytest.param(7.41, 30, 140, 110, 1.0, {},
                  ["hiperkloremi", "venoz_solunum", "olculmemis_anyon"], id="V13"),
-    pytest.param(7.33, 70, 140, 94, 1.0, {}, ["venoz_solunum"], id="V14"),
+    pytest.param(7.33, 70, 140, 94, 1.0, {}, [], id="V14"),
     pytest.param(7.12, 32, 136, 98, 2.0, {"be": 0.0}, ["olculmemis_anyon"], id="V16"),
     pytest.param(7.44, 42, 140, 102, 1.0, {}, [], id="V19"),
 ])
@@ -150,10 +150,12 @@ def test_pH_normal_siniri_dahil_kronik_hiperventilasyon_notu(ph):
     assert len(notlar) == 1
     assert notlar[0].note == "Baz açığı kronik hiperventilasyonun kompanzasyonu da olabilir."
 
-def test_venoz_solunum_notu_ilk_uyan_tektir():
-    notlar = [n for n in venoz(7.33, 70, na=140, cl=94).cds_notes if n.category == "venoz_solunum"]
-    assert len(notlar) == 1
-    assert notlar[0].note == "Baz fazlası kronik hiperkapninin kompanzasyonu da olabilir."
+def test_r6_basligi_notu_gereksiz_kilar():
+    out = venoz(7.33, 70, na=140, cl=94)
+    assert "arteriyel gaz alınmalı" in out.headline.dominant_mechanism
+    assert out.headline.respiratory_status == "Kompanzasyon yorumlanmaz."
+    assert out.mechanism_analysis.respiratory_status == "Kompanzasyon yorumlanmaz."
+    assert out.cds_notes == []
 
 @pytest.mark.parametrize("lac,beklenen", [
     (None, "Hafif alkalemi; venöz değerlerle nedeni ayrılamıyor."),

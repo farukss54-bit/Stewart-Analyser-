@@ -42,7 +42,7 @@ class TestOlculmemisAnyon:
     def test_az_kademede_neden_listesi_yok(self):
         n = _notlar(_analiz(**SALIN))["olculmemis_anyon"]
         assert n.note == "Laktat dışında belirgin ölçülmemiş anyon yok."
-        assert n.lines == ["Toksik alkol alımı şüphesi varsa bu değer dışlamaz."]
+        assert n.lines == ["Bu anyon açığı toksik alkolü dışlamaz."]
 
     def test_orta_kademe(self):
         n = _notlar(_analiz(**HAFIF_KETO))["olculmemis_anyon"]
@@ -62,8 +62,10 @@ class TestOlculmemisAnyon:
             _notlar(_analiz(**DKA))["olculmemis_anyon"])
 
     def test_laktat_girilmediyse_soylenir_ve_laktik_nedenler_eklenir(self):
-        n = _notlar(_analiz(**{**DKA, "lactate": None}))["olculmemis_anyon"]
-        assert any(s.startswith("Laktat girilmedi;") for s in n.lines)
+        out = _analiz(**{**DKA, "lactate": None})
+        n = _notlar(out)["olculmemis_anyon"]
+        assert "Laktat girilmedi; laktat etkisi değerlendirilemedi." in out.soft_warnings
+        assert not any(s.startswith("Laktat girilmedi;") for s in n.lines)
         assert any("laktik asidoz (şok/hipoperfüzyon, sepsis, nöbet, organ iskemisi)" in s for s in n.lines)
         assert any("metanol" in s for s in n.lines)
 
@@ -72,8 +74,10 @@ class TestOlculmemisAnyon:
         assert "Laktat dışında" not in _metin(n)
 
     def test_albumin_girilmediyse_soylenir(self):
-        n = _notlar(_analiz(**{**DKA, "albumin_gl": None}))["olculmemis_anyon"]
-        assert "Albümin girilmedi; düşükse anyon açığı olduğundan küçük görünür." in n.lines
+        out = _analiz(**{**DKA, "albumin_gl": None})
+        n = _notlar(out)["olculmemis_anyon"]
+        assert "Albümin girilmedi; düşükse anyon açığı olduğundan küçük görünür." in out.soft_warnings
+        assert not any(s.startswith("Albümin girilmedi;") for s in n.lines)
 
     def test_salin_hastasina_toksin_yazilmaz_tam_panelde_de(self):
         out = _analiz(**SALIN, mode="advanced", k=4.0, ca=1.2, mg=0.85, po4=1.0)
@@ -151,7 +155,7 @@ class TestHiperkloremi:
 
     def test_hafifte_neden_listesi_yok(self):
         n = _notlar(_analiz(7.33, 37, 140, 106))["hiperkloremi"]
-        assert n.note == "Klor yüksekliği asidoza hafif katkıda bulunuyor."
+        assert n.note == "Klor, sodyuma göre fazla; asidoza hafif katkısı var."
         assert n.lines == []
 
     def test_klor_100_iken_klor_yuksekligi_denmez(self):

@@ -454,7 +454,7 @@ def assess_sig_reliability(lactate: Optional[float], ca: Optional[float],
     if dusuk:
         parcalar.append(f"{_ve_ile_birlestir(dusuk)} girilmediği için SIG olduğundan düşük çıkabilir")
         isaretler.append("SIG_MAY_BE_LOW")
-    mesaj = "SIG kategorik olarak yorumlanmadı: " + "; ".join(parcalar) + "."
+    mesaj = "SIG yorumlanmadı: " + "; ".join(parcalar) + "."
     durum = "unreliable" if albumin_gl is None else "approximate"
     return durum, [mesaj], isaretler
 
@@ -1220,10 +1220,6 @@ def analyze_mechanisms(
     )
 
 
-# SID_full eksik listesindeki iyon adları -> ekranda yazılan biçim
-_IYON_ADI = {"K+": "K⁺", "Ca2+": "Ca²⁺", "Mg2+": "Mg²⁺"}
-
-
 def _ve_ile_birlestir(adlar: List[str]) -> str:
     """["K⁺", "Ca²⁺", "Mg²⁺"] -> "K⁺, Ca²⁺ ve Mg²⁺"; tek ad olduğu gibi döner."""
     if len(adlar) <= 1:
@@ -1827,24 +1823,21 @@ def _gizli_asidoz(ph: float, be: float, hco3: float, ag: float, ag_corrected: Op
     return yuksek_ag or (lactate is not None and lactate > LACTATE_THRESHOLD)
 
 
-def _olculmemis_anyon_notu(kalan: float, lactate: Optional[float], albumin_gl: Optional[float],
-                           asidoz: bool) -> Optional[CDSNote]:
+def _olculmemis_anyon_notu(kalan: float, lactate: Optional[float], asidoz: bool) -> Optional[CDSNote]:
     M = CDS_NOTES
     laktat_yok = lactate is None
-    satirlar = [M["albumin_missing"]] if albumin_gl is None else []
     if kalan < CDS_UNMEASURED_MODERATE:
         if not asidoz:
             return None
         baslik = M["anion_low_no_lactate"] if laktat_yok else M["anion_low"]
-        return CDSNote("olculmemis_anyon", "Ölçülmemiş anyon", baslik, [M["anion_low_caveat"], *satirlar])
+        return CDSNote("olculmemis_anyon", "Ölçülmemiş anyon", baslik, [M["anion_low_caveat"]])
 
+    satirlar = []
     belirgin = kalan >= CDS_UNMEASURED_MARKED
     laktat_yuksek = lactate is not None and lactate > LACTATE_THRESHOLD
     # Laktat asıl nedense (şok) böbrek yetmezliği, değilse ketoasidoz önde yazılır (Faruk, 2026-12-27)
     laktat_belirgin = lactate is not None and lactate > CDS_LACTATE_MARKED
     baslik = M[f"anion_{'marked' if belirgin else 'moderate'}{'_with_lactate' if laktat_yuksek else ''}"]
-    if laktat_yok:
-        satirlar.insert(0, M["lactate_missing"])
     if laktat_yok:
         satirlar.append(M["anion_causes_no_lactate"])
     else:
@@ -1906,8 +1899,8 @@ def _hiperkloremi_notu(sid_effect: float, kalan: float, na: float, k: Optional[f
             satirlar.append(M["chloride_k_high"])
         elif k is not None and k < CDS_K_LOW:
             satirlar.append(M["chloride_k_low"])
-    if na < CDS_NA_LOW:
-        satirlar.append(M["chloride_na_low"])
+        if na < CDS_NA_LOW:
+            satirlar.append(M["chloride_na_low"])
     return CDSNote("hiperkloremi", "Hiperkloremi", baslik, satirlar)
 
 
@@ -1998,9 +1991,6 @@ def _venoz_solunum_notu(ph: float, pco2: float, be: float, hco3: float, kalan: f
     if (ph_normal and be > aralik.be[1]) or comp_code == CompensationStatus.VENOUS_AMBIGUOUS:
         return CDSNote(kat, kosul, T["note_chronic_hypercapnia"],
                        [T["note_arterial_gas_needed"]])
-    if pco2 > aralik.pco2[1]:
-        return CDSNote(kat, kosul, T["note_high_pco2"].format(pco2=pco2),
-                       [T["note_high_pco2_line"]])
     return None
 
 
@@ -2010,6 +2000,9 @@ _BASLIK_NOT_TEKRARI = (
     ("Hipokloremik metabolik alkaloz", "Hipokloremik metabolik alkaloz ("),
     ("Yüksek anyon açıklı metabolik asidoz ve metabolik alkaloz birlikte", "Yüksek anyon açıklı asidoz ve metabolik alkaloz birlikte"),
     ("Anyon açığı negatif", "Anyon açığı negatif"),
+    ("Asidemi metabolik olarak", "Hiperkapni olabilir"),
+    ("Asidemi ve yüksek anyon açığı", "Hiperkapni olabilir"),
+    ("Alkalemi metabolik olarak", "Hiperventilasyon olabilir"),
 )
 
 
@@ -2017,7 +2010,10 @@ def _basligi_yinelemeyen_notlar(notlar: List[CDSNote], baslik: str) -> List[CDSN
     """
     Başlığın söylediği bulguyu notta yinelemez: ana cümle boşalır, not nedenlerle başlar (Faruk, 2026-12-27).
     Etiketsiz kalan bu not başlığı açıkladığı için en üste alınır.
+    R6 başlığı ("Baz fazlası ve yüksek venöz pCO₂") venöz solunum notunu gereksiz kılar.
     """
+    if baslik.startswith("Baz fazlası ve yüksek venöz pCO₂"):
+        notlar = [n for n in notlar if n.category != "venoz_solunum"]
     for i, n in enumerate(notlar):
         if n.category == "dusuk_anyon" and baslik.startswith("Anyon açığı düşük"):
             # Ana cümle ve "doğrulanmalı" satırı başlığı yineler; nedenler kalır
@@ -2087,7 +2083,7 @@ def generate_cds_notes(
     negatif_ag = kullanilan_ag < 0
     # Uyuşmayan HCO3 anyon açığını da bozar; o hastada önce girilen değer denetlenir
     dusuk = None if be_uyusmuyor else _dusuk_anyon_notu(kullanilan_ag, ag_corrected is not None)
-    olculmemis = dusuk or _olculmemis_anyon_notu(kalan, lactate, albumin_gl, met_asidoz)
+    olculmemis = dusuk or _olculmemis_anyon_notu(kalan, lactate, met_asidoz)
     if venous and not primer_solunumsal:
         # Metabolik kodda venöz not hiperkloremi/alkaloz notundan sonra, ölçülmemiş anyondan önce (3.4)
         if met_asidoz and not negatif_ag:
@@ -2378,13 +2374,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     log_sid_calculation(sid_values.sid_simple, sid_values.sid_basic, sid_values.sid_full)
 
     if sid_values.sid_full_status != "complete":
-        # Gelişmiş modda eksikler yumuşak uyarılarda tek cümleyle bildirilir
-        if mode == "quick":
-            # Hızlı modda Ca²⁺ ve Mg²⁺ girilemez, K⁺ isteğe bağlıdır: teknik uyarı yerine yönlendirici cümle.
-            # (Laktat eksikliği kendi yumuşak uyarısıyla bildirilir.)
-            iyonlar = [_IYON_ADI[m] for m in sid_values.sid_full_missing if m in _IYON_ADI]
-            if iyonlar:
-                warnings.append(f"{_ve_ile_birlestir(iyonlar)} girilmedi; ileri analiz için Gelişmiş mod gerekir.")
+        # Hızlı modda uyarı yazılmaz; gelişmiş modda eksikler yumuşak uyarılarda tek cümleyle bildirilir
         flags.append("SID_FULL_APPROXIMATE")
         log_calculation_warning("sid_full_approximate", {"missing": sid_values.sid_full_missing})
     
@@ -2516,6 +2506,18 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         lactate=inp.lactate,
         albumin_girildi=inp.albumin_gl is not None,
     )
+    # Venözde R4/R5/R6 başlığı arteriyel gaz istiyorsa solunum satırı yalnız kompanzasyonu söyler (3.4)
+    if (inp.sample_type == "venous"
+            and comp_code in (CompensationStatus.VENOUS_ACIDEMIA,
+                              CompensationStatus.VENOUS_ALKALEMIA,
+                              CompensationStatus.VENOUS_AMBIGUOUS)
+            and "arteriyel gaz" in headline.dominant_mechanism.lower()):
+        headline.respiratory_status = VENOUS_TEXTS["resp_short"]
+        mechanism_analysis.respiratory_status = VENOUS_TEXTS["resp_short"]
+    # Girilen BE pH ve pCO₂ ile uyuşmuyorsa solunum yorumu yazılmaz (4. bölüm, 5)
+    if be_uyusmuyor and headline.dominant_mechanism.endswith("kontrol edin."):
+        headline.respiratory_status = ""
+        mechanism_analysis.respiratory_status = ""
 
     # Başlık "Normal" ya da "değerleri kontrol edin" diyorsa katkı satırları yalnız sayı olarak kalır:
     # rozet, asidoz/alkaloz adı ve klasik karşılaştırma başlıkla çelişirdi (Faruk, 2026-12-26)

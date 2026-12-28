@@ -207,7 +207,7 @@ def render_headline(headline, mechanism_analysis=None):
         dominant_icon = "🔴"
     elif "alkaloz" in dominant_lower:
         dominant_icon = "🔵"
-    elif "normal" in dominant_lower or "yok" in dominant_lower:
+    elif dominant_lower.startswith(("normal", "belirgin asit-baz bozukluğu yok")):
         dominant_icon = "🟢"
     else:
         dominant_icon = "⚪"

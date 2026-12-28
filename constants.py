@@ -586,6 +586,8 @@ VENOUS_TEXTS: dict[str, str] = {
     # venöz pCO₂ > 58
     "resp_high_pco2": (
         "Venöz pCO₂ yüksek; hiperkapni için arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz."),
+    # Başlık arteriyel gaz istiyorsa (R4/R5/R6): kompanzasyon cümlesi başlıkla tekrar etmez
+    "resp_short": "Kompanzasyon yorumlanmaz.",
 
     # --- 3.4 Venöz solunum notu (en çok bir; category="venoz_solunum") ---
     # R4
@@ -601,9 +603,6 @@ VENOUS_TEXTS: dict[str, str] = {
     # pH normal ve BE > +4.5, ya da R6
     "note_chronic_hypercapnia": "Baz fazlası kronik hiperkapninin kompanzasyonu da olabilir.",
     "note_arterial_gas_needed": "Ayrım için arteriyel gaz gerekir.",
-    # pCO₂ > 58
-    "note_high_pco2": "Venöz pCO₂ yüksek ({pco2:g} mmHg).",
-    "note_high_pco2_line": "Hiperkapni için arteriyel gaz alınmalı.",
     # Laktat notu çıkıyorsa (laktat > 2) sonuna eklenir. van Tienhoven 2019
     # (DOI 10.1016/j.ajem.2019.01.034): venöz laktat ≤ 2 arteriyel laktat yüksekliğini dışlar (duyarlılık
     # %97–100); > 2 ise klinik duruma göre arteriyelle doğrulanmalı.
@@ -613,8 +612,8 @@ VENOUS_TEXTS: dict[str, str] = {
 
 # === YUMUŞAK MESAJLAR (Yargılamayan dil) ===
 SOFT_MESSAGES = {
-    "missing_albumin": "Albümin değeri girilmediği için hipoalbüminemi etkisi değerlendirilemedi.",
-    "missing_lactate": "Laktat değeri girilmediği için laktat etkisi değerlendirilemedi.",
+    "missing_albumin": "Albümin girilmedi; düşükse anyon açığı olduğundan küçük görünür.",
+    "missing_lactate": "Laktat girilmedi; laktat etkisi değerlendirilemedi.",
     # Tek cümle: her eksik iyon için ayrı uyarı aynı şeyi yineliyordu (Faruk, 2026-12-26)
     "sid_approximate": "Tam ve etkin SID, {eksikler} olmadan yaklaşık hesaplandı.",
     "sig_not_calculated": "Yeterli veri olmadığı için SIG hesaplanamadı.",
@@ -681,7 +680,7 @@ CDS_NOTES = {
     # 1. Ölçülmemiş anyon
     "anion_low": "Laktat dışında belirgin ölçülmemiş anyon yok.",
     "anion_low_no_lactate": "Belirgin ölçülmemiş anyon yok.",
-    "anion_low_caveat": "Toksik alkol alımı şüphesi varsa bu değer dışlamaz.",
+    "anion_low_caveat": "Bu anyon açığı toksik alkolü dışlamaz.",
     "anion_moderate": "Ölçülmemiş anyon orta düzeyde artmış.",
     "anion_moderate_with_lactate": "Laktat dışında ölçülmemiş anyon da orta düzeyde artmış.",
     "anion_marked": "Ölçülmemiş anyon belirgin artmış.",
@@ -699,10 +698,8 @@ CDS_NOTES = {
     "anion_euglycemic": (  # Long 2021 (PMID 33626481)
         "Glukozun < 250 mg/dL olması ketoasidozu dışlamaz: SGLT2 inhibitörü, açlık, gebelik, alkol, "
         "karaciğer hastalığı. Kan ketonuna bakılmalı."),
-    "anion_moderate_caveat": "Toksik alkol ya da salisilat alımı şüphesi varsa bu değer dışlamaz.",
+    "anion_moderate_caveat": "Bu anyon açığı toksik alkolü ve salisilatı dışlamaz.",
     "anion_marked_caveat": "Normal osmol açığı toksik alkolü dışlamaz.",
-    "albumin_missing": "Albümin girilmedi; düşükse anyon açığı olduğundan küçük görünür.",
-    "lactate_missing": "Laktat girilmedi; artışın ne kadarının laktattan geldiği bilinmiyor.",
 
     # 2. Laktat
     "lactate_mild": [
@@ -726,7 +723,7 @@ CDS_NOTES = {
     ],
 
     # 3. Hiperkloremi (Berend 2017, doi 10.1159/000479279)
-    "chloride_mild": "Klor yüksekliği asidoza hafif katkıda bulunuyor.",
+    "chloride_mild": "Klor, sodyuma göre fazla; asidoza hafif katkısı var.",
     "chloride_causes": (
         "Olası nedenler: salin yükü, diyare, renal tübüler asidoz, böbrek yetmezliğinin erken dönemi."),
     "chloride_with_anion": "Salin yükü ya da eşlik eden bikarbonat kaybı (diyare) düşünülmeli.",
