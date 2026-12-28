@@ -280,13 +280,16 @@ export function yuzde(deger: number, olcek: { min: number; max: number }): numbe
   return Math.max(0, Math.min(100, oran));
 }
 
-function isaretli(sayi: number): string {
-  return sayi < 0 ? `−${Math.abs(sayi)}` : `+${sayi}`;
+function isaretli(sayi: number, basamak?: number): string {
+  const deger = basamak === undefined ? `${Math.abs(sayi)}` : Math.abs(sayi).toFixed(basamak);
+  return sayi < 0 ? `−${deger}` : `+${deger}`;
 }
 
-export function normalMetni(aralik: { low: number; high: number }): string {
-  if (aralik.low < 0) return `Normal ${isaretli(aralik.low)}…${isaretli(aralik.high)}`;
-  return `Normal ${aralik.low}–${aralik.high}`;
+/** basamak verilirse aralık uçları o ondalıkla yazılır (pH gibi); verilmezse sayının kendi yazımı korunur. */
+export function normalMetni(aralik: { low: number; high: number }, basamak?: number): string {
+  if (aralik.low < 0) return `Normal ${isaretli(aralik.low, basamak)}…${isaretli(aralik.high, basamak)}`;
+  const yaz = (v: number) => (basamak === undefined ? `${v}` : v.toFixed(basamak));
+  return `Normal ${yaz(aralik.low)}–${yaz(aralik.high)}`;
 }
 
 /**

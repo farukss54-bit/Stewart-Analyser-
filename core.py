@@ -1314,22 +1314,35 @@ def _uyusmayan_girdiler(ph: float, pco2: float, be: Optional[float], hco3: Optio
     return " ve ".join(adlar)
 
 
-def _sinirda_ph_basligi(ph: float) -> Optional[str]:
+def _sinirda_ph_laktat_cumlesi(ad: str, lactate: Optional[float]) -> Optional[str]:
+    """Sınırda pH başlığında laktat > 2 ise cümle; laktat girilmediyse ya da ≤ 2 ise None (Faruk'un onayı, 2026-12-27)."""
+    if lactate is None or lactate <= LACTATE_THRESHOLD:
+        return None
+    if lactate > CDS_LACTATE_MARKED:
+        return f"Laktat yüksek ({lactate:g} mmol/L); hafif {ad} eşlik ediyor."
+    return f"Hafif {ad}; laktat hafif yüksek ({lactate:g} mmol/L), tekrarlanmalı."
+
+
+def _sinirda_ph_basligi(ph: float, lactate: Optional[float] = None) -> Optional[str]:
     """
     pCO2 ve BE normal sınırlardayken pH normal dışıysa başlık cümlesi; pH normalse None.
     pH < 7.35 asidemi, > 7.45 alkalemidir (MSD Manual, Acid-Base Disorders); "Normal" denmez.
+    Laktat yüksekse cümle laktatı da söyler; başlığın çıktığı hastalar değişmez.
     """
     if PH_NORMAL_LOW <= ph <= PH_NORMAL_HIGH:
         return None
     ad = "asidemi" if ph < PH_NORMAL_LOW else "alkalemi"
-    return f"Hafif {ad}; solunumsal ve metabolik bileşenler tek başına sınırı aşmıyor."
+    return _sinirda_ph_laktat_cumlesi(ad, lactate) or (
+        f"Hafif {ad}; solunumsal ve metabolik bileşenler tek başına sınırı aşmıyor.")
 
 
-def _venoz_sinirda_ph_basligi(ph: float, pco2: float, be: float) -> Optional[str]:
-    """Venözde pH > 7.43, BE normal ve pCO₂ ≥ 38 iken hafif alkalemi başlığı (3.3); değilse None."""
+def _venoz_sinirda_ph_basligi(ph: float, pco2: float, be: float,
+                              lactate: Optional[float] = None) -> Optional[str]:
+    """Venözde pH > 7.43, BE normal ve pCO₂ ≥ 38 iken hafif alkalemi başlığı (3.3); değilse None.
+    Laktat yüksekse cümle laktatı da söyler; başlığın çıktığı hastalar değişmez."""
     aralik = SAMPLE_RANGES["venous"]
     if ph > aralik.ph[1] and aralik.be[0] <= be <= aralik.be[1] and pco2 >= aralik.pco2[0]:
-        return VENOUS_TEXTS["headline_mild_alkalemia"]
+        return _sinirda_ph_laktat_cumlesi("alkalemi", lactate) or VENOUS_TEXTS["headline_mild_alkalemia"]
     return None
 
 
@@ -1446,6 +1459,7 @@ def generate_headline(
     kalan_anyon: float = 0.0,
     negatif_ag: Optional[float] = None,
     sample_type: str = "arterial",
+    lactate: Optional[float] = None,
 ) -> Headline:
     """
     Generate mechanism-based headline (non-diagnostic).
@@ -1461,6 +1475,7 @@ def generate_headline(
     uyusmayan_girdi: pH ve pCO2 ile uyuşmayan elle girilmiş değerin adı (_uyusmayan_girdiler).
     kalan_anyon: laktat çıkarılınca kalan (düzeltilmiş) anyon açığı.
     negatif_ag: 0'ın altındaki (düzeltilmiş) anyon açığı; değilse None.
+    lactate: sınırda pH başlığında kullanılır; > 2 ise cümle laktatı da söyler.
     """
 
     dominant_str = ""
@@ -1594,8 +1609,8 @@ def generate_headline(
     # Arteriyelde |BE| < 2 (sınır 2.0 ayrı ele alınır); venözde BE'nin kendisi aralığa göre normal mi?
     be_normal_baslik = (aralik.be[0] <= be <= aralik.be[1] if sample_type == "venous"
                         else abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD)
-    sinirda_baslik = (_venoz_sinirda_ph_basligi(ph, pco2, be) if sample_type == "venous"
-                      else _sinirda_ph_basligi(ph))
+    sinirda_baslik = (_venoz_sinirda_ph_basligi(ph, pco2, be, lactate) if sample_type == "venous"
+                      else _sinirda_ph_basligi(ph, lactate))
     if anyon_acigi_basligi:
         dominant_str = anyon_acigi_basligi
         dm = mechanism_analysis.dominant_mechanism
@@ -2437,6 +2452,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         kalan_anyon=kalan_anyon,
         negatif_ag=kullanilan_ag if kullanilan_ag < 0 else None,
         sample_type=inp.sample_type,
+        lactate=inp.lactate,
     )
 
     # Başlık "Normal" ya da "değerleri kontrol edin" diyorsa katkı satırları yalnız sayı olarak kalır:

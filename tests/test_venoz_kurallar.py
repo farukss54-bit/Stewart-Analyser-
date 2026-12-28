@@ -155,6 +155,24 @@ def test_venoz_solunum_notu_ilk_uyan_tektir():
     assert len(notlar) == 1
     assert notlar[0].note == "Baz fazlası kronik hiperkapninin kompanzasyonu da olabilir."
 
+@pytest.mark.parametrize("lac,beklenen", [
+    (None, "Hafif alkalemi; venöz değerlerle nedeni ayrılamıyor."),
+    (2.0, "Hafif alkalemi; venöz değerlerle nedeni ayrılamıyor."),
+    (2.2, "Hafif alkalemi; laktat hafif yüksek (2.2 mmol/L), tekrarlanmalı."),
+    (4.0, "Hafif alkalemi; laktat hafif yüksek (4 mmol/L), tekrarlanmalı."),
+    (4.1, "Laktat yüksek (4.1 mmol/L); hafif alkalemi eşlik ediyor."),
+    (5.0, "Laktat yüksek (5 mmol/L); hafif alkalemi eşlik ediyor."),
+])
+def test_venoz_sinirda_alkalemi_laktat(lac, beklenen):
+    assert venoz(7.44, 42, cl=102, lac=lac).headline.dominant_mechanism == beklenen
+
+def test_venoz_laktat_5_not_satiri_venoz_dogrulama_ile_biter():
+    out = venoz(7.44, 42, cl=102, lac=5.0)
+    laktat = [n for n in out.cds_notes if n.category == "laktat"]
+    assert len(laktat) == 1
+    assert laktat[0].lines[-1] == (
+        "Venöz laktat arteriyelden yüksek çıkabilir; klinik duruma göre arteriyel örnekle doğrulanmalı.")
+
 def test_r5_yuksek_kalan_ag_satiri():
     n = [n for n in venoz(7.46, 24, na=140, cl=100).cds_notes if n.category == "venoz_solunum"][0]
     assert n.note == "Hiperventilasyon olabilir; arteriyel gazla doğrulanmalı."

@@ -19,6 +19,14 @@
 - API (`/api/analyze` ve `/api/derived` isteklerinde `sample_type`; `/api/meta` venöz aralıkları ve bildirimleri
   döner), Streamlit ve web arayüzü örnek türünü destekler.
 
+### Sınırda pH başlığı ve laktat
+- pH normal aralık dışındayken pCO₂ ve BE tek başına sınırı aşmıyorsa ve laktat > 2 mmol/L ise başlık laktatı da
+  söyler: 2 < laktat ≤ 4 için "Hafif alkalemi; laktat hafif yüksek (… mmol/L), tekrarlanmalı." (pH düşükse
+  "Hafif asidemi; …"), laktat > 4 için "Laktat yüksek (… mmol/L); hafif alkalemi eşlik ediyor." (pH düşükse
+  "… hafif asidemi eşlik ediyor.").
+- Bu değişiklik **arteriyel başlığı da değiştirir**; başlığın çıktığı hastalar, diğer başlıklar, notlar ve solunum
+  satırı değişmez.
+
 ## [4.0.0] - 2026-12-27
 
 **Bu sürüm aynı hastayı 3.5.0'dan farklı yorumlayabilir.** Eşikler, başlıklar ve yorum notları değişti.

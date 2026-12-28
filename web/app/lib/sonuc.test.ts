@@ -225,6 +225,15 @@ describe("yuzde ve normalMetni", () => {
     expect(normalMetni({ low: 7.35, high: 7.45 })).toBe("Normal 7.35–7.45");
     expect(normalMetni({ low: -2, high: 2 })).toBe("Normal −2…+2");
   });
+
+  it("pH aralığı iki ondalıkla yazılır; diğer aralıklar değişmez", () => {
+    expect(normalMetni({ low: 7.3, high: 7.43 }, 2)).toBe("Normal 7.30–7.43");
+    expect(normalMetni({ low: 7.35, high: 7.45 }, 2)).toBe("Normal 7.35–7.45");
+    expect(normalMetni({ low: 7.3, high: 7.43 })).toBe("Normal 7.3–7.43");
+    expect(normalMetni({ low: 38, high: 58 })).toBe("Normal 38–58");
+    expect(normalMetni({ low: 22, high: 30 })).toBe("Normal 22–30");
+    expect(normalMetni({ low: -2, high: 4.5 })).toBe("Normal −2…+4.5");
+  });
 });
 
 describe("notBloklari", () => {

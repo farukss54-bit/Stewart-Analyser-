@@ -50,7 +50,7 @@ export default function TemelDegerler({ istek, sonuc, araliklar, anyonAcigiEsigi
       simge: durum?.simge ?? "",
       durum: durum?.metin ?? "",
       yon: durum?.yon ?? null,
-      normal: aralik ? normalMetni(aralik).replace("Normal ", "") : "",
+      normal: aralik ? normalMetni(aralik, d.kod === "ph" ? 2 : undefined).replace("Normal ", "") : "",
     };
   });
 

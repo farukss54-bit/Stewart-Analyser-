@@ -181,7 +181,7 @@ pytest --cov=. --cov-report=html
 ### Blood Sample Type
 Before a single-patient analysis, choose the blood sample type: **Arterial** or **Venous**. There is no default; the Analyze button stays disabled until a type is selected. Loading a sample case sets the type to Arterial. In batch analysis no type is chosen in the form; use the `sample_type` column instead (see Batch Analysis).
 
-**Venous mode** uses peripheral venous reference ranges: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 to +4.5 mEq/L. Other thresholds and the ±2 mEq/L effect threshold are the same as in arterial mode; arterial behaviour is unchanged.
+**Venous mode** uses peripheral venous reference ranges: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 to +4.5 mEq/L. Other thresholds and the ±2 mEq/L effect threshold are the same as in arterial mode.
 
 **Limits of venous mode:**
 - It is intended for **peripheral venous** blood only; it is not to be used for central venous samples. Capillary samples are out of scope.

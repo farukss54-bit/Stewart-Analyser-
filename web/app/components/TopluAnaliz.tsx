@@ -85,7 +85,7 @@ export default function TopluAnaliz({ mod }: { mod: Mod }) {
         <code>cl</code> sütunları zorunludur. <code>k</code>, <code>lactate</code>, <code>albumin_gl</code> (g/L),{" "}
         <code>be</code>, <code>hco3</code>, <code>ca</code> (iyonize), <code>mg</code>, <code>po4</code> (mmol/L) ve{" "}
         <code>sample_type</code> (<code>arterial</code> ya da <code>venous</code>) isteğe bağlıdır. Mg ve fosfat mg/dL
-        ise <code>mg_mgdl</code> ve <code>po4_mgdl</code> sütunlarını kullanın. Dosya virgülle ayrılmış ve UTF-8
+        ise <code>mg_mgdl</code> ve <code>po4_mgdl</code> sütunlarını kullanın. Dosya virgül ya da noktalı virgülle ayrılmış ve UTF-8
         olmalıdır. Analiz modu: {mod === "hizli" ? "Hızlı" : "Gelişmiş"}.
       </p>
       {meta.tur === "hazir" && <p className={styles.ornekNotu}>{meta.meta.batch_sample_type_notice}</p>}

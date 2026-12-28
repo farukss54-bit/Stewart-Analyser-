@@ -181,7 +181,7 @@ pytest --cov=. --cov-report=html
 ### Kan Örneği Türü
 Tek hasta analizinden önce kan örneği türü seçilir: **Arteriyel** ya da **Venöz**. Varsayılanı yoktur; tür seçilmeden Analiz düğmesi kapalı kalır. Hazır vaka yüklenince tür Arteriyel olur. Toplu analizde tür formdan seçilmez; bunun yerine `sample_type` sütunu kullanılır (bkz. Batch Analiz).
 
-**Venöz mod** periferik venöz kan normal aralıklarını kullanır: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 ile +4.5 mEq/L. Diğer eşikler ve ±2 mEq/L etki eşiği arteriyel modla aynıdır; arteriyel davranış değişmez.
+**Venöz mod** periferik venöz kan normal aralıklarını kullanır: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 ile +4.5 mEq/L. Diğer eşikler ve ±2 mEq/L etki eşiği arteriyel modla aynıdır.
 
 **Venöz modun sınırları:**
 - Yalnız **periferik venöz** kan içindir; santral venöz örnekte kullanılmaz. Kapiller örnekler kapsam dışıdır.
