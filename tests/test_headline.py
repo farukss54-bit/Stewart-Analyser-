@@ -28,6 +28,39 @@ def _all_headline_texts(out) -> list[str]:
     return [h.dominant_mechanism, *h.significant_mechanisms, *h.contributing_mechanisms]
 
 
+class TestSinirdaPhLaktat:
+    """pH sınır dışındayken laktat yüksekse sınırda pH başlığı laktatı söyler (Faruk'un onayı, 2026-12-27)."""
+
+    SON = "solunumsal ve metabolik bileşenler tek başına sınırı aşmıyor."
+
+    @staticmethod
+    def _baslik(ph, pco2, cl=104, lactate=None):
+        out, dogrulama = analyze_stewart(StewartInput(
+            ph=ph, pco2=pco2, na=140, cl=cl, lactate=lactate, albumin_gl=42.0), "quick")
+        assert dogrulama.is_valid
+        return out.headline.dominant_mechanism
+
+    @pytest.mark.parametrize("lactate,beklenen", [
+        (None, f"Hafif alkalemi; {SON}"),
+        (2.2, "Hafif alkalemi; laktat hafif yüksek (2.2 mmol/L), tekrarlanmalı."),
+        (5, "Laktat yüksek (5 mmol/L); hafif alkalemi eşlik ediyor."),
+    ])
+    def test_alkalemi(self, lactate, beklenen):
+        assert self._baslik(7.46, 36, lactate=lactate) == beklenen
+
+    @pytest.mark.parametrize("lactate,beklenen", [
+        (None, f"Hafif asidemi; {SON}"),
+        (2.2, "Hafif asidemi; laktat hafif yüksek (2.2 mmol/L), tekrarlanmalı."),
+        (5, "Laktat yüksek (5 mmol/L); hafif asidemi eşlik ediyor."),
+    ])
+    def test_asidemi(self, lactate, beklenen):
+        assert self._baslik(7.34, 44, lactate=lactate) == beklenen
+
+    def test_normal_pH_degismez(self):
+        assert self._baslik(7.40, 40, cl=102, lactate=5) == (
+            "pH ve BE normal, ancak laktat yüksek (5 mmol/L); asidoz maskelenmiş olabilir")
+
+
 class TestHeadlineUsesMeqNotPercent:
     DESIGN_EXAMPLE = StewartInput(ph=7.30, pco2=31, na=141, cl=114, lactate=2.8, albumin_gl=25)
 
@@ -88,7 +121,8 @@ class TestLargestShareIsTheResidual:
         """Laktat girilmediyse kalan onun payını da içerir: "ölçülmemiş anyon" denmez."""
         inp = StewartInput(ph=7.30, pco2=31, na=140, cl=104, albumin_gl=40, be=-10)
         out, _ = analyze_stewart(inp, "quick")
-        assert out.headline.dominant_mechanism.endswith("girilmeyen laktat etkisini de içerir.")
+        assert out.headline.dominant_mechanism.endswith(
+            "girilmeyen laktat etkisini de içerir; anyon açığı da yüksek (21.4).")
         assert "ölçülmemiş" not in out.headline.dominant_mechanism
 
     def test_both_missing_are_named(self):
@@ -136,14 +170,14 @@ class TestQuickModeSidWarning:
     def test_quick_mode_uses_the_friendly_sentence(self):
         inp = StewartInput(ph=7.30, pco2=31, na=141, cl=114, lactate=2.8, albumin_gl=25)
         out, _ = analyze_stewart(inp, "quick")
-        assert "K⁺, Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir." in out.warnings
+        assert out.warnings == []
         assert not any("SID_full yaklaşık" in w for w in out.warnings)
         assert "SID_FULL_APPROXIMATE" in out.flags
 
     def test_only_the_missing_ions_are_named(self):
         inp = StewartInput(ph=7.30, pco2=31, na=141, cl=114, k=4.1, lactate=2.8, albumin_gl=25)
         out, _ = analyze_stewart(inp, "quick")
-        assert "Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir." in out.warnings
+        assert out.warnings == []
 
     def test_advanced_mode_lists_missing_ions_in_one_sentence(self):
         inp = StewartInput(ph=7.30, pco2=31, na=141, cl=114, lactate=2.8, albumin_gl=25)

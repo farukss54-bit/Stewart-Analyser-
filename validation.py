@@ -135,6 +135,24 @@ def sanitize_numeric(value: Any, allow_negative: bool = False) -> Optional[float
     return None
 
 
+def parse_sample_type(value: Any) -> Optional[str]:
+    """
+    Örnek türü hücresini okur.
+
+    arterial / arteriyel → "arterial"; venous / venöz / venoz → "venous".
+    Büyük-küçük harf ve kenar boşluğu önemsizdir ("İ".lower() birleşik nokta ürettiği için önce İ → i).
+    Boş, NaN ya da tanınmayan değer → None (sessizce arteriyele düşülmez).
+    """
+    if not isinstance(value, str):
+        return None
+    metin = value.strip().replace("İ", "i").lower()
+    if metin in ("arterial", "arteriyel"):
+        return "arterial"
+    if metin in ("venous", "venöz", "venoz"):
+        return "venous"
+    return None
+
+
 def normalize_unit(value: float, from_unit: str, to_unit: str) -> float:
     """
     Normalize units.
@@ -315,7 +333,19 @@ def validate_input_dict(data: Dict[str, Any], mode: str = "quick") -> Validation
             continue
         
         normalized[param] = value
-    
+
+    # Örnek türü (K8): sütun yoksa arteriyel; sütun varsa boş/NaN/tanınmayan hücre satır hatasıdır.
+    # Anahtarın varlığına bakılır, değerine değil: boş CSV hücresi pandas'tan NaN gelir.
+    if "sample_type" in data:
+        sample_type = parse_sample_type(data.get("sample_type"))
+        if sample_type is None:
+            result.is_valid = False
+            result.errors.append("sample_type arterial ya da venous olmalı")
+        else:
+            normalized["sample_type"] = sample_type
+    else:
+        normalized["sample_type"] = "arterial"
+
     if not result.is_valid:
         return result
     
@@ -473,6 +503,10 @@ def sanitize_csv_row(row: Dict[str, Any]) -> Dict[str, Any]:
 
     for key, value in row.items():
         key_lower = key.lower() if isinstance(key, str) else key
+        # Yalnız sample_type başlığının varyantları tek ada çevrilir ("sample_type ", " Sample_Type",
+        # "Sample Type", "sample-type"); diğer başlıkların davranışı değişmez
+        if isinstance(key_lower, str) and re.sub(r"[\s-]+", "_", key_lower.strip()) == "sample_type":
+            key_lower = "sample_type"
 
         if key_lower in NUMERIC_FIELDS:
             sayi = parse_maybe_number(value, key_lower)

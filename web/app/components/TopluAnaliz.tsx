@@ -6,9 +6,9 @@ import { sayiYaz, simgesizMetin } from "../lib/bicim";
 import type { Mod } from "../lib/form";
 import { dosyaIndir } from "../lib/indir";
 import { apiModu, ORNEK_CSV, ORNEK_DOSYA_ADI, ozetCumlesi, satirNotlari, sonucDosyaAdi } from "../lib/toplu";
-import ArteriyelNotu from "./ArteriyelNotu";
 import CihazNotu from "./CihazNotu";
 import dugme from "./Button.module.css";
+import { useMeta } from "./MetaProvider";
 import styles from "./TopluAnaliz.module.css";
 
 type Durum =
@@ -32,6 +32,7 @@ const HATA_METNI = {
 
 /** Toplu analiz: CSV dosyasındaki her satır ayrı bir analizdir. Mod, üst çubuktaki seçimdir. */
 export default function TopluAnaliz({ mod }: { mod: Mod }) {
+  const meta = useMeta();
   const [dosya, setDosya] = useState<File | null>(null);
   const [durum, setDurum] = useState<Durum>({ tur: "bosta" });
   const secici = useRef<HTMLInputElement>(null);
@@ -82,11 +83,12 @@ export default function TopluAnaliz({ mod }: { mod: Mod }) {
       <p className={styles.aciklama}>
         CSV dosyasındaki her satır ayrı bir analizdir. <code>ph</code>, <code>pco2</code>, <code>na</code> ve{" "}
         <code>cl</code> sütunları zorunludur. <code>k</code>, <code>lactate</code>, <code>albumin_gl</code> (g/L),{" "}
-        <code>be</code>, <code>hco3</code>, <code>ca</code> (iyonize), <code>mg</code> ve <code>po4</code> (mmol/L)
-        isteğe bağlıdır. Mg ve fosfat mg/dL ise <code>mg_mgdl</code> ve <code>po4_mgdl</code> sütunlarını kullanın.
-        Dosya virgülle ayrılmış ve UTF-8 olmalıdır. Analiz modu: {mod === "hizli" ? "Hızlı" : "Gelişmiş"}.
+        <code>be</code>, <code>hco3</code>, <code>ca</code> (iyonize), <code>mg</code>, <code>po4</code> (mmol/L) ve{" "}
+        <code>sample_type</code> (<code>arterial</code> ya da <code>venous</code>) isteğe bağlıdır. Mg ve fosfat mg/dL
+        ise <code>mg_mgdl</code> ve <code>po4_mgdl</code> sütunlarını kullanın. Dosya virgül ya da noktalı virgülle ayrılmış ve UTF-8
+        olmalıdır. Analiz modu: {mod === "hizli" ? "Hızlı" : "Gelişmiş"}.
       </p>
-      <ArteriyelNotu />
+      {meta.tur === "hazir" && <p className={styles.ornekNotu}>{meta.meta.batch_sample_type_notice}</p>}
       <CihazNotu className={styles.aciklama} />
 
       <div className={styles.eylemler}>
@@ -199,7 +201,11 @@ function Sonuc({ yanit }: { yanit: TopluYanit }) {
                     {hatali ? (
                       <span className={styles.hataDurumu}>{simgesizMetin(satir.errors ?? "")}</span>
                     ) : (
-                      satir.headline
+                      <>
+                        {/* Tür yalnız API'nin döndürdüğü sample_type'tan yazılır; hatalı satırda tür uydurulmaz */}
+                        {satir.sample_type === "venous" && <span className={styles.ornekEtiketi}>Venöz</span>}
+                        {satir.headline}
+                      </>
                     )}
                     {notlar.length > 0 && (
                       <ul className={styles.notlar}>

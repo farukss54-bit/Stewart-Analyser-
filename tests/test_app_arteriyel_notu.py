@@ -1,9 +1,10 @@
 """
-Arteriyel kan notu: uygulama kanın türünü sormaz, her değeri arteriyel gibi yorumlar.
+Arteriyel kan notu: "Arteriyel" seçildiğinde görünen not.
 
 Venöz pCO₂ arteriyelden yüksektir ve fark kişiden kişiye çok değişir (Kelly 2010, PMID 21143397);
 sağlıklı aralıktaki venöz bir değer "respiratuvar asidoz" diye yorumlanabilir. Not hem girişte hem
-sonuçta görünür (karar: Faruk, 2026-12-26). Venöz kan seçeneği ayrı iştir.
+sonuçta görünür (karar: Faruk, 2026-12-26). Örnek türü uygulamada seçilir (karar K7); venözde
+venous_notice görünür.
 """
 
 import logging
@@ -33,6 +34,8 @@ def test_not_giriste_ve_sonucta_gorunur(mod):
     at = AppTest.from_file(APP, default_timeout=60)
     at.run()
     at.sidebar.radio[0].set_value(mod)
+    at.run()
+    at.radio(key="sample_type").set_value("Arteriyel")
     at.run()
     assert _not_sayisi(at) == 1
     at.button[0].click()

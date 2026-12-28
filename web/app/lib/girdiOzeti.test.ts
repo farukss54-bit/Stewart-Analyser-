@@ -40,4 +40,14 @@ describe("girdiOzeti", () => {
     const ozet = girdiOzeti({ ...TEMEL, mg: 2.0, po4: 3.5, mg_unit: "mg/dL", po4_unit: "mg/dL" });
     expect(ozet).toContain("Mg²⁺ 2 mg/dL, fosfat 3.5 mg/dL");
   });
+
+  it("venöz istek 'Venöz kan' ile başlar", () => {
+    expect(girdiOzeti({ ...TEMEL, sample_type: "venous" })).toBe(
+      "Venöz kan, pH 7.30, pCO₂ 31 mmHg, Na⁺ 141, Cl⁻ 114",
+    );
+  });
+
+  it("arteriyel istekte tür öneki yazılmaz", () => {
+    expect(girdiOzeti({ ...TEMEL, sample_type: "arterial" })).toBe("pH 7.30, pCO₂ 31 mmHg, Na⁺ 141, Cl⁻ 114");
+  });
 });

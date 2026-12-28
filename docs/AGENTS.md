@@ -39,10 +39,10 @@ Streamlit uygulamasının kaynak dosyaları proje kökündedir (flat yapı). Rea
 .
 ├── app.py              # Ana UI orchestrator — Streamlit sayfa yapısı, batch mod, sidebar
 ├── core.py             # Hesaplama motoru — tüm dataclass'lar ve analiz mantığı
-├── constants.py        # Sabitler — eşik değerler, literatür referansları, hazır vakalar, UI metinleri
+├── constants.py        # Sabitler — eşik değerler, literatür referansları, hazır vakalar, UI metinleri, SAMPLE_RANGES / VENOUS_TEXTS
 ├── ui_components.py    # UI bileşenleri — Streamlit render fonksiyonları, değer göstergeleri
 ├── visualization.py    # Görselleştirme — Plotly grafikleri (Gamblegram, SID waterfall, katkı grafiği, pH gauge)
-├── validation.py       # Validasyon — Girdi temizleme, 3-katmanlı validasyon, CSV satır validasyonu, Na/Cl swap tespiti
+├── validation.py       # Validasyon — Girdi temizleme, 3-katmanlı validasyon, CSV satır validasyonu, Na/Cl swap tespiti, parse_sample_type
 ├── logger.py           # Loglama — Yapılandırılmış log fonksiyonları, klinik bağlam desteği
 ├── tests/
 │   ├── test_cds_differential.py  # CDS diferansiyel modül testleri
@@ -60,16 +60,16 @@ Streamlit uygulamasının kaynak dosyaları proje kökündedir (flat yapı). Rea
 └── .devcontainer/devcontainer.json  # VS Code / Codespaces yapılandırması
 ```
 
-`tests/` altına ayrıca `test_api.py`, `test_api_batch.py` (API; çekirdekle altın testler), `test_services.py`, `test_app_bd.py` ve `test_app_ileri_alanlar.py` (Streamlit, `AppTest`) ile klinik denetim testleri eklenmiştir: `test_primer_bozukluk.py`, `test_kompanzasyon_formulleri.py`, `test_sig_yorumu.py`, `test_cds_esikleri.py`, `test_cds_notlari.py`, `test_app_anyon_acigi.py`, `test_headline.py`, `test_klinik_dil.py`, `test_birimler.py`, `test_giris_guvenligi.py`.
+`tests/` altına ayrıca `test_api.py`, `test_api_batch.py` (API; çekirdekle altın testler), `test_services.py`, `test_app_bd.py` ve `test_app_ileri_alanlar.py` (Streamlit, `AppTest`) ile klinik denetim testleri eklenmiştir: `test_primer_bozukluk.py`, `test_kompanzasyon_formulleri.py`, `test_sig_yorumu.py`, `test_cds_esikleri.py`, `test_cds_notlari.py`, `test_app_anyon_acigi.py`, `test_headline.py`, `test_klinik_dil.py`, `test_birimler.py`, `test_giris_guvenligi.py`. Venöz mod testleri: `test_venoz_kurallar.py` (aralıklar, sınıflama, başlık, solunum satırı ve notlar), `test_venoz_csv.py` (`parse_sample_type`, toplu CSV, işaret denetimi, `output_to_dict`), `test_app_venoz.py` (Streamlit venöz mod, `AppTest`).
 
 ### Modül Sorumlulukları
 
 - **`app.py`**: Streamlit sayfa konfigürasyonu, sidebar (mod seçimi, hazır vakalar, batch mod), hızlı/gelişmiş analiz formları, batch CSV işleme, türetilmiş değerler (HCO3/BE) doğrulama bölümü. `core.py`'den `analyze_stewart()`'ı çağırır, `ui_components.py`'den render fonksiyonlarını kullanır.
 - **`core.py`**: Projenin en büyük ve en kritik dosyası. `StewartInput`, `StewartOutput`, `SIDValues`, `MechanismAnalysis`, `Headline`, `CDSNote` gibi tüm dataclass'ları içerir. `analyze_stewart()` ana fonksiyonu buradadır. SIG hesaplama, kompanzasyon değerlendirmesi, dominant bozukluk tespiti, mekanizma analizi, headline oluşturma tamamen bu dosyadadır.
-- **`constants.py`**: Tüm klinik eşik değerler (pH, pCO2, elektrolitler, SID, SIG, BE), literatür referansları (Stewart-1983, Figge-1991, Figge-1992, Fencl-2000, Berend-2014, Kellum-2007, Morgan-2009, Story-2016), validasyon mesajları, 3-katmanlı validasyon modeli (`PHYSIOLOGIC_LIMITS`, `EXTREME_THRESHOLDS`, `REFERENCE_RANGES`), hazır vakalar (`SAMPLE_CASES`), UI metinleri (`UI_TEXTS`), CDS not şablonları (`CDS_NOTES`), klasik karşılaştırma mesajları (`CLASSIC_COMPARISON`).
+- **`constants.py`**: Tüm klinik eşik değerler (pH, pCO2, elektrolitler, SID, SIG, BE), literatür referansları (Stewart-1983, Figge-1991, Figge-1992, Fencl-2000, Berend-2014, Kellum-2007, Morgan-2009, Story-2016), validasyon mesajları, 3-katmanlı validasyon modeli (`PHYSIOLOGIC_LIMITS`, `EXTREME_THRESHOLDS`, `REFERENCE_RANGES`), hazır vakalar (`SAMPLE_CASES`), UI metinleri (`UI_TEXTS`), CDS not şablonları (`CDS_NOTES`), klasik karşılaştırma mesajları (`CLASSIC_COMPARISON`), örnek türü aralıkları ve kuralları (`SAMPLE_RANGES`, `VENOUS_PCO2_RULE_OUT`, `VENOUS_PCO2_MARGIN`, `VENOUS_TEXTS`).
 - **`ui_components.py`**: `render_headline()`, `render_basic_values()`, `render_contribution_breakdown()`, `render_sid_table()`, `render_stewart_params()`, `render_anion_gap()`, `render_compensation()`, `render_classic_comparison()`, `render_cds_notes()`, `render_soft_warnings()`, `render_warnings()`, `render_footer()` fonksiyonları. Emoji ve renk kodlamalı değer göstergeleri (`get_value_indicator()`).
 - **`visualization.py`**: `create_gamblegram()`, `create_contribution_chart()`, `create_sid_waterfall()`, `create_ph_gauge()` Plotly figürleri ve bunların Streamlit'te render edilmesi.
-- **`validation.py`**: `sanitize_numeric()` (virgül ondalık ayırıcı, boşluk temizleme, NaN/inf kontrolü), `validate_input_dict()` (sözlük validasyonu), `validate_csv_row()` (CSV satır validasyonu), `detect_albumin_unit()` (g/dL vs g/L otomatik algılama), `analyze_na_cl_swap_suspicion()` (Na/Cl kolon yer değiştirme şüphesi — ASLA otomatik düzeltme yapmaz, sadece raporlar).
+- **`validation.py`**: `sanitize_numeric()` (virgül ondalık ayırıcı, boşluk temizleme, NaN/inf kontrolü), `parse_sample_type()` (arterial/venöz hücresini okur), `validate_input_dict()` (sözlük validasyonu), `validate_csv_row()` (CSV satır validasyonu), `detect_albumin_unit()` (g/dL vs g/L otomatik algılama), `analyze_na_cl_swap_suspicion()` (Na/Cl kolon yer değiştirme şüphesi — ASLA otomatik düzeltme yapmaz, sadece raporlar).
 - **`logger.py`**: `log_user_action()`, `log_calculation_warning()`, `log_analysis_error()`, `log_batch_progress()`, `log_analysis_start()`, `log_analysis_complete()`, `log_extreme_value()`, `log_mechanism_result()`, `log_sid_calculation()`, `log_compensation_assessment()`, `log_debug()`. Tüm loglar JSON yapısında detay içerir. Hasta kimlik bilgisi (PHI) loglanmaz.
 
 ---
@@ -142,6 +142,9 @@ pytest --cov=. --cov-report=html
 - **`tests/test_core.py`**: `calculate_hco3()`, `calculate_be()`, SID hesaplamaları, SIG yorumlama, katkı ayrıştırma (`generate_contribution_breakdown`), headline oluşturma, mekanizma analizi.
 - **`tests/test_validation.py`**: `sanitize_numeric()`'ın virgül ondalık, boşluk, NaN, boş string gibi kirli girdilerle başa çıkması; `validate_input_dict()`; `validate_csv_row()`; `detect_albumin_unit()`; batch validasyon.
 - **`tests/test_regression.py`**: Primer respiratuvar bozukluk tanıma, SIG yanlış flaglenme, çelişkili çıktı, kronik respiratuvar bozukluklar, mikst bozukluklar gibi kritik fonksiyonelliğin regresyonunu önler.
+- **`tests/test_venoz_kurallar.py`**: `SAMPLE_RANGES` aralıkları, venöz durum kodları (R4–R6), başlıklar (plan 6. bölümdeki bütün vakalar), venözde respiratuvar tanı adının geçmemesi, solunum satırı ve `venoz_solunum` notları, laktat notunun yalnız laktat > 2'de eklenmesi.
+- **`tests/test_venoz_csv.py`**: `parse_sample_type()`, CSV'de `sample_type` sütunu (yoksa arteriyel, boş/tanınmayan hücre satır hatası), `output_to_dict` / `dict_to_input` tür taşıması, `check_be_sign_error` venöz sınırları.
+- **`tests/test_app_venoz.py`**: Streamlit'te tür seçimi olmadan analizin kapalı olması, venöz not, hazır vakanın türü Arteriyel yapması, toplu mod bildirimi, göstergeler, pH gauge bandı ve indirilen CSV.
 
 ---
 
@@ -238,6 +241,15 @@ Değişiklik yaparken bu koşulları korumak zorunludur (`tests/test_sig_yorumu.
 2. Primer metabolik: metabolik bileşenler mEq/L büyüklüğüne göre sıralanır. Aynı yönlü ek respiratuvar bozukluk mikst sayılır; zıt yönlüde baskın süreç metabolik kalır. "Sınırda" kompanzasyon (metabolik asidoz ve alkalozda 2 < |fark| ≤ 5) bileşen eklemez.
 3. Primer bozukluk bulunamadıysa normal ya da belirsiz durumlar.
 
+### Kan Örneği Türü (Arteriyel / Venöz)
+`StewartInput.sample_type` (`"arterial"` | `"venous"`, varsayılan `"arterial"`) tek hasta ve toplu analizde taşınır. Venöz kurallar yalnız `constants.py` ve `core.py`'dedir; API, Streamlit ve web yalnız seçimi iletir ve çekirdeğin döndürdüğünü gösterir. Yalnız periferik venöz kapsanır; santral venöz ve kapiller kapsam dışıdır. Şokta ve karma bozuklukta venöz değerler yanıltabilir. Venöz modun klinik doğrulaması yapılmamıştır. Dayanak: `docs/superpowers/plans/2026-12-27-venoz-mod.md` (3.6).
+
+- **Kuralların yeri (`constants.py`):** `SAMPLE_RANGES` (arteriyel mevcut sabitlerden kurulur; venöz: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2…+4.5 mEq/L; sınır değerler normal), `VENOUS_PCO2_RULE_OUT` (45 mmHg, K2), `VENOUS_PCO2_MARGIN` (15 mmHg, K11), `VENOUS_TEXTS` (venöz başlık, solunum satırı ve not cümleleri), `UI_TEXTS` içindeki `arterial_notice`, `venous_notice`, `batch_sample_type_notice`. AG 15, kalan AG 15/20, laktat 2/4/10, K, albümin, SID ve ±2 etki eşiği iki türde aynıdır.
+- **Çekirdekteki venöz işlevleri (`core.py`):** `_venoz_kod` (R4/R5/R6 → `VENOUS_ACIDEMIA` / `VENOUS_ALKALEMIA` / `VENOUS_AMBIGUOUS`; diğerleri `VENOUS_NOT_ASSESSED`), `_venoz_yanit_yetersiz` (K3 + K11; hem solunum satırı hem not kullanır), `_venoz_pco2_durumu` (solunum satırı), `_venoz_basligi` (R4–R6 başlığı), `_venoz_sinirda_ph_basligi` ("Hafif alkalemi"), `_venoz_solunum_notu` (en çok bir `venoz_solunum` notu, ilk uyan). Venözde `assess_compensation` beklenen pCO₂/HCO₃ için `None`, ayrıntı için `""` ve venöz durum kodunu döner; kompanzasyon yorumlanmaz. Katkı ayrıştırmada solunum etkisi `("Yorumlanmaz", 0.0, "venöz kan")` olur. Başlık, solunum satırı ve notlarda "respiratuvar asidoz/alkaloz" tanı adı geçmez. Laktat > 2 ise laktat notunun sonuna `VENOUS_TEXTS["note_lactate"]` eklenir.
+- **Doğrulama (`validation.py`):** `parse_sample_type(value)` `arterial`/`arteriyel` → `"arterial"`, `venous`/`venöz`/`venoz` → `"venous"` (büyük/küçük harf ve kenar boşluğu önemsiz, `İ` → `i`), boş/NaN/tanınmayan → `None`. Toplu CSV'de `sample_type` sütunu yoksa bütün satırlar arteriyel sayılır; sütun varken boş ya da tanınmayan hücre satır hatasıdır (`sample_type arterial ya da venous olmalı`). `dict_to_input` aynı kuralı uygular. `output_to_dict` çıktısının ilk sütunu `ph`, son sütunu `sample_type`'tır.
+- **İşaret denetimi:** `services.check_be_sign_error(ph, be, sample_type)` sınırları `SAMPLE_RANGES`'tan alır; venözde pH 7.30–7.43 ve BE −2…+4.5 kullanılır, sınır değerler hata sayılmaz.
+- **Arayüz ve API:** Tek hasta analizinde Streamlit'te "Kan örneği" radio'su (`key="sample_type"`, `index=None`) ve web'de "Kan örneği" düğme grubu vardır; varsayılan tür yoktur, tür seçilmeden analiz yapılamaz ("Kan örneğinin türünü seçin."). Hazır vaka yüklemek seçimi Arteriyel yapar. Toplu modda tür seçici yoktur, `batch_sample_type_notice` gösterilir. API'de `AnalyzeRequest` ve `DerivedRequest` içinde `sample_type: Literal["arterial", "venous"] = "arterial"` vardır; `/api/meta` `venous_reference_ranges`, `venous_notice`, `batch_sample_type_notice` döner.
+
 ### Hazır Vakalar (Sample Cases)
 `constants.py`'deki `SAMPLE_CASES` sözlüğü eğitim amaçlı vakalar içerir. Her vaka:
 - `name`, `description`, `values`, `teaching_point` alanlarına sahiptir.
@@ -261,6 +273,7 @@ Yeni UI bölümleri eklerken bu sorumluluk reddi metinlerini korumak veya benzer
 - **Total Ca şüphesi (CSV)**: Ca > 1.6 mmol/L (`CA_TOTAL_SUPHE_ESIGI`) ise satır `CHECK` olur ve Ca hesaba katılmaz.
 - **Birimler**: fosfat ve Mg mg/dL olarak da girilebilir (CSV'de `po4_mgdl`, `mg_mgdl`); aynı parametre iki birimde birden verilirse satır hatalıdır.
 - **Aralık dışı BE, HCO3, albümin (CSV)**: değer kullanılmaz ve uyarı bunu açıkça söyler.
+- **Örnek türü (CSV)**: `sample_type` sütunu yoksa bütün satırlar arteriyel sayılır; sütun varken boş, NaN ya da tanınmayan hücre satır hatasıdır (sessizce arteriyele düşülmez). Ayrıntı: "Kan Örneği Türü" bölümü.
 
 ### Loglama ve PHI (Hasta Kimlik Bilgisi)
 - `logger.py`'deki `log_analysis_error()` sadece sayısal parametreleri loglar (`ph`, `pco2`, `na`, `cl`, vb.). Hasta adı, kimlik numarası, doğum tarihi gibi PHI asla loglanmaz.
@@ -268,7 +281,7 @@ Yeni UI bölümleri eklerken bu sorumluluk reddi metinlerini korumak veya benzer
 - Log seviyeleri: INFO (kullanıcı aksiyonları), WARNING (hesaplama uyarıları), ERROR (başarısız analizler), DEBUG (geliştirme detayları).
 
 ### BE İşaret Hatası Tespiti
-- `services.py`'deki `check_be_sign_error()`, asidemide BE > +2 ya da alkalemide BE < -2 olduğunda olası işaret hatasını bildirir. **Yalnızca uyarıdır, analizi durdurmaz:** bu birleşim solunumsal bozuklukta (örn. KOAH) fizyolojik olabilir.
+- `services.py`'deki `check_be_sign_error(ph, be, sample_type="arterial")`, arteriyelde asidemide (pH < 7.35) BE > +2 ya da alkalemide (pH > 7.45) BE < -2 olduğunda olası işaret hatasını bildirir. Venözde sınırlar `SAMPLE_RANGES["venous"]`'tan gelir: asidemide (pH < 7.30) BE > +4.5 ya da alkalemide (pH > 7.43) BE < -2; sınır değerler hata sayılmaz. **Yalnızca uyarıdır, analizi durdurmaz:** bu birleşim solunumsal bozuklukta (örn. KOAH) fizyolojik olabilir.
 - BD (baz açığı) işaretliyken negatif değer girilmesi çift işaret hatasıdır ve analizi durdurur (`core.validate_input`, `validation.validate_input_dict`).
 - BD girişinde işareti yalnızca çekirdek çevirir; arayüz ham değeri ve bayrağı gönderir.
 

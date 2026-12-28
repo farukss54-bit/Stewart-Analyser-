@@ -341,3 +341,37 @@ describe("fosfat ve Mg birimi", () => {
     expect(mineralCevir("abc", "po4", "mg/dL", "mmol/L")).toBe("abc");
   });
 });
+
+// Venöz mod: örnek türü isteğe eklenir; seçim yoksa (null) analiz isteği kurulmaz
+describe("örnek türü", () => {
+  it("analizIstegi: venözde sample_type 'venous' gönderir", () => {
+    const istek = analizIstegi(VAKA, "g/L", BOS_CIHAZ, SINIRLAR, "hizli", "mmol/L", "venous");
+    expect(istek?.sample_type).toBe("venous");
+  });
+
+  it("analizIstegi: arteriyelde alan gönderilmez (API varsayılanı), varsayılan da arteriyeldir", () => {
+    const acik = analizIstegi(VAKA, "g/L", BOS_CIHAZ, SINIRLAR, "hizli", "mmol/L", "arterial");
+    expect(acik).not.toBeNull();
+    expect(acik).not.toHaveProperty("sample_type");
+    expect(analizIstegi(VAKA, "g/L", BOS_CIHAZ, SINIRLAR)).not.toHaveProperty("sample_type");
+  });
+
+  it("analizIstegi: tür seçilmediyse (null) istek kurulmaz", () => {
+    expect(analizIstegi(VAKA, "g/L", BOS_CIHAZ, SINIRLAR, "hizli", "mmol/L", null)).toBeNull();
+    expect(analizIstegi({ ...VAKA, ...ILERI }, "g/L", BOS_CIHAZ, SINIRLAR, "gelismis", "mmol/L", null)).toBeNull();
+  });
+
+  it("analizIstegi: venöz gelişmiş modda da sample_type 'venous' taşır", () => {
+    const istek = analizIstegi({ ...VAKA, ...ILERI }, "g/L", BOS_CIHAZ, SINIRLAR, "gelismis", "mmol/L", "venous");
+    expect(istek).toMatchObject({ mode: "advanced", sample_type: "venous", k: 4.2, ca: 1.15 });
+  });
+
+  it("turetilmisIstegi: venözde sample_type 'venous' gönderir", () => {
+    expect(turetilmisIstegi(VAKA, BOS_CIHAZ, SINIRLAR, "venous")).toEqual({ ph: 7.3, pco2: 31, sample_type: "venous" });
+  });
+
+  it("turetilmisIstegi: arteriyelde ve tür seçilmediğinde alan yok, istek yine kurulur", () => {
+    expect(turetilmisIstegi(VAKA, BOS_CIHAZ, SINIRLAR, "arterial")).toEqual({ ph: 7.3, pco2: 31 });
+    expect(turetilmisIstegi(VAKA, BOS_CIHAZ, SINIRLAR, null)).toEqual({ ph: 7.3, pco2: 31 });
+  });
+});

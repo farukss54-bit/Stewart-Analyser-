@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from constants import (
     SID_NORMAL_SIMPLE, SID_NORMAL_BASIC, SID_NORMAL_FULL,
     PARAM_DEFINITIONS, UI_TEXTS, SAMPLE_CASES, AG_HIGH_THRESHOLD,
-    HCO3_NORMAL_LOW, HCO3_NORMAL_HIGH, CDS_K_LOW, CDS_K_HIGH
+    CDS_K_LOW, CDS_K_HIGH, SAMPLE_RANGES
 )
 from core import classify_anion_gap, CompensationStatus
 
@@ -25,12 +25,37 @@ def get_emoji(level: str) -> str:
     return {"normal": "🟢", "info": "🔵", "warning": "🟡", "critical": "🔴"}.get(level, "⚪")
 
 
-def get_value_indicator(value: float, param: str) -> dict:
+def _venoz_pco2_gostergesi(value: float) -> dict:
+    """Venöz pCO₂ şiddet kademeleri; arteriyel 'Resp.' adları yerine yüksek/düşük etiketleri."""
+    if value > 120:
+        return {"emoji": "🚨", "arrow": "⬆", "text": "KRİTİK YÜKSEK", "severity": "kritik", "color": "#FF0000"}
+    if value > 80:
+        return {"emoji": "🔴", "arrow": "⬆", "text": "Çok Yüksek", "severity": "siddetli", "color": "#FF4444"}
+    if value > 60:
+        return {"emoji": "🟠", "arrow": "⬆", "text": "Yüksek", "severity": "orta", "color": "#FF8800"}
+    if value > 58:
+        return {"emoji": "🟡", "arrow": "⬆", "text": "Hafif Yüksek", "severity": "hafif", "color": "#FFCC00"}
+    if value < 15:
+        return {"emoji": "🚨", "arrow": "⬇", "text": "KRİTİK DÜŞÜK", "severity": "kritik", "color": "#FF0000"}
+    if value < 20:
+        return {"emoji": "🔴", "arrow": "⬇", "text": "Çok Düşük", "severity": "siddetli", "color": "#FF4444"}
+    if value < 25:
+        return {"emoji": "🟠", "arrow": "⬇", "text": "Düşük", "severity": "orta", "color": "#FF8800"}
+    if value < 38:
+        return {"emoji": "🟡", "arrow": "⬇", "text": "Hafif Düşük", "severity": "hafif", "color": "#FFCC00"}
+    return {"emoji": "🟢", "arrow": "", "text": "Normal", "severity": "normal", "color": "#00CC00"}
+
+
+def get_value_indicator(value: float, param: str, sample_type: str = "arterial") -> dict:
     """
     Return a SINGLE indicator dict with: emoji, arrow, text, severity, color
-    
+
     IMPORTANT: Only ONE arrow per value - no double arrows!
-    
+
+    Önce örnek türünün normal aralığına bakılır (sınırlar dahil), sonra şiddet kademelerine.
+    Venözde normal sınırı SAMPLE_RANGES'tan gelir; pCO₂ etiketleri "Resp." yerine yüksek/düşük
+    der. Arteriyel etiketler aynen korunur.
+
     Returns dict with keys:
         - emoji: Status emoji
         - arrow: Direction arrow (single!)
@@ -38,6 +63,7 @@ def get_value_indicator(value: float, param: str) -> dict:
         - severity: Level name
         - color: CSS color code
     """
+    aralik = SAMPLE_RANGES["venous"] if sample_type == "venous" else SAMPLE_RANGES["arterial"]
     result = {
         "emoji": "🟢",
         "arrow": "",
@@ -45,15 +71,17 @@ def get_value_indicator(value: float, param: str) -> dict:
         "severity": "normal",
         "color": "#00CC00"
     }
-    
+
     if param == "ph":
+        if aralik.ph[0] <= value <= aralik.ph[1]:
+            return result
         if value < 6.80:
             result = {"emoji": "🚨", "arrow": "⬇", "text": "KRİTİK ASİDEMİ", "severity": "kritik", "color": "#FF0000"}
         elif value < 7.00:
             result = {"emoji": "🔴", "arrow": "⬇", "text": "Şiddetli Asidemi", "severity": "siddetli", "color": "#FF4444"}
         elif value < 7.20:
             result = {"emoji": "🟠", "arrow": "⬇", "text": "Orta Asidemi", "severity": "orta", "color": "#FF8800"}
-        elif value < 7.35:
+        elif value < aralik.ph[0]:
             result = {"emoji": "🟡", "arrow": "⬇", "text": "Hafif Asidemi", "severity": "hafif", "color": "#FFCC00"}
         elif value > 7.80:
             result = {"emoji": "🚨", "arrow": "⬆", "text": "KRİTİK ALKALEMİ", "severity": "kritik", "color": "#FF0000"}
@@ -61,10 +89,14 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬆", "text": "Şiddetli Alkalemi", "severity": "siddetli", "color": "#FF4444"}
         elif value > 7.55:
             result = {"emoji": "🟠", "arrow": "⬆", "text": "Orta Alkalemi", "severity": "orta", "color": "#FF8800"}
-        elif value > 7.45:
+        elif value > aralik.ph[1]:
             result = {"emoji": "🟡", "arrow": "⬆", "text": "Hafif Alkalemi", "severity": "hafif", "color": "#FFCC00"}
-    
+
     elif param == "pco2":
+        if aralik.pco2[0] <= value <= aralik.pco2[1]:
+            return result
+        if sample_type == "venous":
+            return _venoz_pco2_gostergesi(value)
         if value > 120:
             result = {"emoji": "🚨", "arrow": "⬆", "text": "KRİTİK HİPERKAPNİ", "severity": "kritik", "color": "#FF0000"}
         elif value > 80:
@@ -79,17 +111,19 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬇", "text": "Şiddetli Resp. Alkaloz", "severity": "siddetli", "color": "#FF4444"}
         elif value < 25:
             result = {"emoji": "🟠", "arrow": "⬇", "text": "Orta Resp. Alkaloz", "severity": "orta", "color": "#FF8800"}
-        elif value < 35:
+        elif value < aralik.pco2[0]:
             result = {"emoji": "🟡", "arrow": "⬇", "text": "Hafif Resp. Alkaloz", "severity": "hafif", "color": "#FFCC00"}
-    
+
     elif param == "hco3":
+        if aralik.hco3[0] <= value <= aralik.hco3[1]:
+            return result
         if value < 10:
             result = {"emoji": "🚨", "arrow": "⬇", "text": "KRİTİK DÜŞÜK", "severity": "kritik", "color": "#FF0000"}
         elif value < 15:
             result = {"emoji": "🔴", "arrow": "⬇", "text": "Çok Düşük", "severity": "siddetli", "color": "#FF4444"}
         elif value < 18:
             result = {"emoji": "🟠", "arrow": "⬇", "text": "Düşük", "severity": "orta", "color": "#FF8800"}
-        elif value < HCO3_NORMAL_LOW:
+        elif value < aralik.hco3[0]:
             result = {"emoji": "🟡", "arrow": "⬇", "text": "Hafif Düşük", "severity": "hafif", "color": "#FFCC00"}
         elif value > 40:
             result = {"emoji": "🚨", "arrow": "⬆", "text": "KRİTİK YÜKSEK", "severity": "kritik", "color": "#FF0000"}
@@ -97,17 +131,19 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬆", "text": "Çok Yüksek", "severity": "siddetli", "color": "#FF4444"}
         elif value > 30:
             result = {"emoji": "🟠", "arrow": "⬆", "text": "Yüksek", "severity": "orta", "color": "#FF8800"}
-        elif value > HCO3_NORMAL_HIGH:
+        elif value > aralik.hco3[1]:
             result = {"emoji": "🟡", "arrow": "⬆", "text": "Hafif Yüksek", "severity": "hafif", "color": "#FFCC00"}
-    
+
     elif param == "be":
+        if aralik.be[0] <= value <= aralik.be[1]:
+            return result
         if value < -20:
             result = {"emoji": "🚨", "arrow": "⬇", "text": "KRİTİK Met. Asidoz", "severity": "kritik", "color": "#FF0000"}
         elif value < -15:
             result = {"emoji": "🔴", "arrow": "⬇", "text": "Şiddetli Met. Asidoz", "severity": "siddetli", "color": "#FF4444"}
         elif value < -10:
             result = {"emoji": "🟠", "arrow": "⬇", "text": "Orta Met. Asidoz", "severity": "orta", "color": "#FF8800"}
-        elif value < -2:
+        elif value < aralik.be[0]:
             result = {"emoji": "🟡", "arrow": "⬇", "text": "Hafif Met. Asidoz", "severity": "hafif", "color": "#FFCC00"}
         elif value > 20:
             result = {"emoji": "🚨", "arrow": "⬆", "text": "KRİTİK Met. Alkaloz", "severity": "kritik", "color": "#FF0000"}
@@ -115,9 +151,9 @@ def get_value_indicator(value: float, param: str) -> dict:
             result = {"emoji": "🔴", "arrow": "⬆", "text": "Şiddetli Met. Alkaloz", "severity": "siddetli", "color": "#FF4444"}
         elif value > 10:
             result = {"emoji": "🟠", "arrow": "⬆", "text": "Orta Met. Alkaloz", "severity": "orta", "color": "#FF8800"}
-        elif value > 2:
+        elif value > aralik.be[1]:
             result = {"emoji": "🟡", "arrow": "⬆", "text": "Hafif Met. Alkaloz", "severity": "hafif", "color": "#FFCC00"}
-    
+
     return result
 
 
@@ -171,7 +207,7 @@ def render_headline(headline, mechanism_analysis=None):
         dominant_icon = "🔴"
     elif "alkaloz" in dominant_lower:
         dominant_icon = "🔵"
-    elif "normal" in dominant_lower or "yok" in dominant_lower:
+    elif dominant_lower.startswith(("normal", "belirgin asit-baz bozukluğu yok")):
         dominant_icon = "🟢"
     else:
         dominant_icon = "⚪"
@@ -206,20 +242,23 @@ def render_headline(headline, mechanism_analysis=None):
 
 
 def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float,
-                        hco3_source: str, be_source: str, k: Optional[float] = None):
+                        hco3_source: str, be_source: str, k: Optional[float] = None,
+                        sample_type: str = "arterial"):
     """
     Render basic blood gas values with SINGLE arrow and severity-based coloring.
-    
+
     FIXED in v3.3:
     - Removed st.metric delta parameter (was causing double arrows)
     - Added severity-based color coding
     - Single clear arrow direction per value
+
+    sample_type: "arterial" ya da "venous"; normal sınırlar SAMPLE_RANGES'tan gelir.
     """
     st.subheader("📊 Temel Değerler")
     c1, c2, c3, c4 = st.columns(4)
-    
+
     with c1:
-        ind = get_value_indicator(ph, "ph")
+        ind = get_value_indicator(ph, "ph", sample_type)
         st.metric("pH", f"{ph:.2f}")
         # Custom colored indicator below - NO DELTA, NO DOUBLE ARROWS
         arrow_text = f"{ind['arrow']} " if ind['arrow'] else ""
@@ -230,9 +269,9 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
             f"{ind['emoji']} {arrow_text}{ind['text']}</span></div>",
             unsafe_allow_html=True
         )
-    
+
     with c2:
-        ind = get_value_indicator(pco2, "pco2")
+        ind = get_value_indicator(pco2, "pco2", sample_type)
         st.metric("pCO₂", f"{pco2:.1f} mmHg")
         arrow_text = f"{ind['arrow']} " if ind['arrow'] else ""
         st.markdown(
@@ -242,9 +281,9 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
             f"{ind['emoji']} {arrow_text}{ind['text']}</span></div>",
             unsafe_allow_html=True
         )
-    
+
     with c3:
-        ind = get_value_indicator(hco3_used, "hco3")
+        ind = get_value_indicator(hco3_used, "hco3", sample_type)
         src = " (hes.)" if hco3_source == "calculated" else ""
         st.metric("HCO₃⁻", f"{hco3_used:.1f}{src}")
         arrow_text = f"{ind['arrow']} " if ind['arrow'] else ""
@@ -255,9 +294,9 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
             f"{ind['emoji']} {arrow_text}{ind['text']}</span></div>",
             unsafe_allow_html=True
         )
-    
+
     with c4:
-        ind = get_value_indicator(be_used, "be")
+        ind = get_value_indicator(be_used, "be", sample_type)
         src_help = "Hesaplanan değer" if be_source == "calculated" else "Cihaz değeri"
         st.metric("BE", f"{be_used:+.1f}", help=src_help)
         arrow_text = f"{ind['arrow']} " if ind['arrow'] else ""
@@ -268,18 +307,33 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
             f"{ind['emoji']} {arrow_text}{ind['text']}</span></div>",
             unsafe_allow_html=True
         )
-    
+
     if k is not None:
         durum = "⬇ Düşük" if k < CDS_K_LOW else "⬆ Yüksek" if k > CDS_K_HIGH else "Normal"
         st.markdown(f"**K⁺:** {k:.1f} mmol/L · {'🟢' if durum == 'Normal' else '🔴'} {durum} "
                     f"({CDS_K_LOW:g}–{CDS_K_HIGH:g})")
 
-    render_basic_values_definitions()
+    render_basic_values_definitions(sample_type)
 
 
-def render_basic_values_definitions():
+def _venoz_normal_araligi_metni() -> str:
+    """Venözde tanım kutusunun başındaki normal aralık satırı; sayılar SAMPLE_RANGES'tan."""
+    v = SAMPLE_RANGES["venous"]
+    be_alt = f"{v.be[0]:+g}".replace("-", "−")
+    return (
+        "Aşağıdaki normal değerler arteriyel kan içindir. Periferik venöz: "
+        f"pH {v.ph[0]:.2f}–{v.ph[1]:.2f}, "
+        f"pCO₂ {v.pco2[0]:g}–{v.pco2[1]:g} mmHg, "
+        f"HCO₃ {v.hco3[0]:g}–{v.hco3[1]:g} mEq/L, "
+        f"BE {be_alt} ile {v.be[1]:+g} mEq/L."
+    )
+
+
+def render_basic_values_definitions(sample_type: str = "arterial"):
     """Render basic values definition expander"""
     with st.expander("ℹ️ Temel kan gazı değerleri ne demek?"):
+        if sample_type == "venous":
+            st.markdown(_venoz_normal_araligi_metni())
         col_t1, col_t2 = st.columns(2)
         with col_t1:
             st.markdown(PARAM_DEFINITIONS["ph"]["long"])
@@ -473,9 +527,22 @@ def render_anion_gap(out):
     st.caption("Hipoalbüminemide düzeltilmiş AG daha güvenilirdir. Normal aralık laboratuvara göre değişir.")
 
 
+_VENOZ_COMPANZASYON_KODLARI = (
+    CompensationStatus.VENOUS_NOT_ASSESSED,
+    CompensationStatus.VENOUS_ACIDEMIA,
+    CompensationStatus.VENOUS_ALKALEMIA,
+    CompensationStatus.VENOUS_AMBIGUOUS,
+)
+
+
 def render_compensation(out):
     """Render compensation section"""
     st.subheader("🫁 Kompanzasyon")
+    if out.compensation_code in _VENOZ_COMPANZASYON_KODLARI:
+        # Venözde kompanzasyon yorumlanmaz: sarı uyarı kutusu ve beklenen değer yok, yalnız durum metni
+        if out.compensation_status:
+            st.markdown(f"**{out.compensation_status}**")
+        return
     if out.compensation_details:
         st.markdown(f"**{out.compensation_details}**")
     if out.compensation_code == CompensationStatus.APPROPRIATE:

@@ -8,6 +8,8 @@ import plotly.express as px
 from typing import Optional, List, Tuple, Dict, Any
 from dataclasses import dataclass
 
+from constants import SAMPLE_RANGES
+
 
 # =============================================================================
 # COLOR SCHEMES
@@ -285,17 +287,20 @@ def create_sid_waterfall(
 # pH GAUGE CHART
 # =============================================================================
 
-def create_ph_gauge(ph: float) -> go.Figure:
-    """Create pH gauge visualization"""
-    
+def create_ph_gauge(ph: float, sample_type: str = "arterial") -> go.Figure:
+    """Create pH gauge visualization; normal band comes from SAMPLE_RANGES."""
+    normal_low, normal_high = (
+        SAMPLE_RANGES["venous"] if sample_type == "venous" else SAMPLE_RANGES["arterial"]
+    ).ph
+
     # Determine color based on pH
-    if ph < 7.35:
+    if ph < normal_low:
         color = COLORS["acidosis"]
-    elif ph > 7.45:
+    elif ph > normal_high:
         color = COLORS["alkalosis"]
     else:
         color = COLORS["neutral"]
-    
+
     fig = go.Figure(go.Indicator(
         mode="gauge+number+delta",
         value=ph,
@@ -308,9 +313,9 @@ def create_ph_gauge(ph: float) -> go.Figure:
             'borderwidth': 2,
             'bordercolor': "gray",
             'steps': [
-                {'range': [6.8, 7.35], 'color': '#FFCDD2'},  # Light red - acidemia
-                {'range': [7.35, 7.45], 'color': '#C8E6C9'},  # Light green - normal
-                {'range': [7.45, 7.8], 'color': '#BBDEFB'}   # Light blue - alkalemia
+                {'range': [6.8, normal_low], 'color': '#FFCDD2'},  # Light red - acidemia
+                {'range': [normal_low, normal_high], 'color': '#C8E6C9'},  # Light green - normal
+                {'range': [normal_high, 7.8], 'color': '#BBDEFB'}   # Light blue - alkalemia
             ],
             'threshold': {
                 'line': {'color': "black", 'width': 4},
@@ -372,9 +377,9 @@ def render_sid_waterfall(sid_simple: float, lactate: Optional[float] = None,
     st.plotly_chart(fig, use_container_width=True)
 
 
-def render_ph_gauge(ph: float):
+def render_ph_gauge(ph: float, sample_type: str = "arterial"):
     """Render pH gauge in Streamlit"""
-    fig = create_ph_gauge(ph)
+    fig = create_ph_gauge(ph, sample_type)
     st.plotly_chart(fig, use_container_width=True)
 
 

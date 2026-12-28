@@ -138,7 +138,8 @@ class TestNormalPhNormalBeAnormalPco2:
         # pH 7.44, pCO2 33 → HCO3 22.2, BE −1.5; akut beklenen 24 − 0.2 × 7 = 22.6 → akut
         out = _analiz(mode="quick", ph=7.44, pco2=33, na=140, cl=102)
         assert out.compensation_code == CompensationStatus.PRIMARY_RESP_ALKALOSIS_ACUTE
-        assert out.headline.dominant_mechanism == "Primer respiratuvar alkaloz ile uyumlu (akut)"
+        assert out.headline.dominant_mechanism == (
+            "Primer respiratuvar alkaloz ile uyumlu (akut); anyon açığı da yüksek (15.8).")
         assert out.headline.respiratory_status != "Solunumsal bileşen normal"
         assert out.dominant_disorder == "respiratory_alkalosis"
 

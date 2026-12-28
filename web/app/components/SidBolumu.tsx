@@ -1,6 +1,15 @@
 import { sayiYaz } from "../lib/bicim";
 import type { AnalyzeRequest, Meta } from "../lib/api";
-import { girilmeyenDegerler, sidMerdiveni, sigArtmis, sigEtiketi, sigYorumu, yuzde, type Sonuc } from "../lib/sonuc";
+import {
+  girilmeyenDegerler,
+  sidMerdiveni,
+  sigArtmis,
+  sigEksikCumlesi,
+  sigEtiketi,
+  sigYorumu,
+  yuzde,
+  type Sonuc,
+} from "../lib/sonuc";
 import dugme from "./Button.module.css";
 import styles from "./SidBolumu.module.css";
 
@@ -21,6 +30,8 @@ export default function SidBolumu({ istek, sonuc, araliklar, onAlanaGit }: Props
   const etiket = sigEtiketi(istek);
   const eksikler = girilmeyenDegerler(istek);
   const yorum = sigYorumu(sonuc);
+  const sigCumlesi = sigEksikCumlesi(sonuc);
+  const eksikVar = eksikler.length > 0;
   const isaretler: number[] = [];
   for (let d = olcek.min; d <= olcek.max; d += 5) isaretler.push(d);
 
@@ -36,8 +47,10 @@ export default function SidBolumu({ istek, sonuc, araliklar, onAlanaGit }: Props
             hesaplanan etkin değerle (SIDe) karşılaştırılır; aradaki fark SIG’dir.
           </p>
         </div>
-        {/* Hüküm değil veri durumu: SIG'in hangi girdilerle hesaplandığını söyler */}
-        <span className={`${styles.durum} ${etiket.tam ? "" : styles.eksik}`}>{etiket.metin}</span>
+        {/* Hüküm değil veri durumu: SIG'in hangi girdilerle hesaplandığını söyler; eksikte kutu söyler */}
+        {!eksikVar && (
+          <span className={`${styles.durum} ${etiket.tam ? "" : styles.eksik}`}>{etiket.metin}</span>
+        )}
       </div>
 
       {/* Çizginin açıklaması çubukların üstünde: SIG'in yanında "SIG normal" diye okunuyordu */}
@@ -91,14 +104,13 @@ export default function SidBolumu({ istek, sonuc, araliklar, onAlanaGit }: Props
         <div className={styles.deger}>{sayiYaz(merdiven.sig.deger)}</div>
       </div>
 
-      <p className={styles.not}>{yorum && `${yorum}. `}SIG’in normali laboratuvara göre değişir.</p>
+      <p className={styles.not}>
+        {!eksikVar && yorum && `${yorum}. `}SIG’in normali laboratuvara göre değişir.
+      </p>
 
-      {eksikler.length > 0 && (
+      {eksikVar && (
         <div className={styles.hatirlatma}>
-          <p>
-            Girilmeyenler: {eksikler.map((e) => e.sembol).join(", ")}. Tam katman ve SIG eksik veriyle hesaplandı;
-            girdiğinizde sonuç değişebilir.
-          </p>
+          {sigCumlesi && <p>{sigCumlesi}</p>}
           <button type="button" className={dugme.ghost} onClick={() => onAlanaGit(eksikler[0].alan)}>
             Eksik alanlara git
           </button>

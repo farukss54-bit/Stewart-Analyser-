@@ -1,5 +1,53 @@
 # Sürüm notları
 
+## [Yayımlanmadı]
+
+### Kan örneği türü (arteriyel / venöz)
+- Analizden önce kan örneği türü seçilir (Arteriyel ya da Venöz); tek hasta analizinde varsayılan tür yoktur,
+  tür seçilmeden analiz yapılamaz. Hazır vaka yüklemek seçimi Arteriyel yapar.
+- Venöz mod yalnız periferik venöz kan içindir; santral venöz örnekte kullanılmaz (kapiller de kapsam dışıdır).
+  Şokta ve karma bozuklukta venöz değerler yanıltabilir. Venöz modun klinik doğrulaması yapılmamıştır.
+- Venöz normal aralıklar: pH 7.30–7.43, pCO₂ 38–58 mmHg, HCO₃ 22–30 mEq/L, BE −2 ile +4.5 mEq/L.
+  Diğer eşikler ve ±2 mEq/L etki eşiği iki türde aynıdır.
+- Venözde kompanzasyon yorumlanmaz; venöz pCO₂ ile solunumsal tanı (respiratuvar asidoz/alkaloz) konmaz.
+  Araç olası hiperkapni ya da hiperventilasyonu belirtir ve gerektiğinde arteriyel gaz ister.
+- Toplu CSV'de isteğe bağlı `sample_type` sütunu (`arterial` ya da `venous`; `arteriyel`, `venöz`, `venoz` de
+  kabul edilir). Sütun yoksa bütün satırlar arteriyel sayılır; sütun varken hücre boş ya da tanınmıyorsa satır
+  hata verir.
+- Tek analiz sonuç CSV'sinin sonuna `sample_type` sütunu eklendi; başarılı satırlarda toplu analiz sonuç
+  dosyasında da `sample_type` sütunu yer alır.
+- API (`/api/analyze` ve `/api/derived` isteklerinde `sample_type`; `/api/meta` venöz aralıkları ve bildirimleri
+  döner), Streamlit ve web arayüzü örnek türünü destekler.
+
+### Sınırda pH başlığı ve laktat
+- pH normal aralık dışındayken pCO₂ ve BE tek başına sınırı aşmıyorsa ve laktat > 2 mmol/L ise başlık laktatı da
+  söyler: 2 < laktat ≤ 4 için "Hafif alkalemi; laktat hafif yüksek (… mmol/L), tekrarlanmalı." (pH düşükse
+  "Hafif asidemi; …"), laktat > 4 için "Laktat yüksek (… mmol/L); hafif alkalemi eşlik ediyor." (pH düşükse
+  "… hafif asidemi eşlik ediyor.").
+- Bu değişiklik **arteriyel başlığı da değiştirir**; başlığın çıktığı hastalar, diğer başlıklar, notlar ve solunum
+  satırı değişmez.
+
+### Başlık güvencesi ve sade metinler
+- Laktat (> 2 mmol/L) ya da anyon açığı (≥ 15) yüksekken başlık "Normal" demez, yüksek olanı söyler; pH normalken
+  geçerli gizli asidoz cümlesi kullanılır.
+- Venözde metabolik değerler normal, pCO₂ > 58 mmHg ise başlık "Metabolik bozukluk yok; venöz pCO₂ yüksek
+  (… mmHg)." olur.
+- Öteki başlıklarda, başlık söylemiyorsa sonuna "; anyon açığı da yüksek (…)" ve "; laktat da yüksek (…
+  mmol/L)" eklenir. Koşul, laktat düşüldükten sonra **kalan** anyon açığının ≥ 15 ve laktatın > 4 mmol/L
+  olmasıdır; parantezde kullanılan (albümin girildiyse düzeltilmiş) anyon açığı yazar. "kontrol edin." ya
+  da "doğrulayın." ile biten başlıklara ek yapılmaz.
+- Ekrandaki tekrarlar kaldırıldı; not ve uyarı metinleri sadeleşti (Streamlit ve web arayüzü). Bu değişiklik
+  **arteriyel başlıkları da değiştirir**; hesaplanan sayılar ve eşikler değişmez.
+
+### Venözde solunum yetersizliği uyarısı
+- Metabolik asidozda uyarı artık venöz pCO₂ beklenen arteriyel değeri 20 yerine 15 mmHg aşınca
+  çıkar (45 mmHg üstü kuralı aynı).
+- Uyarı çıkmayan asidozlu hastada pCO₂ ≤ 45 iken "hiperkapni olasılığı düşük" yerine "Bu pCO₂
+  solunumun yeterli olduğunu göstermez; hasta yoruluyorsa arteriyel gaz alınmalı." yazılır.
+- Altta venöz solunum notu varsa bu cümle yazılmaz, satır yalnız "Kompanzasyon yorumlanmaz." der;
+  arteriyel gaz isteği notta kalır.
+- 15 mmHg DKA'da sınanmış bir eşik değildir; hesaplanan sayılar ve arteriyel yorum değişmedi.
+
 ## [4.0.0] - 2026-12-27
 
 **Bu sürüm aynı hastayı 3.5.0'dan farklı yorumlayabilir.** Eşikler, başlıklar ve yorum notları değişti.

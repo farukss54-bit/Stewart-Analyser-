@@ -1,6 +1,16 @@
 import { useEffect, useRef } from "react";
 import type { AnalyzeRequest, Meta } from "../lib/api";
-import { anyonAcigiGoster, klasikKarsilastirma, notBloklari, ozetSatirlari, uyariGruplari, type Sonuc } from "../lib/sonuc";
+import type { OrnekTuru } from "../lib/form";
+import {
+  anyonAcigiGoster,
+  araliklarSec,
+  klasikKarsilastirma,
+  kontrolIsteniyor,
+  notBloklari,
+  ozetSatirlari,
+  uyariGruplari,
+  type Sonuc,
+} from "../lib/sonuc";
 import AnyonAcigi from "./AnyonAcigi";
 import CsvIndir from "./CsvIndir";
 import GirdiOzeti from "./GirdiOzeti";
@@ -30,12 +40,26 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
   }, []);
 
   const gelismis = istek.mode === "advanced";
+  // Tür formdaki güncel seçimden değil, sonuçla birlikte saklanan istekten okunur; alan yoksa arteriyel
+  const ornekTuru: OrnekTuru = istek.sample_type === "venous" ? "venous" : "arterial";
+  const venoz = ornekTuru === "venous";
+  const araliklar = araliklarSec(meta, ornekTuru);
   const agEsigi = meta.anion_gap_screening_threshold;
   const ozet = ozetSatirlari(sonuc);
   const notlar = notBloklari(sonuc.cds_notes ?? []);
   const uyari = uyariGruplari(sonuc);
   const klasik = klasikKarsilastirma(sonuc);
   const desenNotu = sonuc.headline?.pattern_note;
+  const grafikGoster = !kontrolIsteniyor(sonuc);
+  const temelDegerler = (
+    <TemelDegerler
+      istek={istek}
+      sonuc={sonuc}
+      araliklar={araliklar}
+      // Gelişmiş modda anyon açığı kendi bölümünde
+      anyonAcigiEsigi={!gelismis && anyonAcigiGoster(sonuc, agEsigi) ? agEsigi : undefined}
+    />
+  );
 
   return (
     <div className={styles.sonuc}>
@@ -44,6 +68,8 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
         <h1 ref={baslik} tabIndex={-1} className={styles.baslik}>
           {sonuc.headline?.dominant_mechanism || "Sonuç özeti üretilemedi."}
         </h1>
+        {/* Venöz uyarısı sonuçta da görünür: dar ekranda form gizlenir, hekim türü ve sınırını buradan okur */}
+        {venoz && <p className={styles.ornekNotu}>{meta.venous_notice}</p>}
         {desenNotu && <p className={styles.desen}>{desenNotu}</p>}
         {ozet.length > 0 && (
           <dl className={styles.ozet}>
@@ -66,16 +92,20 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
 
       {/* Sıra: ne var (başlık), ne düşünmeli (notlar), sayılar ve katkılar, ayrıntı (Faruk'un onayı, 2026-12-26) */}
       {notlar.length > 0 && <Notlar notlar={notlar} />}
-      <div className={styles.ikili}>
-        <TemelDegerler
-          istek={istek}
-          sonuc={sonuc}
-          araliklar={meta.reference_ranges}
-          // Gelişmiş modda anyon açığı kendi bölümünde
-          anyonAcigiEsigi={!gelismis && anyonAcigiGoster(sonuc, agEsigi) ? agEsigi : undefined}
-        />
-        <MekanizmaListesi sonuc={sonuc} esik={meta.clinical_significance_threshold} gelismis={gelismis} />
-      </div>
+      {/* Grafik gizliyken ikili düzen kullanılmaz: tek sütunlu ızgarada boş sütun kalmaz */}
+      {grafikGoster ? (
+        <div className={styles.ikili}>
+          {temelDegerler}
+          <MekanizmaListesi
+            sonuc={sonuc}
+            esik={meta.clinical_significance_threshold}
+            gelismis={gelismis}
+            beAraligi={venoz ? araliklar.be : undefined}
+          />
+        </div>
+      ) : (
+        temelDegerler
+      )}
       {gelismis && (
         <>
           <SidBolumu istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} onAlanaGit={onAlanaGit} />

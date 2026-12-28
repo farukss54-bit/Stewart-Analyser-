@@ -324,6 +324,81 @@ class TestAnalyzeCsv:
         assert client.post("/api/analyze/csv", json={"ph": 7.3}).status_code == 422
 
 
+class TestVenous:
+    """Venöz mod (Görev 5): tür istekten çekirdeğe iletilir; aralıklar ve notlar constants'tan gelir."""
+
+    V1 = {"ph": 7.36, "pco2": 48, "na": 140, "cl": 104, "lactate": 1.5, "albumin": 42}
+
+    def test_analyze_venous_uses_venous_ranges(self):
+        body = client.post("/api/analyze", json={**self.V1, "sample_type": "venous"}).json()
+        assert body["is_valid"] is True
+        assert body["result"]["headline"]["dominant_mechanism"] == "Normal asit-baz dengesi"
+
+    def test_analyze_without_sample_type_stays_arterial(self):
+        body = client.post("/api/analyze", json=self.V1).json()
+        assert body["is_valid"] is True
+        assert body["result"]["headline"]["dominant_mechanism"].startswith("Primer respiratuvar asidoz")
+
+    def test_venous_result_matches_core(self):
+        body = client.post("/api/analyze", json={**self.V1, "sample_type": "venous"}).json()
+        values = dict(ph=7.36, pco2=48.0, na=140.0, cl=104.0, lactate=1.5, albumin_gl=42.0,
+                      sample_type="venous")
+        assert body["result"] == _direct(StewartInput(**values), "quick")
+
+    def test_unknown_sample_type_is_422(self):
+        r = client.post("/api/analyze", json={**self.V1, "sample_type": "kapiller"})
+        assert r.status_code == 422
+
+    def test_meta_venous_ranges_and_notices_come_from_constants(self):
+        from constants import UI_TEXTS
+
+        body = client.get("/api/meta").json()
+        assert body["venous_reference_ranges"] == {
+            "ph": {"low": 7.3, "high": 7.43},
+            "pco2": {"low": 38.0, "high": 58.0},
+            "hco3": {"low": 22.0, "high": 30.0},
+            "be": {"low": -2.0, "high": 4.5},
+        }
+        # Arteriyel aralıklar değişmedi
+        assert body["reference_ranges"]["ph"] == {"low": 7.35, "high": 7.45}
+        assert body["reference_ranges"]["be"] == {
+            "low": -CLINICAL_SIGNIFICANCE_THRESHOLD, "high": CLINICAL_SIGNIFICANCE_THRESHOLD}
+        assert body["venous_notice"] == UI_TEXTS["venous_notice"]
+        assert body["batch_sample_type_notice"] == UI_TEXTS["batch_sample_type_notice"]
+
+    def test_derived_venous_sign_check_uses_venous_ranges(self):
+        body = client.post(
+            "/api/derived", json={"ph": 7.32, "pco2": 50, "be_device": 3.0, "sample_type": "venous"}
+        ).json()
+        assert body["sign_check"] == check_be_sign_error(7.32, 3.0, "venous")
+        assert body["sign_check"]["has_error"] is False
+
+    def test_derived_unknown_sample_type_is_422(self):
+        r = client.post("/api/derived", json={"ph": 7.32, "pco2": 50, "sample_type": "kapiller"})
+        assert r.status_code == 422
+
+    def test_analyze_csv_last_column_is_sample_type_venous(self):
+        r = client.post("/api/analyze/csv", json={**self.V1, "sample_type": "venous"})
+        assert r.status_code == 200
+        rows = list(csv.reader(io.StringIO(_csv_text(r))))
+        assert rows[0][-1] == "sample_type"
+        assert rows[1][-1] == "venous"
+
+    def test_batch_rows_carry_sample_type(self):
+        csv_text = (
+            "ph,pco2,na,cl,sample_type\n"
+            "7.36,48,140,104,venous\n"
+            "7.36,48,140,104,arterial\n"
+            "7.36,48,140,104,kapiller\n"
+        )
+        body = client.post("/api/batch", json={"csv": csv_text}).json()
+        assert body["is_valid"] is True
+        assert [(row["status"], row["sample_type"]) for row in body["rows"]] == [
+            ("OK", "venous"), ("OK", "arterial"), ("ERROR", None)]
+        assert body["rows"][0]["headline"] == "Normal asit-baz dengesi"
+        assert body["rows"][1]["headline"].startswith("Primer respiratuvar asidoz")
+
+
 class TestCases:
     def test_lists_all_sample_cases(self):
         body = client.get("/api/cases").json()

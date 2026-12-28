@@ -156,6 +156,11 @@ Bu bir tıbbi araçtır. Hesaplama mantığı klinik literatüre sadıktır:
   yanlış görünüyorsa): **kod olarak doğru olsa bile RAPORLA.** Tıbbi doğruluk,
   kodun kendi içinde tutarlı olmasından önce gelir.
 - Klinik kararı sen veremezsin. Veriyi sun, kararı Faruk'a bırak.
+- **Başlık kuralı:** Önemli bulgu (kalan anyon açığı ≥ 15, laktat > 4, "normal" başlıkta laktat > 2 ya da
+  venöz pCO₂ > 58) başlıktan düşmez. Bunu `core._baslik_guvencesi` sağlar, `tests/test_baslik_guvencesi.py`
+  komşu hastalarla sınar. Yeni başlık dalı bu fonksiyonu atlayamaz.
+- **Önce test:** Yeni eşik ya da başlıkta önce sınırın **iki yanındaki** hastanın testi yazılır ve kırıldığı görülür.
+- **Tekrar yok:** Yeni ekran metni eklenince o hasta `tests/test_ekran_tekrari.py`'deki `HASTALAR`'a eklenir.
 
 ---
 

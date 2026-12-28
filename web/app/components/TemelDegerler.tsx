@@ -50,7 +50,7 @@ export default function TemelDegerler({ istek, sonuc, araliklar, anyonAcigiEsigi
       simge: durum?.simge ?? "",
       durum: durum?.metin ?? "",
       yon: durum?.yon ?? null,
-      normal: aralik ? normalMetni(aralik).replace("Normal ", "") : "",
+      normal: aralik ? normalMetni(aralik, d.kod === "ph" ? 2 : undefined).replace("Normal ", "") : "",
     };
   });
 
@@ -83,9 +83,7 @@ export default function TemelDegerler({ istek, sonuc, araliklar, anyonAcigiEsigi
     };
     satirlar.push(satir("Anyon açığı", ag.olculen));
     if (ag.duzeltilmis !== null) satirlar.push(satir("Düzeltilmiş AG", ag.duzeltilmis));
-    agNotu = ` Anyon açığının normali laboratuvara göre değişir.${
-      ag.duzeltilmis === null ? " Albümin girilmediği için düzeltilmiş değer hesaplanamadı." : ""
-    }`;
+    agNotu = " Anyon açığının normali laboratuvara göre değişir.";
   }
 
   return (
