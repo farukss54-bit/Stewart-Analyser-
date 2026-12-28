@@ -697,7 +697,9 @@ def _venoz_pco2_durumu(pco2: float, be: float, hco3: float) -> str:
     aralik = SAMPLE_RANGES["venous"]
     if pco2 <= VENOUS_PCO2_RULE_OUT:
         if _venoz_yanit_yetersiz(pco2, be, hco3):
-            return VENOUS_TEXTS["resp_insufficient"]
+            return VENOUS_TEXTS["resp_short"]
+        if be < -CLINICAL_SIGNIFICANCE_THRESHOLD:
+            return VENOUS_TEXTS["resp_acidosis_low_pco2"]
         return VENOUS_TEXTS["resp_low_pco2"]
     if pco2 <= aralik.pco2[1]:
         return VENOUS_TEXTS["resp_mid_pco2"]
@@ -2558,6 +2560,12 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         # Laktat dışındaki notlar şüpheli değerlere (Na, Cl ya da HCO3) dayanır
         cds_notes = [n for n in cds_notes if n.category == "laktat"]
     cds_notes = _basligi_yinelemeyen_notlar(cds_notes, headline.dominant_mechanism)
+    # Altta venöz solunum notu varsa arteriyel gazı o ister; "yeterli olduğunu göstermez" cümlesi
+    # hızlı soluyan hastada notla çelişir (Faruk, 2026-12-28)
+    if (headline.respiratory_status == VENOUS_TEXTS["resp_acidosis_low_pco2"]
+            and any(n.category == "venoz_solunum" for n in cds_notes)):
+        headline.respiratory_status = VENOUS_TEXTS["resp_short"]
+        mechanism_analysis.respiratory_status = VENOUS_TEXTS["resp_short"]
     
     # Yorumlar
     interpretations = []

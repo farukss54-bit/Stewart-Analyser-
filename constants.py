@@ -542,14 +542,17 @@ SAMPLE_RANGES: dict[str, SampleRange] = {
 # değil "olasılığı düşük" der (K2).
 VENOUS_PCO2_RULE_OUT = 45.0
 
-# K11 (Faruk, 2026-12-27): BE < −2 ve venöz pCO₂ > beklenen arteriyel pCO₂ + 20 ise de yanıt
-# yetersizliği kuşkusu çıkar; K3 uyarısı 45'in altına genişler. 20, venöz-arteriyel pCO₂ sapmasının
-# ±20 mmHg'ye varabildiğini bildiren Kelly 2010'dan (DOI 10.1111/j.1742-6723.2010.01344.x) alındı.
-VENOUS_PCO2_MARGIN = 20.0
+# K11 (Faruk, 2026-12-27): BE < −2 ve venöz pCO₂ > beklenen arteriyel pCO₂ + 15 ise de yanıt
+# yetersizliği kuşkusu çıkar; K3 uyarısı 45'in altına genişler. Karar Faruk, 2026-12-28. Medarov 2025
+# (PMID 40876214): 76 yoğun bakım hastasında venöz-arteriyel pCO₂ farkı ortalama 5.8, standart sapma
+# 4.6 mmHg; ortalama + 2 standart sapma = 15. DKA'da sınanmış bir eşik değildir. Kelly 2010'da (DOI
+# 10.1111/j.1742-6723.2010.01344.x) uyum sınırları ±20 mmHg'ye varır; bu yüzden uyarının çıkmaması
+# solunumun yeterli olduğunu göstermez.
+VENOUS_PCO2_MARGIN = 15.0
 
 # Venöz metinler (K10, Faruk 2026-12-27; şartnamedeki cümleler aynen). R4–R6, K3 ve K11 klinik
-# mantıktır; doğrudan sınayan bir çalışma yoktur. K11'deki 20 mmHg, Kelly 2010'daki ±20 mmHg
-# sapmadan alındı. Venözde "respiratuvar asidoz/alkaloz" tanı adı geçmez.
+# mantıktır; doğrudan sınayan bir çalışma yoktur. K11'deki 15 mmHg payı Medarov 2025'teki ortalama +
+# 2 standart sapmadan (5.8 + 2 × 4.6 = 15) alındı. Venözde "respiratuvar asidoz/alkaloz" tanı adı geçmez.
 VENOUS_TEXTS: dict[str, str] = {
     # --- 3.3 Başlık ---
     # R4: pH < 7.30 ve BE ≥ −2
@@ -574,9 +577,10 @@ VENOUS_TEXTS: dict[str, str] = {
     "headline_mild_alkalemia": "Hafif alkalemi; venöz değerlerle nedeni ayrılamıyor.",
 
     # --- 3.4 Solunum satırı (respiratory_status) ---
-    # Venöz pCO₂ ≤ 45 ama yanıt yetersizliği kuşkusu var (K3 + K11)
-    "resp_insufficient": (
-        "Venöz pCO₂ bu asidoz için yüksek olabilir; arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz."),
+    # BE < −2, venöz pCO₂ ≤ 45 ve yanıt yetersizliği kuşkusu yok (Faruk, 2026-12-28)
+    # Altta venoz_solunum notu varsa yazılmaz, yerine resp_short gelir (Faruk, 2026-12-28)
+    "resp_acidosis_low_pco2": (
+        "Bu pCO₂ solunumun yeterli olduğunu göstermez; hasta yoruluyorsa arteriyel gaz alınmalı."),
     # Venöz pCO₂ ≤ 45, kuşku yok (K2: "olası değil" değil "olasılığı düşük")
     "resp_low_pco2": (
         "Venöz pCO₂ 45 mmHg ya da altında; arteriyel hiperkapni olasılığı düşük, klinik kuşku varsa "
@@ -586,7 +590,9 @@ VENOUS_TEXTS: dict[str, str] = {
     # venöz pCO₂ > 58
     "resp_high_pco2": (
         "Venöz pCO₂ yüksek; hiperkapni için arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz."),
-    # Başlık arteriyel gaz istiyorsa (R4/R5/R6): kompanzasyon cümlesi başlıkla tekrar etmez
+    # Başlık arteriyel gaz istiyorsa (R4/R5/R6) ya da pCO₂ ≤ 45 iken yanıt yetersizliği kuşkusu
+    # varsa: uyarıyı not söyler, solunum satırı yalnız kompanzasyon cümlesini söyler
+    # resp_acidosis_low_pco2 yazılacakken altta venoz_solunum notu varsa da bu yazılır (Faruk, 2026-12-28)
     "resp_short": "Kompanzasyon yorumlanmaz.",
 
     # --- 3.4 Venöz solunum notu (en çok bir; category="venoz_solunum") ---

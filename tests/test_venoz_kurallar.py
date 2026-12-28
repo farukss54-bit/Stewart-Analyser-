@@ -108,15 +108,14 @@ def test_yorulan_dka_arteriyel_gaz_ister():
     assert n.note == "Venöz pCO₂ bu asidoz için yüksek olabilir (55 mmHg)."
     assert n.lines == ["Kaçırılmaması gereken: solunum kası yorgunluğu ya da hipoventilasyon; arteriyel gaz alınmalı."]
 
-# HCO3 cihazdan 10.0: beklenen arteriyel pCO2 = 1.5 x 10 + 8 = 23, sınır 43
-@pytest.mark.parametrize("pco2,uyari", [(43, False), (43.1, True), (44, True), (46, True)])
+# HCO3 cihazdan 10.0: beklenen arteriyel pCO2 = 1.5 x 10 + 8 = 23, sınır 38
+@pytest.mark.parametrize("pco2,uyari", [(38, False), (38.1, True), (44, True), (46, True)])
 def test_agir_asidozda_45in_altinda_da_uyarir(pco2, uyari):
     out = venoz(6.97, pco2, 136, 98, 2.0, hco3=10.0)
     assert (kategoriler(out)[0] == "venoz_solunum") is uyari
-    assert ("olasılığı düşük" in out.headline.respiratory_status) is not uyari
+    assert ("yeterli olduğunu göstermez" in out.headline.respiratory_status) is not uyari
     if pco2 == 44:
-        assert out.headline.respiratory_status == (
-            "Venöz pCO₂ bu asidoz için yüksek olabilir; arteriyel gaz alınmalı. Kompanzasyon yorumlanmaz.")
+        assert out.headline.respiratory_status == "Kompanzasyon yorumlanmaz."
 
 def test_venoz_laktat_satiri_yalniz_2nin_ustunde():
     satir = "Venöz laktat arteriyelden yüksek çıkabilir; klinik duruma göre arteriyel örnekle doğrulanmalı."

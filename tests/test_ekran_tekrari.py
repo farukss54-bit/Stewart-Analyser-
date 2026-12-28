@@ -23,6 +23,8 @@ HASTALAR = {
     "venöz ayrılamayan": ("venous", 7.33, 70, 140, 94, 1.0, 42.0),
     "venöz pCO₂ yüksek": ("venous", 7.31, 59, 140, 102, 1.0, 42.0),
     "venöz eksik girdi": ("venous", 7.25, 45, 138, 100, None, None),
+    "venöz yorulan dka": ("venous", 7.05, 44, 136, 98, 2.0, 42.0),
+    "venöz hızlı soluyan": ("venous", 7.50, 25, 136, 98, 2.0, 42.0),
 }
 
 

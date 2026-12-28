@@ -39,6 +39,15 @@
 - Ekrandaki tekrarlar kaldırıldı; not ve uyarı metinleri sadeleşti (Streamlit ve web arayüzü). Bu değişiklik
   **arteriyel başlıkları da değiştirir**; hesaplanan sayılar ve eşikler değişmez.
 
+### Venözde solunum yetersizliği uyarısı
+- Metabolik asidozda uyarı artık venöz pCO₂ beklenen arteriyel değeri 20 yerine 15 mmHg aşınca
+  çıkar (45 mmHg üstü kuralı aynı).
+- Uyarı çıkmayan asidozlu hastada pCO₂ ≤ 45 iken "hiperkapni olasılığı düşük" yerine "Bu pCO₂
+  solunumun yeterli olduğunu göstermez; hasta yoruluyorsa arteriyel gaz alınmalı." yazılır.
+- Altta venöz solunum notu varsa bu cümle yazılmaz, satır yalnız "Kompanzasyon yorumlanmaz." der;
+  arteriyel gaz isteği notta kalır.
+- 15 mmHg DKA'da sınanmış bir eşik değildir; hesaplanan sayılar ve arteriyel yorum değişmedi.
+
 ## [4.0.0] - 2026-12-27
 
 **Bu sürüm aynı hastayı 3.5.0'dan farklı yorumlayabilir.** Eşikler, başlıklar ve yorum notları değişti.
