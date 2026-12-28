@@ -2,6 +2,14 @@
 
 ## [Yayımlanmadı]
 
+## [5.0.0] - 2026-12-28
+
+**Bu sürüm aynı hastayı 4.0.0'dan farklı yorumlayabilir.** Başlıklar ve yorum notları arteriyelde de değişti;
+arteriyel örnekte hesaplanan sayılar değişmedi. İki sürümün sonuçları karşılaştırılırken sürüm numarası
+belirtilmelidir.
+
+Bu aracın klinik doğrulaması henüz yapılmamıştır; venöz mod ve sınırda değer kuralları da buna dahildir.
+
 ### Kan örneği türü (arteriyel / venöz)
 - Analizden önce kan örneği türü seçilir (Arteriyel ya da Venöz); tek hasta analizinde varsayılan tür yoktur,
   tür seçilmeden analiz yapılamaz. Hazır vaka yüklemek seçimi Arteriyel yapar.

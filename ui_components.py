@@ -664,5 +664,5 @@ def render_footer(references: Dict[str, str]):
             st.caption(f"• {ref}")
 
     st.caption("📖 *Bu parametreler fizyolojik mekanizmaları tanımlar; tanı veya tedavi önerisi değildir.*")
-    st.caption("🔬 **v4.0.0**")
+    st.caption("🔬 **v5.0.0**")
     st.caption(UI_TEXTS.get("disclaimer", ""))

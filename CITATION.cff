@@ -6,8 +6,8 @@ abstract: "Education-focused web application for blood gas evaluation with the S
 authors:
   - family-names: "Akyıldız"
     given-names: "Selman Faruk"
-version: "4.0.0"
-date-released: "2026-12-27"
+version: "5.0.0"
+date-released: "2026-12-28"
 license: MIT
 repository-code: "https://github.com/farukss54-bit/Stewart-Analyser-"
 url: "https://n7fyxlln7scrqcnsbssn9w.streamlit.app/"
