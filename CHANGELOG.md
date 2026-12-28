@@ -27,6 +27,18 @@
 - Bu değişiklik **arteriyel başlığı da değiştirir**; başlığın çıktığı hastalar, diğer başlıklar, notlar ve solunum
   satırı değişmez.
 
+### Başlık güvencesi ve sade metinler
+- Laktat (> 2 mmol/L) ya da anyon açığı (≥ 15) yüksekken başlık "Normal" demez, yüksek olanı söyler; pH normalken
+  geçerli gizli asidoz cümlesi kullanılır.
+- Venözde metabolik değerler normal, pCO₂ > 58 mmHg ise başlık "Metabolik bozukluk yok; venöz pCO₂ yüksek
+  (… mmHg)." olur.
+- Öteki başlıklarda, başlık söylemiyorsa sonuna "; anyon açığı da yüksek (…)" ve "; laktat da yüksek (…
+  mmol/L)" eklenir. Koşul, laktat düşüldükten sonra **kalan** anyon açığının ≥ 15 ve laktatın > 4 mmol/L
+  olmasıdır; parantezde kullanılan (albümin girildiyse düzeltilmiş) anyon açığı yazar. "kontrol edin." ya
+  da "doğrulayın." ile biten başlıklara ek yapılmaz.
+- Ekrandaki tekrarlar kaldırıldı; not ve uyarı metinleri sadeleşti (Streamlit ve web arayüzü). Bu değişiklik
+  **arteriyel başlıkları da değiştirir**; hesaplanan sayılar ve eşikler değişmez.
+
 ## [4.0.0] - 2026-12-27
 
 **Bu sürüm aynı hastayı 3.5.0'dan farklı yorumlayabilir.** Eşikler, başlıklar ve yorum notları değişti.
