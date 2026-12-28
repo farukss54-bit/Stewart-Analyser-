@@ -48,6 +48,16 @@
   arteriyel gaz isteği notta kalır.
 - 15 mmHg DKA'da sınanmış bir eşik değildir; hesaplanan sayılar ve arteriyel yorum değişmedi.
 
+### Sınırda değer ve dar SID başlıkları
+- Değer sınırı kıl payı geçtiyse (|BE| 2–3 mEq/L; arteriyel pCO₂ 33–34 ya da 46–47 mmHg) başlık tam tanı yerine
+  "BE sınırda düşük (−2.2 mEq/L); klinikle birlikte değerlendirilmeli." biçiminde yazılır; neden listesi ve
+  kompanzasyon yorumu yazılmaz. Venözde yalnız −3 ≤ BE < −2 için geçerlidir.
+- Anyon açığı ≥ 15, laktat > 2 ya da girilmemiş, K 3.5–5.5 dışında, Na − Cl ≤ 31, pH normal aralığın 0.02'den çok
+  dışında ya da BE ile pCO₂ pH'ı aynı yöne itiyorsa başlık eskisi gibi kalır.
+- Na − Cl ≤ 31 mEq/L iken başlık "Normal" demez, klorun sodyuma göre yüksek olduğunu söyler.
+- Bu değişiklik **arteriyel başlıkları da değiştirir**; hesaplanan sayılar değişmez. Sınırlar klinik karardır,
+  yayımlanmış bir eşiğe dayanmaz.
+
 ## [4.0.0] - 2026-12-27
 
 **Bu sürüm aynı hastayı 3.5.0'dan farklı yorumlayabilir.** Eşikler, başlıklar ve yorum notları değişti.
