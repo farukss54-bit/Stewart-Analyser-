@@ -23,6 +23,7 @@ from constants import (
     AG_HIGH_THRESHOLD,
     CDS_UNMEASURED_MODERATE, CDS_UNMEASURED_MARKED, CDS_LACTATE_MARKED, CDS_LACTATE_VERY_HIGH,
     CDS_CHLORIDE_MARKED, CDS_K_LOW, CDS_K_HIGH, CDS_NA_LOW, CDS_SEVERE_ALKALEMIA_PH, CDS_AG_LOW, K_SEVERE_LOW,
+    SINIRDA_BE, SINIRDA_PCO2, SINIRDA_PH_PAYI, DAR_SID,
     CLINICAL_SIGNIFICANCE_THRESHOLD,
     HH_CONSTANT, HH_SOLUBILITY,
     BE_COEFFICIENT, BE_HCO3_NORMAL, BE_PH_COEFFICIENT, BE_PH_NORMAL,
@@ -1255,6 +1256,9 @@ _HAFIF_GIZLI_BASLIK = "pH ve BE normal;"
 # Venöz pCO₂ > 58 iken metabolik değerler normalse başlık (K2; Faruk, 2026-12-28)
 _VENOZ_PCO2_BASLIGI = "Metabolik bozukluk yok; venöz pCO₂ yüksek"
 
+# Na − Cl ≤ 31 iken başlık "Normal" demez (Faruk, 2026-12-28)
+_DAR_SID_CUMLESI = "sodyuma göre yüksek (Na − Cl "
+
 # Başlık güvencesinde "Normal" sayılan başlıkların başlangıçları (K1, K2; Faruk, 2026-12-28)
 _BASLIK_GUVENCE_NORMALLERI = (
     "Normal asit-baz dengesi", "Normal metabolik durum", "Belirgin asit-baz bozukluğu yok",
@@ -1293,9 +1297,49 @@ def _anyon_acigi_basligi(
     return _gizli_asidoz_cumlesi(kullanilan_ag, kalan, lactate)
 
 
+def _sinirda_baslik(
+    metin: str, *, ph: float, pco2: float, be: float, venoz: bool, na_cl: float,
+    kullanilan_ag: float, lactate: Optional[float], k: Optional[float],
+) -> Optional[str]:
+    """
+    Değer sınırı kıl payı geçtiyse tam tanı yerine yazılacak başlık; koşul uymuyorsa None (Faruk, 2026-12-28).
+
+    Önemli bir bulgu varken yumuşatılmaz: AG ≥ 15, laktat > 2 ya da girilmemiş, K normal dışı, Na − Cl ≤ 31,
+    pH belirgin normal dışı, ya da BE ile pCO₂ pH'ı aynı yöne itiyor.
+    """
+    if metin.startswith((*_BASLIK_GUVENCE_NORMALLERI, _HAFIF_GIZLI_BASLIK)) or metin.endswith(
+            ("kontrol edin.", "doğrulayın.")):
+        return None
+    aralik = SAMPLE_RANGES["venous" if venoz else "arterial"]
+    if not (round(aralik.ph[0] - SINIRDA_PH_PAYI, 2) <= ph <= round(aralik.ph[1] + SINIRDA_PH_PAYI, 2)):
+        return None
+    if (lactate is None or lactate > LACTATE_THRESHOLD or kullanilan_ag >= CDS_UNMEASURED_MODERATE
+            or na_cl <= DAR_SID or (k is not None and not CDS_K_LOW <= k <= CDS_K_HIGH)):
+        return None
+    if venoz:
+        be_yon = -1 if -SINIRDA_BE <= be < aralik.be[0] else 0
+        be_uygun, pco2_yon = be_yon != 0, 0
+        pco2_uygun = aralik.pco2[0] <= pco2 <= aralik.pco2[1]
+    else:
+        be_yon = 0 if abs(be) < CLINICAL_SIGNIFICANCE_THRESHOLD else (1 if be > 0 else -1)
+        be_uygun = abs(be) <= SINIRDA_BE
+        pco2_yon = 1 if pco2 > aralik.pco2[1] else (-1 if pco2 < aralik.pco2[0] else 0)
+        pco2_uygun = SINIRDA_PCO2[0] <= pco2 <= SINIRDA_PCO2[1]
+    if not (be_uygun and pco2_uygun) or be_yon * pco2_yon < 0 or not (be_yon or pco2_yon):
+        return None
+    yon = "yüksek" if (be_yon or pco2_yon) > 0 else "düşük"
+    if be_yon and pco2_yon:
+        bulgu = f"BE ({_meq_metni(be)} mEq/L) ve pCO₂ ({pco2:g} mmHg) sınırda {yon}"
+    elif be_yon:
+        bulgu = f"BE sınırda {yon} ({_meq_metni(be)} mEq/L)"
+    else:
+        bulgu = f"pCO₂ sınırda {yon} ({pco2:g} mmHg)"
+    return f"{bulgu}; klinikle birlikte değerlendirilmeli."
+
+
 def _baslik_guvencesi(
     metin: str, *, ph_normal: bool, pco2: float, venoz: bool, kullanilan_ag: float,
-    kalan: float, lactate: Optional[float], albumin_girildi: bool,
+    kalan: float, lactate: Optional[float], albumin_girildi: bool, na_cl: float, be_normal: bool,
 ) -> str:
     """
     Başlık zincirinin sonunda tek son kontrol: önemli bulgu başlıktan düşmez (K1, K2, K4; Faruk, 2026-12-28).
@@ -1303,6 +1347,7 @@ def _baslik_guvencesi(
     - Değer denetimi isteyen başlık ("kontrol edin.", "doğrulayın.") değişmez.
     - "Normal" sayılan başlıkta ilk uyan: gizli asidoz (pH normal ve AG ≥ 15 ya da laktat > 2), venöz
       pCO₂ > 58 (K2), düşük anyon açığı (AG < 3). Hiçbiri uymazsa K4 eklerine düşer.
+    - "Normal" sayılan başlıkta son olarak: Na − Cl ≤ 31 ise klor yüksekliği söylenir (Faruk, 2026-12-28).
     - Öteki başlıklarda başlığın söylemediği kalan AG ≥ 15 ve laktat > 4 bulguları sonuna eklenir (K4).
     """
     if metin.endswith(("kontrol edin.", "doğrulayın.")):
@@ -1317,6 +1362,9 @@ def _baslik_guvencesi(
             if albumin_girildi:
                 return f"Anyon açığı düşük ({kullanilan_ag:.1f}); Na, Cl ve albümini doğrulayın."
             return f"Anyon açığı düşük ({kullanilan_ag:.1f}); Na ve Cl’yi doğrulayın."
+        if na_cl <= DAR_SID:
+            giris = f"{_HAFIF_GIZLI_BASLIK} klor" if ph_normal and be_normal else "Klor"
+            return f"{giris} {_DAR_SID_CUMLESI}{na_cl:g}), klinikle birlikte değerlendirilmeli."
     kucuk = metin.lower()
     ekler = []
     if "anyon" not in kucuk and kalan >= CDS_UNMEASURED_MODERATE:
@@ -1449,6 +1497,9 @@ def _alkaloz_kalan_notu(component_effects: Dict[str, Optional[float]]) -> str:
 # Bozukluk bildirmeyen başlıklar; altlarında asidoz/alkaloz yorumu da yazılmaz (Faruk, 2026-12-26)
 _NORMAL_BASLIKLAR = ("Normal asit-baz dengesi", "Normal metabolik durum")
 
+
+# Sınırda başlığın altında yazılmayan notlar (tanı adı ve neden listesi içerirler)
+_SINIRDA_YAZILMAYAN_NOTLAR = ("hiperkloremi", "metabolik_alkaloz", "solunumsal_asidoz", "solunumsal_alkaloz")
 
 _IKI_ASIDOZ_BASLIGI = "Respiratuvar asidoz ve metabolik asidoz birlikte."
 
@@ -2498,6 +2549,23 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         sample_type=inp.sample_type,
         lactate=inp.lactate,
     )
+    na_cl = round(inp.na - inp.cl, 1)
+    sinirda = _sinirda_baslik(
+        headline.dominant_mechanism, ph=inp.ph, pco2=inp.pco2, be=be_used,
+        venoz=inp.sample_type == "venous", na_cl=na_cl, kullanilan_ag=kullanilan_ag,
+        lactate=inp.lactate, k=inp.k)
+    if sinirda is not None:
+        durum = headline.respiratory_status
+        if inp.sample_type != "venous" and durum != "Solunumsal bileşen normal":
+            durum = ""
+        headline = Headline(
+            dominant_mechanism=sinirda, significant_mechanisms=[], contributing_mechanisms=[],
+            respiratory_status=durum, pattern_note="")
+        mechanism_analysis.respiratory_status = durum
+        if not durum:
+            # Kompanzasyon bölümü de "respiratuvar asidoz/alkaloz" adını yazmaz
+            comp_status_text = comp_details = ""
+    zincir_normal = headline.dominant_mechanism in _NORMAL_BASLIKLAR
     headline.dominant_mechanism = _baslik_guvencesi(
         headline.dominant_mechanism,
         ph_normal=aralik.ph[0] <= inp.ph <= aralik.ph[1],
@@ -2507,7 +2575,12 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         kalan=kalan_anyon,
         lactate=inp.lactate,
         albumin_girildi=inp.albumin_gl is not None,
+        na_cl=na_cl,
+        be_normal=aralik.be[0] <= be_used <= aralik.be[1],
     )
+    dar_sid = _DAR_SID_CUMLESI in headline.dominant_mechanism
+    # Düşük albüminin gizlediği tabloda ("Belirgin … yok") karşılaştırma ve etki adları kalır
+    yumusak = sinirda is not None or (dar_sid and zincir_normal)
     # Venözde R4/R5/R6 başlığı arteriyel gaz istiyorsa solunum satırı yalnız kompanzasyonu söyler (3.4)
     if (inp.sample_type == "venous"
             and comp_code in (CompensationStatus.VENOUS_ACIDEMIA,
@@ -2528,10 +2601,13 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     kontrol_gerekli = (na_cl_suphesi or gaz_suphesi or kullanilan_ag < 0
                        or headline.dominant_mechanism.endswith(("kontrol edin.", "doğrulayın.")))
     yorumsuz = baslik_normal or kontrol_gerekli
-    mechanism_badges = {} if yorumsuz else _mekanizma_rozetleri(
+    mechanism_badges = {} if yorumsuz or yumusak else _mekanizma_rozetleri(
         be_used, {"sid": sid_effect, "albumin": albumin_effect, "lactate": lactate_effect,
                   "residual": residual_effect}, mechanism_analysis.all_mechanisms, aralik)
-    if yorumsuz:
+    if yumusak:
+        for m in mechanism_analysis.all_mechanisms:
+            m.description = "Tek başına bozukluk göstermez."
+    elif yorumsuz:
         for m in mechanism_analysis.all_mechanisms:
             m.description = ("Değerler doğrulanmadan yorumlanmaz." if kontrol_gerekli
                              else "Diğer etkilerle dengeleniyor; tek başına bozukluk göstermez.")
@@ -2545,7 +2621,7 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         classic_comparison = ClassicComparison(
             differences=[], missed_by_classic=[],
             stewart_advantage="Bu vakada klasik ve Stewart yaklaşımları benzer sonuç veriyor." if baslik_normal else "")
-    elif headline.dominant_mechanism.startswith(_HAFIF_GIZLI_BASLIK):
+    elif yumusak or (not dar_sid and headline.dominant_mechanism.startswith(_HAFIF_GIZLI_BASLIK)):
         # Başlığın "maskelenmiş" demediği hastada karşılaştırma da demez
         classic_comparison = ClassicComparison(differences=[], missed_by_classic=[], stewart_advantage="")
 
@@ -2559,6 +2635,14 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     if na_cl_suphesi or gaz_suphesi:
         # Laktat dışındaki notlar şüpheli değerlere (Na, Cl ya da HCO3) dayanır
         cds_notes = [n for n in cds_notes if n.category == "laktat"]
+    if sinirda is not None:
+        # Tam tanı konmayan hastada neden listesi de yazılmaz
+        cds_notes = [n for n in cds_notes if n.category not in _SINIRDA_YAZILMAYAN_NOTLAR]
+        if any(n.category == "venoz_solunum" for n in cds_notes):
+            # Kırmızı yorgunluk uyarısı yerine yumuşak satır; arteriyel gaz isteği kalır (Faruk, 2026-12-28)
+            cds_notes = [n for n in cds_notes if n.category != "venoz_solunum"]
+            headline.respiratory_status = VENOUS_TEXTS["resp_acidosis_low_pco2"]
+            mechanism_analysis.respiratory_status = VENOUS_TEXTS["resp_acidosis_low_pco2"]
     cds_notes = _basligi_yinelemeyen_notlar(cds_notes, headline.dominant_mechanism)
     # Altta venöz solunum notu varsa arteriyel gazı o ister; "yeterli olduğunu göstermez" cümlesi
     # hızlı soluyan hastada notla çelişir (Faruk, 2026-12-28)

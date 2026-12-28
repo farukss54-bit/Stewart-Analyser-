@@ -241,9 +241,16 @@ def render_headline(headline, mechanism_analysis=None):
         st.info(f"📋 {headline.pattern_note}")
 
 
+def _sinirda_etiketi(ind: dict, sinirda: bool) -> dict:
+    """Başlık "sınırda" diyorsa değer kutusu "Hafif Resp. Asidoz" gibi tanı adı yazmaz (Faruk, 2026-12-28)."""
+    if not sinirda or ind["severity"] != "hafif":
+        return ind
+    return {**ind, "text": "Hafif Yüksek" if ind["arrow"] == "⬆" else "Hafif Düşük"}
+
+
 def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float,
                         hco3_source: str, be_source: str, k: Optional[float] = None,
-                        sample_type: str = "arterial"):
+                        sample_type: str = "arterial", sinirda: bool = False):
     """
     Render basic blood gas values with SINGLE arrow and severity-based coloring.
 
@@ -253,6 +260,7 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
     - Single clear arrow direction per value
 
     sample_type: "arterial" ya da "venous"; normal sınırlar SAMPLE_RANGES'tan gelir.
+    sinirda: başlık "sınırda" diyorsa pCO₂ ve BE kutusu yalnız yüksek/düşük der.
     """
     st.subheader("📊 Temel Değerler")
     c1, c2, c3, c4 = st.columns(4)
@@ -271,7 +279,7 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
         )
 
     with c2:
-        ind = get_value_indicator(pco2, "pco2", sample_type)
+        ind = _sinirda_etiketi(get_value_indicator(pco2, "pco2", sample_type), sinirda)
         st.metric("pCO₂", f"{pco2:.1f} mmHg")
         arrow_text = f"{ind['arrow']} " if ind['arrow'] else ""
         st.markdown(
@@ -296,7 +304,7 @@ def render_basic_values(ph: float, pco2: float, hco3_used: float, be_used: float
         )
 
     with c4:
-        ind = get_value_indicator(be_used, "be", sample_type)
+        ind = _sinirda_etiketi(get_value_indicator(be_used, "be", sample_type), sinirda)
         src_help = "Hesaplanan değer" if be_source == "calculated" else "Cihaz değeri"
         st.metric("BE", f"{be_used:+.1f}", help=src_help)
         arrow_text = f"{ind['arrow']} " if ind['arrow'] else ""
@@ -537,6 +545,8 @@ _VENOZ_COMPANZASYON_KODLARI = (
 
 def render_compensation(out):
     """Render compensation section"""
+    if not out.compensation_status and not out.compensation_details:
+        return  # sınırda başlık: çekirdek kompanzasyonu yorumlamadı
     st.subheader("🫁 Kompanzasyon")
     if out.compensation_code in _VENOZ_COMPANZASYON_KODLARI:
         # Venözde kompanzasyon yorumlanmaz: sarı uyarı kutusu ve beklenen değer yok, yalnız durum metni

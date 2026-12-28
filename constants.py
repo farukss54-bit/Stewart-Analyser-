@@ -673,6 +673,13 @@ K_SEVERE_MESSAGES = {
 # (Düzeltilmiş) anyon açığı bunun altındaysa düşük sayılır: Jurado 1998 (DOI 10.1097/00007611-199807000-00004).
 # 0'ın altında başlık yorumu durur (Faruk'un onayı, 2026-12-27).
 CDS_AG_LOW = 3.0
+
+# Sınırda başlık (Faruk'un onayı, 2026-12-28): bu dar bantta tam tanı yerine "sınırda" denir.
+# Değerler klinik karardır; literatürde doğrudan bir eşik yoktur (ölçüm oynaklığı: PMID 12717128).
+SINIRDA_BE = 3.0                 # 2 ≤ |BE| ≤ 3 (venözde yalnız −3 ≤ BE < −2)
+SINIRDA_PCO2 = (33.0, 47.0)      # arteriyel 33 ≤ pCO₂ < 35 ya da 45 < pCO₂ ≤ 47
+SINIRDA_PH_PAYI = 0.02           # pH normal aralığın en çok bu kadar dışında
+DAR_SID = 31.0                   # Na − Cl bu değer ya da altıysa "Normal" denmez
 CDS_NA_LOW = 135.0
 
 # Do 2022 (PMID 35525634): pH ≥ 7.55 artmış mortaliteyle ilişkili

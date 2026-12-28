@@ -159,6 +159,9 @@ Bu bir tıbbi araçtır. Hesaplama mantığı klinik literatüre sadıktır:
 - **Başlık kuralı:** Önemli bulgu (kalan anyon açığı ≥ 15, laktat > 4, "normal" başlıkta laktat > 2 ya da
   venöz pCO₂ > 58) başlıktan düşmez. Bunu `core._baslik_guvencesi` sağlar, `tests/test_baslik_guvencesi.py`
   komşu hastalarla sınar. Yeni başlık dalı bu fonksiyonu atlayamaz.
+- **Sınırda basamağı:** Arteriyelde önemli bulgu yokken tek adımlık değişiklik (pH 0.01, pCO₂ 1) "Normal" başlığını
+  tam tanıya çevirmez; arada "sınırda" vardır (`core._sinirda_baslik`, `tests/test_sinirda_baslik.py`). Venözde
+  basamak yalnız −3 ≤ BE < −2 içindir; BE 4.5'in ya da pH 7.30'un öte yanında başlık doğrudan değişebilir.
 - **Önce test:** Yeni eşik ya da başlıkta önce sınırın **iki yanındaki** hastanın testi yazılır ve kırıldığı görülür.
 - **Tekrar yok:** Yeni ekran metni eklenince o hasta `tests/test_ekran_tekrari.py`'deki `HASTALAR`'a eklenir.
 

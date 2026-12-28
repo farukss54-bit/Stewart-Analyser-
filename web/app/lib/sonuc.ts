@@ -145,6 +145,11 @@ export function kontrolIsteniyor(sonuc: Sonuc): boolean {
   return sonuc.headline?.dominant_mechanism?.endsWith("kontrol edin.") ?? false;
 }
 
+/** Başlık "BE sınırda yüksek (…)" gibi tanı koymuyorsa katkı başlığı da asidoz/alkaloz demez */
+function sinirdaBaslik(sonuc: Sonuc): boolean {
+  return /^(BE|pCO₂) .*sınırda (yüksek|düşük)/.test(sonuc.headline?.dominant_mechanism ?? "");
+}
+
 /** Yön (asidoz/alkaloz) adının konmadığı venöz durumlar; venous_not_assessed bunlardan değildir */
 const YON_SOYLENMEYEN_VENOZ = ["venous_acidemia", "venous_alkalemia", "venous_ambiguous"];
 
@@ -169,7 +174,7 @@ export function katkilar(
   const toplam = toplamEtki(sonuc);
   const supheli = degerlerSupheli(sonuc);
   const beNormal = beAraligi ? toplam >= beAraligi.low && toplam <= beAraligi.high : Math.abs(toplam) <= esik;
-  const bozukluk = supheli || beNormal || yonSoylenmez(sonuc.compensation_code) ? null : toplam < 0 ? "asit" : "baz";
+  const bozukluk = supheli || beNormal || sinirdaBaslik(sonuc) || yonSoylenmez(sonuc.compensation_code) ? null : toplam < 0 ? "asit" : "baz";
 
   const satirlar = mekanizmaSatirlari(sonuc, esik, gelismis)
     .filter((s) => Math.abs(s.etki) >= 0.05)
