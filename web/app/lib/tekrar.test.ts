@@ -24,6 +24,13 @@ describe("katkı başlığı solunumsal tabloda yön söylemez", () => {
     expect(katkilar(hasta({ compensation_code: kod }), 2).baslik).toBe("Hangi etki ne yönde?");
   });
 
+  it.each([
+    "BE sınırda düşük (−2.2 mEq/L); klinikle birlikte değerlendirilmeli.",
+    "BE (+3.0 mEq/L) ve pCO₂ (46.4 mmHg) sınırda yüksek; klinikle birlikte değerlendirilmeli.",
+  ])("sınırda başlıkta yön söylenmez: %s", (baslik) => {
+    expect(katkilar(hasta({ compensation_code: "appropriate" }, baslik), 2).baslik).toBe("Hangi etki ne yönde?");
+  });
+
   it("metabolik tabloda yön söylenir", () => {
     expect(katkilar(hasta({ compensation_code: "appropriate" }), 2).baslik).toBe("Alkaloza ne katkıda bulunuyor?");
   });
