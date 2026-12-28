@@ -7,7 +7,7 @@
 ## 1. Proje Özeti
 
 **Ad:** Stewart Asit-Baz Analizi  
-**Versiyon:** v4.0.0  
+**Versiyon:** v5.0.0  
 **Tür:** Streamlit tabanlı web uygulaması  
 **Amaç:** Kan gazı sonuçlarını Stewart-Fencl fizikokimyasal yaklaşımı ile analiz eden, fizyolojiye dayalı eğitim ve yorum aracı; tanı koymaz, klinik karar vermez.  
 **Dil:** Türkçe (kod yorumları, docstring'ler, UI metinleri, dokümantasyon tamamen Türkçedir).  
