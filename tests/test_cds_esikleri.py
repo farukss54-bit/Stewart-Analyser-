@@ -76,7 +76,8 @@ class TestMaskelemeMesajlari:
 class TestMaskelenmisBaslik:
     def test_karsit_bilesenler_varken_baslik_normal_demez(self):
         out = _analiz(ph=7.40, pco2=40, na=140, cl=110, lactate=1.0, albumin_gl=20.0)
-        assert out.headline.dominant_mechanism == "Belirgin asit-baz bozukluğu yok"
+        assert out.headline.dominant_mechanism == (
+            "pH ve BE normal; klor sodyuma göre yüksek (Na − Cl 30), klinikle birlikte değerlendirilmeli.")
         # Karşıt etkiler başlıktan indi, mekanizma listesinde görünmeye devam eder
         assert {m.identifier: m.effect_meq for m in out.mechanism_analysis.all_mechanisms} == {
             "sid": pytest.approx(-8.0), "albumin": pytest.approx(5.5, abs=0.05)}

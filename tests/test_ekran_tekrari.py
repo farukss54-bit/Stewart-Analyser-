@@ -25,6 +25,9 @@ HASTALAR = {
     "venöz eksik girdi": ("venous", 7.25, 45, 138, 100, None, None),
     "venöz yorulan dka": ("venous", 7.05, 44, 136, 98, 2.0, 42.0),
     "venöz hızlı soluyan": ("venous", 7.50, 25, 136, 98, 2.0, 42.0),
+    "sınırda hiperkapni": ("arterial", 7.34, 46, 140, 103, 1.2, 40.0),
+    "sınırda baz açığı": ("venous", 7.34, 43, 139, 106, 1.4, 41.0),
+    "dar SID": ("arterial", 7.37, 40, 138, 108, 1.0, 40.0),
 }
 
 

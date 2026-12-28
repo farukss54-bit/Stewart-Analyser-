@@ -537,6 +537,8 @@ _VENOZ_COMPANZASYON_KODLARI = (
 
 def render_compensation(out):
     """Render compensation section"""
+    if not out.compensation_status and not out.compensation_details:
+        return  # sınırda başlık: çekirdek kompanzasyonu yorumlamadı
     st.subheader("🫁 Kompanzasyon")
     if out.compensation_code in _VENOZ_COMPANZASYON_KODLARI:
         # Venözde kompanzasyon yorumlanmaz: sarı uyarı kutusu ve beklenen değer yok, yalnız durum metni
