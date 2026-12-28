@@ -232,8 +232,8 @@ describe("açıklanamayan kalan satırının varsayılan metni", () => {
   } as unknown as Sonuc;
   const artik = (gelismis: boolean) => mekanizmaSatirlari(SONUC, 2, gelismis).find((x) => x.kimlik === "residual")!.metin;
 
-  it("hızlı modda ölçülmemiş anyonlar için gelişmiş modu önerir", () => {
-    expect(artik(false)).toContain("gelişmiş mod gerekir");
+  it("hızlı modda yalnız açıklanamayan payı söyler", () => {
+    expect(artik(false)).toBe("Diğer mekanizmaların açıklamadığı pay.");
   });
 
   it("gelişmiş modda (zaten gelişmiş moddayız) SIG satırına yönlendirir", () => {

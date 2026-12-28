@@ -76,11 +76,10 @@ export function mekanizmaSatirlari(sonuc: Sonuc, esik: number, gelismis = false)
     // Girilmeyen laktat/albümin payı çekirdekte artığa katılır; artık "açıklanamayan" olarak okunmamalı
     const girilmeyen = kimlik === "residual" ? girilmeyenler(sonuc) : [];
     const soluk = girilmeyen.length > 0;
-    let metin = m?.description ?? varsayilanMetin(kimlik, kucuk, esik, gelismis);
-    if (soluk) {
-      const uyari = `Girilmeyen ${girilmeyen.join(" ve ")} etkisini de içerir; ayrı yorumlanmamalıdır.`;
-      metin = m ? `${m.description}. ${uyari}` : uyari;
-    }
+    // Girilmeyen değer varken çekirdeğin açıklaması öne eklenmez; satır yalnız neyi içerdiğini söyler
+    const metin = soluk
+      ? `Girilmeyen ${girilmeyen.join(" ve ")} etkisini de içerir; ayrı yorumlanmamalıdır.`
+      : (m?.description ?? varsayilanMetin(kimlik, kucuk, esik, gelismis));
     satirlar.push({
       kimlik,
       ad: AD[kimlik],
@@ -108,7 +107,7 @@ function varsayilanMetin(kimlik: MekanizmaKimligi, kucuk: boolean, esik: number,
     // Gelişmiş modda ölçülmemiş anyonlar zaten SIG satırında değerlendirilir
     return gelismis
       ? "Diğer mekanizmaların açıklamadığı pay. Ölçülmemiş anyonlar için SIG satırına bakın."
-      : "Diğer mekanizmaların açıklamadığı pay. Ölçülmemiş anyonları ayrıca değerlendirmek için gelişmiş mod gerekir.";
+      : "Diğer mekanizmaların açıklamadığı pay.";
   }
   return "Bu mekanizmanın baz açığına katkısı.";
 }
@@ -142,13 +141,22 @@ function degerlerSupheli(sonuc: Sonuc): boolean {
   return kontrolIsteniyor(sonuc) || (sonuc.anion_gap_corrected ?? sonuc.anion_gap ?? 0) < 0;
 }
 
-function kontrolIsteniyor(sonuc: Sonuc): boolean {
+export function kontrolIsteniyor(sonuc: Sonuc): boolean {
   return sonuc.headline?.dominant_mechanism?.endsWith("kontrol edin.") ?? false;
+}
+
+/** Yön (asidoz/alkaloz) adının konmadığı venöz durumlar; venous_not_assessed bunlardan değildir */
+const YON_SOYLENMEYEN_VENOZ = ["venous_acidemia", "venous_alkalemia", "venous_ambiguous"];
+
+/** Primer solunumsal bozuklukta ya da yönü belirsiz venöz durumda katkı yönü söylenmez */
+function yonSoylenmez(kod: Sonuc["compensation_code"]): boolean {
+  return typeof kod === "string" && (kod.startsWith("primary_resp") || YON_SOYLENMEYEN_VENOZ.includes(kod));
 }
 
 /**
  * Katkı grafiği: bozukluğa katkıda bulunan ve onu hafif gösteren etkiler ayrı gruplarda (Faruk'un onayladığı
- * düzen, 2026-12-26). BE normalse ya da değerler şüpheliyse asidoz/alkaloz denmez, yalnız yön söylenir.
+ * düzen, 2026-12-26). BE normalse, değerler şüpheliyse ya da tablo primer solunumsal/venöz belirsizse
+ * asidoz/alkaloz denmez, yalnız yön söylenir.
  * beAraligi verilirse (venözde API'den gelen BE aralığı) toplam bu aralıktayken normal sayılır;
  * verilmezse bugünkü ±esik kuralı geçerlidir. Mekanizma satırlarının esik ölçütü değişmez.
  */
@@ -161,7 +169,7 @@ export function katkilar(
   const toplam = toplamEtki(sonuc);
   const supheli = degerlerSupheli(sonuc);
   const beNormal = beAraligi ? toplam >= beAraligi.low && toplam <= beAraligi.high : Math.abs(toplam) <= esik;
-  const bozukluk = supheli || beNormal ? null : toplam < 0 ? "asit" : "baz";
+  const bozukluk = supheli || beNormal || yonSoylenmez(sonuc.compensation_code) ? null : toplam < 0 ? "asit" : "baz";
 
   const satirlar = mekanizmaSatirlari(sonuc, esik, gelismis)
     .filter((s) => Math.abs(s.etki) >= 0.05)
@@ -214,8 +222,10 @@ function katkiAdi(s: MekanizmaSatiri, olculmemis: boolean): string {
   return olculmemis ? "Ölçülmemiş anyon" : "Kalan fark";
 }
 
-/** "13.7 + 7.0 − 5.0 = 15.7"; yazılan sayılar yuvarlama yüzünden toplamı tutmuyorsa "≈" */
+/** "13.7 + 7.0 − 5.0 = 15.7"; tek satır varken eşitlik yazılmaz, yazılan sayılar toplamı tutmuyorsa "≈" */
 function toplamaMetni(katki: KatkiSatiri[], karsi: KatkiSatiri[], toplam: number): string {
+  // Tek katkı varken "12.7 = 12.7" yazılmaz
+  if (katki.length + karsi.length === 1) return sayiYaz(toplam);
   const onda = (n: number) => Math.round(n * 10);
   const fark = katki.reduce((t, s) => t + onda(s.buyukluk), 0) - karsi.reduce((t, s) => t + onda(s.buyukluk), 0);
   const islem = [katki.map((s) => sayiYaz(s.buyukluk)).join(" + "), ...karsi.map((s) => sayiYaz(s.buyukluk))].join(" − ");
@@ -408,8 +418,12 @@ export function ozetSatirlari(sonuc: Sonuc): OzetSatiri[] {
 
   const solunum = baslik?.respiratory_status || sonuc.mechanism_analysis?.respiratory_status;
   if (solunum) {
-    const ayrinti = sonuc.compensation_details ? ` (${sonuc.compensation_details})` : "";
-    satirlar.push({ ad: "Solunumsal yanıt", deger: `${solunum}${ayrinti}` });
+    // Başlık solunum durumunu zaten söylüyorsa satırda yalnız beklenen değer kalır
+    const ayrinti = sonuc.compensation_details ?? "";
+    const yalnizAyrinti = ayrinti !== "" && (baslik?.dominant_mechanism?.startsWith(solunum) ?? false);
+    const ham = yalnizAyrinti ? ayrinti : `${solunum}${ayrinti ? ` (${ayrinti})` : ""}`;
+    // Çekirdek "HCO3-" yazar; ekranda kimyasal yazım
+    satirlar.push({ ad: "Solunumsal yanıt", deger: ham.replace(/HCO3-/g, "HCO₃⁻") });
   }
   return satirlar;
 }
@@ -424,14 +438,23 @@ export function uyarilar(sonuc: Sonuc): string[] {
   return [...new Set([...(sonuc.warnings ?? []), ...(sonuc.soft_warnings ?? [])])];
 }
 
-// Yorumun güvenilirliğini değil, yalnızca ek hesapları ilgilendiren uyarılar sayfanın sonunda kalır
-const AYRINTI_UYARILARI = ["Gelişmiş mod gerekir", "Tam ve etkin SID", "SIG kategorik olarak"];
+// Ek hesapları ilgilendiren uyarılar sayfanın sonunda kalır; SIG hesaplandıysa SID bölümü aynı bilgiyi kutusunda verir
+const AYRINTI_UYARILARI = ["Tam ve etkin SID", "SIG yorumlanmadı"];
 
 /** Başlığın altında ve sayfanın sonunda yazılacak uyarılar. Tanınmayan uyarı üstte kalır (gözden kaçmasın). */
 export function uyariGruplari(sonuc: Sonuc): { ust: string[]; alt: string[] } {
   const hepsi = uyarilar(sonuc);
   const ayrinti = (u: string) => AYRINTI_UYARILARI.some((a) => u.includes(a));
-  return { ust: hepsi.filter((u) => !ayrinti(u)), alt: hepsi.filter(ayrinti) };
+  const sigHesaplandi = sonuc.sig !== null && sonuc.sig !== undefined;
+  return {
+    ust: hepsi.filter((u) => !ayrinti(u)),
+    alt: sigHesaplandi ? [] : hepsi.filter(ayrinti),
+  };
+}
+
+/** SIG'in eksik değerlerle hesaplandığını söyleyen çekirdek uyarısı; yoksa null */
+export function sigEksikCumlesi(sonuc: Sonuc): string | null {
+  return uyarilar(sonuc).find((u) => u.includes("SIG yorumlanmadı")) ?? null;
 }
 
 // ---------------------------------------------------------------------------

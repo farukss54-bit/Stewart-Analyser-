@@ -5,6 +5,7 @@ import {
   anyonAcigiGoster,
   araliklarSec,
   klasikKarsilastirma,
+  kontrolIsteniyor,
   notBloklari,
   ozetSatirlari,
   uyariGruplari,
@@ -49,6 +50,16 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
   const uyari = uyariGruplari(sonuc);
   const klasik = klasikKarsilastirma(sonuc);
   const desenNotu = sonuc.headline?.pattern_note;
+  const grafikGoster = !kontrolIsteniyor(sonuc);
+  const temelDegerler = (
+    <TemelDegerler
+      istek={istek}
+      sonuc={sonuc}
+      araliklar={araliklar}
+      // Gelişmiş modda anyon açığı kendi bölümünde
+      anyonAcigiEsigi={!gelismis && anyonAcigiGoster(sonuc, agEsigi) ? agEsigi : undefined}
+    />
+  );
 
   return (
     <div className={styles.sonuc}>
@@ -81,21 +92,20 @@ export default function SonucEkrani({ istek, sonuc, meta, onAlanaGit }: Props) {
 
       {/* Sıra: ne var (başlık), ne düşünmeli (notlar), sayılar ve katkılar, ayrıntı (Faruk'un onayı, 2026-12-26) */}
       {notlar.length > 0 && <Notlar notlar={notlar} />}
-      <div className={styles.ikili}>
-        <TemelDegerler
-          istek={istek}
-          sonuc={sonuc}
-          araliklar={araliklar}
-          // Gelişmiş modda anyon açığı kendi bölümünde
-          anyonAcigiEsigi={!gelismis && anyonAcigiGoster(sonuc, agEsigi) ? agEsigi : undefined}
-        />
-        <MekanizmaListesi
-          sonuc={sonuc}
-          esik={meta.clinical_significance_threshold}
-          gelismis={gelismis}
-          beAraligi={venoz ? araliklar.be : undefined}
-        />
-      </div>
+      {/* Grafik gizliyken ikili düzen kullanılmaz: tek sütunlu ızgarada boş sütun kalmaz */}
+      {grafikGoster ? (
+        <div className={styles.ikili}>
+          {temelDegerler}
+          <MekanizmaListesi
+            sonuc={sonuc}
+            esik={meta.clinical_significance_threshold}
+            gelismis={gelismis}
+            beAraligi={venoz ? araliklar.be : undefined}
+          />
+        </div>
+      ) : (
+        temelDegerler
+      )}
       {gelismis && (
         <>
           <SidBolumu istek={istek} sonuc={sonuc} araliklar={meta.reference_ranges} onAlanaGit={onAlanaGit} />

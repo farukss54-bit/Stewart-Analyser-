@@ -83,9 +83,7 @@ export default function TemelDegerler({ istek, sonuc, araliklar, anyonAcigiEsigi
     };
     satirlar.push(satir("Anyon açığı", ag.olculen));
     if (ag.duzeltilmis !== null) satirlar.push(satir("Düzeltilmiş AG", ag.duzeltilmis));
-    agNotu = ` Anyon açığının normali laboratuvara göre değişir.${
-      ag.duzeltilmis === null ? " Albümin girilmediği için düzeltilmiş değer hesaplanamadı." : ""
-    }`;
+    agNotu = " Anyon açığının normali laboratuvara göre değişir.";
   }
 
   return (

@@ -151,7 +151,7 @@ describe("artık satırı ve girilmeyen parametreler", () => {
     expect(s.metin).toBe("Girilmeyen laktat ve albümin etkisini de içerir; ayrı yorumlanmamalıdır.");
   });
 
-  it("çekirdek artığı yorumladıysa onun açıklaması korunur, uyarı eklenir", () => {
+  it("çekirdek artığı yorumladıysa satırda yalnız girilmeyen albümin uyarısı kalır", () => {
     const s = artik(
       sonuc({
         albumin_effect: null,
@@ -162,9 +162,7 @@ describe("artık satırı ve girilmeyen parametreler", () => {
         },
       }),
     );
-    expect(s.metin).toBe(
-      "Ölçülmemiş anyon aracılı etki. Girilmeyen albümin etkisini de içerir; ayrı yorumlanmamalıdır.",
-    );
+    expect(s.metin).toBe("Girilmeyen albümin etkisini de içerir; ayrı yorumlanmamalıdır.");
   });
 
   it("diğer satırlar bundan etkilenmez", () => {
@@ -291,7 +289,7 @@ describe("ozetSatirlari ve uyarilar", () => {
 
   it("değer uyarıları üstte, ek hesap uyarıları altta; tanınmayan üstte kalır", () => {
     const olagandisi = "Hesaplanan HCO₃ (116.2 mEq/L) olağan dışı; pH ve pCO₂ değerlerini kontrol edin.";
-    const mod = "K⁺, Ca²⁺ ve Mg²⁺ girilmedi; ileri analiz için Gelişmiş mod gerekir.";
+    const mod = "SIG yorumlanmadı: Ca²⁺ girilmediği için SIG olduğundan düşük çıkabilir.";
     expect(uyariGruplari(sonuc({ warnings: [olagandisi, mod], soft_warnings: ["yeni uyarı"] }))).toEqual({
       ust: [olagandisi, "yeni uyarı"],
       alt: [mod],
