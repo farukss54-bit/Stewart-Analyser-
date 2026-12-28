@@ -265,3 +265,16 @@ def test_venoz_tanim_satiri_yalniz_venozde():
     assert any(VENOZ_TANIM in str(m.value) for m in venoz.markdown)
     arteriyel = _analiz_et(_hizli_degerler(_uygulama(tur="Arteriyel")))
     assert not any(VENOZ_TANIM in str(m.value) for m in arteriyel.markdown)
+
+
+@pytest.mark.parametrize("tur,degerler,var,yok", [
+    ("Arteriyel", (7.34, 46.0, 140.0, 103.0), "Hafif Yüksek", "Resp. Asidoz"),
+    ("Venöz", (7.34, 43.0, 139.0, 106.0), "Hafif Düşük", "Met. Asidoz"),
+])
+def test_sinirda_baslikta_deger_kutusu_tani_adi_yazmaz(tur, degerler, var, yok):
+    at = _hizli_degerler(_uygulama(tur=tur), *degerler)
+    at.checkbox(key="quick_lac_var").check()
+    at.run()
+    at.number_input(key="quick_lac").set_value(1.2)
+    metin = _metin(_analiz_et(at))
+    assert "sınırda" in metin and var in metin and yok not in metin

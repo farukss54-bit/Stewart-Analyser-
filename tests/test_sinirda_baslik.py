@@ -35,6 +35,23 @@ def test_sinirda_degerde_tam_tani_konmaz(hasta, beklenen):
     assert "respiratuvar" not in metin.lower()
 
 
+@pytest.mark.parametrize("ph,pco2,cl,laktat,kirmizi", [
+    (7.30, 48, 104, 1.2, False),   # sınırda: BE −2.3
+    (7.34, 43, 106, 1.4, False),   # sınırda, pCO₂ ≤ 45
+    (7.29, 47, 104, 1.2, True),    # BE −3.5: bandın dışı
+    (7.30, 48, 104, 2.1, True),    # laktat yüksek: yumuşatılmaz
+    (7.30, 48, 98, 1.2, True),     # anyon açığı yüksek: yumuşatılmaz
+])
+def test_sinirda_venozde_yorgunluk_uyarisi_yumusar(ph, pco2, cl, laktat, kirmizi):
+    out = analiz("venous", ph, pco2, 138, cl, laktat, 40.0)
+    metin = " ".join(x for n in out.cds_notes for x in (n.note, *n.lines))
+    assert ("solunum kası yorgunluğu" in metin) is kirmizi
+    assert ("sınırda" in out.headline.dominant_mechanism) is not kirmizi
+    if not kirmizi:
+        satir = "Bu pCO₂ solunumun yeterli olduğunu göstermez; hasta yoruluyorsa arteriyel gaz alınmalı."
+        assert out.headline.respiratory_status == out.mechanism_analysis.respiratory_status == satir
+
+
 @pytest.mark.parametrize("hasta,parca", [
     (("arterial", 7.36, 38, 140, 106, 1.1, 41.0), "Hiperkloremik metabolik asidoz"),       # BE −3.5
     (("arterial", 7.43, 42, 139, 101, 1.0, 42.0), "Metabolik alkaloz"),                    # BE +3.4

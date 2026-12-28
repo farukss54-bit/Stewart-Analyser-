@@ -2638,6 +2638,11 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
     if sinirda is not None:
         # Tam tanı konmayan hastada neden listesi de yazılmaz
         cds_notes = [n for n in cds_notes if n.category not in _SINIRDA_YAZILMAYAN_NOTLAR]
+        if any(n.category == "venoz_solunum" for n in cds_notes):
+            # Kırmızı yorgunluk uyarısı yerine yumuşak satır; arteriyel gaz isteği kalır (Faruk, 2026-12-28)
+            cds_notes = [n for n in cds_notes if n.category != "venoz_solunum"]
+            headline.respiratory_status = VENOUS_TEXTS["resp_acidosis_low_pco2"]
+            mechanism_analysis.respiratory_status = VENOUS_TEXTS["resp_acidosis_low_pco2"]
     cds_notes = _basligi_yinelemeyen_notlar(cds_notes, headline.dominant_mechanism)
     # Altta venöz solunum notu varsa arteriyel gazı o ister; "yeterli olduğunu göstermez" cümlesi
     # hızlı soluyan hastada notla çelişir (Faruk, 2026-12-28)

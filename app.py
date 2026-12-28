@@ -481,7 +481,8 @@ elif mod == "Hızlı (Klinik)":
 
         # Basic values
         render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source,
-                            k=k, sample_type=sample_type)
+                            k=k, sample_type=sample_type,
+                            sinirda=" sınırda " in out.headline.dominant_mechanism)
 
         st.divider()
 
@@ -621,7 +622,8 @@ else:  # Gelişmiş mod
 
         # Basic values
         render_basic_values(ph, pco2, out.hco3_used, out.be_used, out.hco3_source, out.be_source,
-                            k=k, sample_type=sample_type)
+                            k=k, sample_type=sample_type,
+                            sinirda=" sınırda " in out.headline.dominant_mechanism)
 
         st.divider()
 

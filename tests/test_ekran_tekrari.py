@@ -27,6 +27,7 @@ HASTALAR = {
     "venöz hızlı soluyan": ("venous", 7.50, 25, 136, 98, 2.0, 42.0),
     "sınırda hiperkapni": ("arterial", 7.34, 46, 140, 103, 1.2, 40.0),
     "sınırda baz açığı": ("venous", 7.34, 43, 139, 106, 1.4, 41.0),
+    "sınırda venöz pCO₂ 48": ("venous", 7.30, 48, 138, 104, 1.2, 40.0),
     "dar SID": ("arterial", 7.37, 40, 138, 108, 1.0, 40.0),
 }
 

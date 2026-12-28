@@ -54,6 +54,10 @@
   kompanzasyon yorumu yazılmaz. Venözde yalnız −3 ≤ BE < −2 için geçerlidir.
 - Anyon açığı ≥ 15, laktat > 2 ya da girilmemiş, K 3.5–5.5 dışında, Na − Cl ≤ 31, pH normal aralığın 0.02'den çok
   dışında ya da BE ile pCO₂ pH'ı aynı yöne itiyorsa başlık eskisi gibi kalır.
+- Venözde sınırda başlığın altında kırmızı "solunum kası yorgunluğu" uyarısı yerine "Bu pCO₂ solunumun yeterli
+  olduğunu göstermez; hasta yoruluyorsa arteriyel gaz alınmalı." yazar. Anyon açığı ya da laktat yüksekse kırmızı
+  uyarı kalır.
+- Streamlit değer kutusu sınırda hastada "Hafif Resp. Asidoz" yerine "Hafif Yüksek" ya da "Hafif Düşük" yazar.
 - Na − Cl ≤ 31 mEq/L iken başlık "Normal" demez, klorun sodyuma göre yüksek olduğunu söyler.
 - Bu değişiklik **arteriyel başlıkları da değiştirir**; hesaplanan sayılar değişmez. Sınırlar klinik karardır,
   yayımlanmış bir eşiğe dayanmaz.
