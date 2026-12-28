@@ -121,7 +121,8 @@ class TestLargestShareIsTheResidual:
         """Laktat girilmediyse kalan onun payını da içerir: "ölçülmemiş anyon" denmez."""
         inp = StewartInput(ph=7.30, pco2=31, na=140, cl=104, albumin_gl=40, be=-10)
         out, _ = analyze_stewart(inp, "quick")
-        assert out.headline.dominant_mechanism.endswith("girilmeyen laktat etkisini de içerir.")
+        assert out.headline.dominant_mechanism.endswith(
+            "girilmeyen laktat etkisini de içerir; anyon açığı da yüksek (21.4).")
         assert "ölçülmemiş" not in out.headline.dominant_mechanism
 
     def test_both_missing_are_named(self):

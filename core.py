@@ -1254,19 +1254,17 @@ def _maskelenmis_baslik(component_effects: Optional[Dict[str, Optional[float]]])
 # Hafif anyon açığı/laktat artışı başlıklarının başı; altlarında asidoz satırı yazılmaz
 _HAFIF_GIZLI_BASLIK = "pH ve BE normal;"
 
+# Venöz pCO₂ > 58 iken metabolik değerler normalse başlık (K2; Faruk, 2026-12-28)
+_VENOZ_PCO2_BASLIGI = "Metabolik bozukluk yok; venöz pCO₂ yüksek"
 
-def _anyon_acigi_basligi(
-    ph: float, be: float, hco3: float, ag: float, ag_corrected: Optional[float],
-    lactate: Optional[float], sid_effect: float, comp_code: CompensationStatus,
-    aralik: SampleRange = SAMPLE_RANGES["arterial"],
-) -> Optional[str]:
-    """pH/BE'nin gösteremediği iki durumun başlığı: karma bozukluk ve gizli asidoz; ikisi de yoksa None."""
-    kalan = _kalan_anyon_acigi(ag, ag_corrected, lactate)
-    if _karma_anyon_alkaloz(kalan, sid_effect, comp_code) and comp_code not in _RESP_ALKALOZ_PRIMER:
-        return "Yüksek anyon açıklı metabolik asidoz ve metabolik alkaloz birlikte."
-    if not _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code, aralik):
-        return None
-    kullanilan_ag = ag if ag_corrected is None else ag_corrected
+# Başlık güvencesinde "Normal" sayılan başlıkların başlangıçları (K1, K2; Faruk, 2026-12-28)
+_BASLIK_GUVENCE_NORMALLERI = (
+    "Normal asit-baz dengesi", "Normal metabolik durum", "Belirgin asit-baz bozukluğu yok",
+)
+
+
+def _gizli_asidoz_cumlesi(kullanilan_ag: float, kalan: float, lactate: Optional[float]) -> str:
+    """_gizli_asidoz doğruysa başlık cümlesi: sınırda hafif artış ya da maskelenmiş asidoz."""
     laktat_yuksek = lactate is not None and lactate > LACTATE_THRESHOLD
     if kullanilan_ag < CDS_UNMEASURED_MARKED and (lactate or 0.0) <= CDS_LACTATE_MARKED:
         # Sınırdaki değer sağlıklı kişide de görülür: "maskelenmiş asidoz" denmez (Faruk, 2026-12-27)
@@ -1280,6 +1278,56 @@ def _anyon_acigi_basligi(
     if kalan < CDS_UNMEASURED_MODERATE and laktat_yuksek:
         return f"pH ve BE normal, ancak laktat yüksek ({lactate:g} mmol/L); asidoz maskelenmiş olabilir"
     return "pH ve BE normal, ancak yüksek anyon açıklı asidoz maskelenmiş olabilir"
+
+
+def _anyon_acigi_basligi(
+    ph: float, be: float, hco3: float, ag: float, ag_corrected: Optional[float],
+    lactate: Optional[float], sid_effect: float, comp_code: CompensationStatus,
+    aralik: SampleRange = SAMPLE_RANGES["arterial"],
+) -> Optional[str]:
+    """pH/BE'nin gösteremediği iki durumun başlığı: karma bozukluk ve gizli asidoz; ikisi de yoksa None."""
+    kalan = _kalan_anyon_acigi(ag, ag_corrected, lactate)
+    if _karma_anyon_alkaloz(kalan, sid_effect, comp_code) and comp_code not in _RESP_ALKALOZ_PRIMER:
+        return "Yüksek anyon açıklı metabolik asidoz ve metabolik alkaloz birlikte."
+    if not _gizli_asidoz(ph, be, hco3, ag, ag_corrected, lactate, comp_code, aralik):
+        return None
+    kullanilan_ag = ag if ag_corrected is None else ag_corrected
+    return _gizli_asidoz_cumlesi(kullanilan_ag, kalan, lactate)
+
+
+def _baslik_guvencesi(
+    metin: str, *, ph_normal: bool, pco2: float, venoz: bool, kullanilan_ag: float,
+    kalan: float, lactate: Optional[float], albumin_girildi: bool,
+) -> str:
+    """
+    Başlık zincirinin sonunda tek son kontrol: önemli bulgu başlıktan düşmez (K1, K2, K4; Faruk, 2026-12-28).
+
+    - Değer denetimi isteyen başlık ("kontrol edin.", "doğrulayın.") değişmez.
+    - "Normal" sayılan başlıkta ilk uyan: gizli asidoz (pH normal ve AG ≥ 15 ya da laktat > 2), venöz
+      pCO₂ > 58 (K2), düşük anyon açığı (AG < 3). Hiçbiri uymazsa K4 eklerine düşer.
+    - Öteki başlıklarda başlığın söylemediği kalan AG ≥ 15 ve laktat > 4 bulguları sonuna eklenir (K4).
+    """
+    if metin.endswith(("kontrol edin.", "doğrulayın.")):
+        return metin
+    if metin.startswith(_BASLIK_GUVENCE_NORMALLERI):
+        if ph_normal and (kullanilan_ag >= CDS_UNMEASURED_MODERATE
+                          or (lactate is not None and lactate > LACTATE_THRESHOLD)):
+            return _gizli_asidoz_cumlesi(kullanilan_ag, kalan, lactate)
+        if venoz and pco2 > SAMPLE_RANGES["venous"].pco2[1]:
+            return f"{_VENOZ_PCO2_BASLIGI} ({pco2:g} mmHg)."
+        if kullanilan_ag < CDS_AG_LOW:
+            if albumin_girildi:
+                return f"Anyon açığı düşük ({kullanilan_ag:.1f}); Na, Cl ve albümini doğrulayın."
+            return f"Anyon açığı düşük ({kullanilan_ag:.1f}); Na ve Cl’yi doğrulayın."
+    kucuk = metin.lower()
+    ekler = []
+    if "anyon" not in kucuk and kalan >= CDS_UNMEASURED_MODERATE:
+        ekler.append(f"anyon açığı da yüksek ({kullanilan_ag:.1f})")
+    if lactate is not None and lactate > CDS_LACTATE_MARKED and "laktat" not in kucuk:
+        ekler.append(f"laktat da yüksek ({lactate:g} mmol/L)")
+    if not ekler:
+        return metin
+    return f"{metin.removesuffix('.')}; {', '.join(ekler)}."
 
 
 def _girilen_be_bozuklugu_gizliyor(ph: float, pco2: float, be_girilen: float,
@@ -1971,6 +2019,10 @@ def _basligi_yinelemeyen_notlar(notlar: List[CDSNote], baslik: str) -> List[CDSN
     Etiketsiz kalan bu not başlığı açıkladığı için en üste alınır.
     """
     for i, n in enumerate(notlar):
+        if n.category == "dusuk_anyon" and baslik.startswith("Anyon açığı düşük"):
+            # Ana cümle ve "doğrulanmalı" satırı başlığı yineler; nedenler kalır
+            return [CDSNote(n.category, n.condition, "", [CDS_NOTES["ag_low_causes"]]),
+                    *notlar[:i], *notlar[i + 1:]]
         if n.lines and any(baslik.startswith(b) and n.note.startswith(c) for b, c in _BASLIK_NOT_TEKRARI):
             return [CDSNote(n.category, n.condition, "", n.lines), *notlar[:i], *notlar[i + 1:]]
     return notlar
@@ -2454,12 +2506,23 @@ def analyze_stewart(inp: StewartInput, mode: str = "quick") -> Tuple[StewartOutp
         sample_type=inp.sample_type,
         lactate=inp.lactate,
     )
+    headline.dominant_mechanism = _baslik_guvencesi(
+        headline.dominant_mechanism,
+        ph_normal=aralik.ph[0] <= inp.ph <= aralik.ph[1],
+        pco2=inp.pco2,
+        venoz=inp.sample_type == "venous",
+        kullanilan_ag=kullanilan_ag,
+        kalan=kalan_anyon,
+        lactate=inp.lactate,
+        albumin_girildi=inp.albumin_gl is not None,
+    )
 
     # Başlık "Normal" ya da "değerleri kontrol edin" diyorsa katkı satırları yalnız sayı olarak kalır:
     # rozet, asidoz/alkaloz adı ve klasik karşılaştırma başlıkla çelişirdi (Faruk, 2026-12-26)
-    baslik_normal = headline.dominant_mechanism in _NORMAL_BASLIKLAR
-    kontrol_gerekli = na_cl_suphesi or gaz_suphesi or kullanilan_ag < 0 or (
-        be_uyusmuyor and headline.dominant_mechanism.endswith("kontrol edin."))
+    baslik_normal = (headline.dominant_mechanism in _NORMAL_BASLIKLAR
+                     or headline.dominant_mechanism.startswith(_VENOZ_PCO2_BASLIGI))
+    kontrol_gerekli = (na_cl_suphesi or gaz_suphesi or kullanilan_ag < 0
+                       or headline.dominant_mechanism.endswith(("kontrol edin.", "doğrulayın.")))
     yorumsuz = baslik_normal or kontrol_gerekli
     mechanism_badges = {} if yorumsuz else _mekanizma_rozetleri(
         be_used, {"sid": sid_effect, "albumin": albumin_effect, "lactate": lactate_effect,

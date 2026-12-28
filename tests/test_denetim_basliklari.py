@@ -21,16 +21,18 @@ def _notlar(out):
 
 
 class TestIkiAsidozBirlikte:
-    @pytest.mark.parametrize("girdi", [
-        dict(ph=7.08, pco2=85, na=140, cl=104),
-        dict(ph=7.05, pco2=80, na=140, cl=103, lactate=1, albumin_gl=42),
+    @pytest.mark.parametrize("girdi,beklenen", [
+        (dict(ph=7.08, pco2=85, na=140, cl=104), IKI_ASIDOZ),
+        (dict(ph=7.05, pco2=80, na=140, cl=103, lactate=1, albumin_gl=42), IKI_ASIDOZ),
         # Eskiden "Hipokloremik metabolik alkaloz" yazıyordu
-        dict(ph=7.22, pco2=61, na=134, cl=88, lactate=6.9),
+        (dict(ph=7.22, pco2=61, na=134, cl=88, lactate=6.9),
+         "Respiratuvar asidoz ve metabolik asidoz birlikte; laktat da yüksek (6.9 mmol/L)."),
         # Eskiden "Zayıf asit azalması" yazıyordu
-        dict(ph=7.27, pco2=47, na=129, cl=96, albumin_gl=21),
+        (dict(ph=7.27, pco2=47, na=129, cl=96, albumin_gl=21),
+         "Respiratuvar asidoz ve metabolik asidoz birlikte; anyon açığı da yüksek (16.9)."),
     ])
-    def test_metabolik_asidozda_pco2_45_ustundeyse(self, girdi):
-        assert _baslik(**girdi) == IKI_ASIDOZ
+    def test_metabolik_asidozda_pco2_45_ustundeyse(self, girdi, beklenen):
+        assert _baslik(**girdi) == beklenen
 
     def test_metabolik_neden_altta_yazar(self):
         h = _analiz(ph=7.10, pco2=50, na=140, cl=116, lactate=1, albumin_gl=42).headline
